@@ -1,0 +1,88 @@
+// Core schema: see docs/core-schema-v3.md.
+//
+// Rule: any field that names a person in a role (patientId, doctorId)
+// points to Membership. Only Membership.userId points to User.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  PATIENT
+  DOCTOR
+  ADMIN
+}
+
+model User {
+  id           String       @id @default(uuid()) @db.Uuid
+  email        String       @unique
+  passwordHash String
+  name         String
+  createdAt    DateTime     @default(now())
+  memberships  Membership[]
+}
+
+model Clinic {
+  id              String           @id @default(uuid()) @db.Uuid
+  name            String
+  createdAt       DateTime         @default(now())
+  memberships     Membership[]
+  careAssignments CareAssignment[]
+  entries         Entry[]
+}
+
+model Membership {
+  id        String    @id @default(uuid()) @db.Uuid
+  clinicId  String    @db.Uuid
+  userId    String    @db.Uuid
+  roles     Role[]
+  createdAt DateTime  @default(now())
+  removedAt DateTime?
+
+  clinic Clinic @relation(fields: [clinicId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+
+  doctorAssignments  CareAssignment[] @relation("AssignmentDoctor")
+  patientAssignments CareAssignment[] @relation("AssignmentPatient")
+  entries            Entry[]
+
+  @@unique([clinicId, userId])
+  @@unique([clinicId, id]) // target of the composite foreign keys
+  @@index([userId])
+}
+
+model CareAssignment {
+  id            String   @id @default(uuid()) @db.Uuid
+  clinicId      String   @db.Uuid
+  doctorId      String   @db.Uuid
+  patientId     String   @db.Uuid
+  sharesEntries Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  clinic  Clinic     @relation(fields: [clinicId], references: [id])
+  doctor  Membership @relation("AssignmentDoctor", fields: [clinicId, doctorId], references: [clinicId, id])
+  patient Membership @relation("AssignmentPatient", fields: [clinicId, patientId], references: [clinicId, id])
+
+  @@unique([clinicId, doctorId, patientId])
+  @@index([clinicId, patientId])
+}
+
+model Entry {
+  id         String   @id @default(uuid()) @db.Uuid
+  clinicId   String   @db.Uuid
+  patientId  String   @db.Uuid
+  occurredAt DateTime
+  note       String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  clinic  Clinic     @relation(fields: [clinicId], references: [id])
+  patient Membership @relation(fields: [clinicId, patientId], references: [clinicId, id])
+
+  @@index([clinicId, patientId, occurredAt])
+}

@@ -1,0 +1,159 @@
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { Prisma } from "@prisma/client";
+import { basePrisma } from "../src/db/client.js";
+import { db } from "../src/db/scoped-client.js";
+import { runWithScope, ScopeError } from "../src/db/scope.js";
+import { findActiveMembership } from "../src/db/auth-lookups.js";
+import { resetAndSeed } from "./reset.js";
+import type { SeedResult } from "../prisma/seed-data.js";
+
+let s: SeedResult;
+
+beforeEach(async () => {
+  s = await resetAndSeed();
+});
+
+afterAll(async () => {
+  await basePrisma.$disconnect();
+});
+
+type Person = keyof SeedResult["users"];
+type ClinicKey = keyof SeedResult["clinics"];
+
+/**
+ * Act as a person at a clinic, the way the API will: look up the active
+ * membership (as clinic resolution does) and run `fn` inside that scope.
+ */
+async function as<T>(person: Person, clinic: ClinicKey, fn: () => Promise<T>): Promise<T> {
+  const membership = await findActiveMembership(s.users[person], s.clinics[clinic]);
+  if (!membership) throw new Error(`${person} has no active membership at ${clinic}`);
+  return runWithScope(
+    { clinicId: membership.clinicId, membershipId: membership.membershipId, roles: membership.roles },
+    fn,
+  );
+}
+
+const notes = (rows: { note: string }[]) => rows.map((r) => r.note).sort();
+
+describe("patients", () => {
+  it("see only their own entries", async () => {
+    const rows = await as("rana", "cedar", () => db.entry.findMany());
+    expect(notes(rows)).toEqual(["Slept badly, headache since lunch."]);
+  });
+
+  it("create entries owned by themselves in the active clinic", async () => {
+    const created = await as("rana", "cedar", () =>
+      db.entry.create({ data: { note: "Better today.", occurredAt: new Date() } as any }),
+    );
+    expect(created.patientId).toBe(s.m["rana@cedar"]);
+    expect(created.clinicId).toBe(s.clinics.cedar);
+  });
+
+  it("cannot read another patient's entry by ID", async () => {
+    const row = await as("maya", "cedar", () =>
+      db.entry.findUnique({ where: { id: s.entries["rana-1"]! } }),
+    );
+    expect(row).toBeNull();
+  });
+
+  it("at two clinics keep two separate diaries", async () => {
+    const atCedar = await as("maya", "cedar", () => db.entry.findMany());
+    const atHarbour = await as("maya", "harbour", () => db.entry.findMany());
+    expect(notes(atCedar)).toEqual(["Migraine follow-up: two attacks this week."]);
+    expect(notes(atHarbour)).toEqual(["Physio exercises done, shoulder better."]);
+  });
+});
+
+describe("doctors", () => {
+  it("cannot read an assigned patient's entries until the patient shares", async () => {
+    const before = await as("saab", "cedar", () =>
+      db.entry.findMany({ where: { patientId: s.m["rana@cedar"] } }),
+    );
+    expect(before).toEqual([]);
+
+    // Rana turns sharing on for Dr Saab.
+    await as("rana", "cedar", () =>
+      db.careAssignment.updateMany({
+        where: { patientId: s.m["rana@cedar"], doctorId: s.m["saab@cedar"] },
+        data: { sharesEntries: true },
+      }),
+    );
+
+    const after = await as("saab", "cedar", () =>
+      db.entry.findMany({ where: { patientId: s.m["rana@cedar"] } }),
+    );
+    expect(notes(after)).toEqual(["Slept badly, headache since lunch."]);
+  });
+
+  it("who are not assigned see nothing, even in the same clinic", async () => {
+    const rows = await as("haddad", "cedar", () => db.entry.findMany());
+    expect(rows).toEqual([]);
+  });
+
+  it("at two clinics see one clinic at a time", async () => {
+    const atHarbour = await as("saab", "harbour", () => db.entry.findMany());
+    expect(notes(atHarbour)).toEqual([
+      "Knee pain after the stairs.",
+      "Physio exercises done, shoulder better.",
+    ]);
+
+    // Maya's Cedar entry is shared with Dr Saab at Cedar, but not visible from Harbour.
+    const crossClinic = await as("saab", "harbour", () =>
+      db.entry.findUnique({ where: { id: s.entries["maya-cedar-1"]! } }),
+    );
+    expect(crossClinic).toBeNull();
+  });
+
+  it("cannot change entries, even shared ones (not found, so the API answers 404)", async () => {
+    const attempt = as("saab", "harbour", () =>
+      db.entry.update({ where: { id: s.entries["karim-1"]! }, data: { note: "edited" } }),
+    );
+    await expect(attempt).rejects.toMatchObject({ code: "P2025" });
+  });
+});
+
+describe("admins", () => {
+  it("never read entries", async () => {
+    const rows = await as("nour", "harbour", () => db.entry.findMany());
+    expect(rows).toEqual([]);
+  });
+});
+
+describe("removed members", () => {
+  it("lose access to that clinic only", async () => {
+    await basePrisma.membership.update({
+      where: { id: s.m["saab@cedar"]! },
+      data: { removedAt: new Date() },
+    });
+    expect(await findActiveMembership(s.users.saab, s.clinics.cedar)).toBeNull();
+    expect(await findActiveMembership(s.users.saab, s.clinics.harbour)).not.toBeNull();
+  });
+});
+
+describe("the database itself", () => {
+  it("refuses an assignment that links two clinics", async () => {
+    const attempt = basePrisma.careAssignment.create({
+      data: {
+        clinicId: s.clinics.cedar,
+        doctorId: s.m["saab@harbour"]!, // Dr Saab's Harbour membership
+        patientId: s.m["rana@cedar"]!,
+      },
+    });
+    await expect(attempt).rejects.toBeInstanceOf(Prisma.PrismaClientKnownRequestError);
+  });
+});
+
+describe("the scoped client", () => {
+  it("refuses to query clinic data without a scope", async () => {
+    await expect(db.entry.findMany()).rejects.toBeInstanceOf(ScopeError);
+  });
+
+  it("refuses a clinicId that differs from the active clinic", async () => {
+    const attempt = as("rana", "cedar", () =>
+      db.entry.create({
+        data: { clinicId: s.clinics.harbour, note: "x", occurredAt: new Date() } as any,
+      }),
+    );
+    await expect(attempt).rejects.toBeInstanceOf(ScopeError);
+  });
+});
