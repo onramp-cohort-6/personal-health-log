@@ -1,7 +1,9 @@
 # Personal Health Log: Core Schema ERD
 
-* **Version:** 1 (matches `core-schema-v3`)
-* **Date:** 2026-11-30
+* **Version:** 2 (matches `packages/shared/prisma/schema.prisma`)
+* **Date:** 2026-12-01
+
+The diagram uses the Prisma model and field names. In the database, tables and columns are snake_case (`memberships.clinic_id`).
 
 GitHub renders this diagram directly in a README or any `.md` file. Mermaid cannot draw composite foreign keys, so the notes below the diagram state them.
 

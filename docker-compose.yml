@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: phl
       POSTGRES_DB: phl
     ports:
-      - "5432:5432"
+      - "5433:5432"   # your computer:container. Postgres listens on 5432 inside the container
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./scripts/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro

@@ -13,9 +13,9 @@
     "build": "turbo run build",
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",
-    "db:migrate": "npm run db:migrate -w @phl/shared",
-    "db:seed": "npm run db:seed -w @phl/shared",
-    "db:reset": "npm run db:reset -w @phl/shared"
+    "db:migrate": "npm run db:migrate -w @phl/shared --",
+    "db:seed": "npm run db:seed -w @phl/shared --",
+    "db:reset": "npm run db:reset -w @phl/shared --"
   },
   "devDependencies": {
     "turbo": "^2.5.0",

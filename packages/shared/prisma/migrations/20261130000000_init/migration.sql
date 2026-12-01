@@ -1,22 +1,103 @@
--- Initial schema: User, Clinic, Membership, CareAssignment, Entry (core-schema-v3).
+-- Initial schema: users, clinics, memberships, care_assignments, entries (core-schema-v3).
 
-CREATE TYPE "Role" AS ENUM ('PATIENT', 'DOCTOR', 'ADMIN');
-CREATE TABLE "User" ("id" UUID NOT NULL, "email" TEXT NOT NULL, "passwordHash" TEXT NOT NULL, "name" TEXT NOT NULL, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT "User_pkey" PRIMARY KEY ("id"));
-CREATE TABLE "Clinic" ("id" UUID NOT NULL, "name" TEXT NOT NULL, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT "Clinic_pkey" PRIMARY KEY ("id"));
-CREATE TABLE "Membership" ("id" UUID NOT NULL, "clinicId" UUID NOT NULL, "userId" UUID NOT NULL, "roles" "Role"[], "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "removedAt" TIMESTAMP(3), CONSTRAINT "Membership_pkey" PRIMARY KEY ("id"));
-CREATE TABLE "CareAssignment" ("id" UUID NOT NULL, "clinicId" UUID NOT NULL, "doctorId" UUID NOT NULL, "patientId" UUID NOT NULL, "sharesEntries" BOOLEAN NOT NULL DEFAULT false, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT "CareAssignment_pkey" PRIMARY KEY ("id"));
-CREATE TABLE "Entry" ("id" UUID NOT NULL, "clinicId" UUID NOT NULL, "patientId" UUID NOT NULL, "occurredAt" TIMESTAMP(3) NOT NULL, "note" TEXT NOT NULL, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMP(3) NOT NULL, CONSTRAINT "Entry_pkey" PRIMARY KEY ("id"));
-CREATE UNIQUE INDEX "User_email_key" ON "User"("email");
-CREATE INDEX "Membership_userId_idx" ON "Membership"("userId");
-CREATE UNIQUE INDEX "Membership_clinicId_userId_key" ON "Membership"("clinicId", "userId");
-CREATE UNIQUE INDEX "Membership_clinicId_id_key" ON "Membership"("clinicId", "id");
-CREATE INDEX "CareAssignment_clinicId_patientId_idx" ON "CareAssignment"("clinicId", "patientId");
-CREATE UNIQUE INDEX "CareAssignment_clinicId_doctorId_patientId_key" ON "CareAssignment"("clinicId", "doctorId", "patientId");
-CREATE INDEX "Entry_clinicId_patientId_occurredAt_idx" ON "Entry"("clinicId", "patientId", "occurredAt");
-ALTER TABLE "Membership" ADD CONSTRAINT "Membership_clinicId_fkey" FOREIGN KEY ("clinicId") REFERENCES "Clinic"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-ALTER TABLE "Membership" ADD CONSTRAINT "Membership_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-ALTER TABLE "CareAssignment" ADD CONSTRAINT "CareAssignment_clinicId_fkey" FOREIGN KEY ("clinicId") REFERENCES "Clinic"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-ALTER TABLE "CareAssignment" ADD CONSTRAINT "CareAssignment_clinicId_doctorId_fkey" FOREIGN KEY ("clinicId", "doctorId") REFERENCES "Membership"("clinicId", "id") ON DELETE RESTRICT ON UPDATE CASCADE;
-ALTER TABLE "CareAssignment" ADD CONSTRAINT "CareAssignment_clinicId_patientId_fkey" FOREIGN KEY ("clinicId", "patientId") REFERENCES "Membership"("clinicId", "id") ON DELETE RESTRICT ON UPDATE CASCADE;
-ALTER TABLE "Entry" ADD CONSTRAINT "Entry_clinicId_fkey" FOREIGN KEY ("clinicId") REFERENCES "Clinic"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-ALTER TABLE "Entry" ADD CONSTRAINT "Entry_clinicId_patientId_fkey" FOREIGN KEY ("clinicId", "patientId") REFERENCES "Membership"("clinicId", "id") ON DELETE RESTRICT ON UPDATE CASCADE;
+-- CreateEnum
+CREATE TYPE "role" AS ENUM ('PATIENT', 'DOCTOR', 'ADMIN');
+
+-- CreateTable
+CREATE TABLE "users" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "email" TEXT NOT NULL,
+    "password_hash" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "users_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "clinics" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "name" TEXT NOT NULL,
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "clinics_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "memberships" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "clinic_id" UUID NOT NULL,
+    "user_id" UUID NOT NULL,
+    "roles" "role"[],
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "removed_at" TIMESTAMPTZ(3),
+
+    CONSTRAINT "memberships_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "care_assignments" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "clinic_id" UUID NOT NULL,
+    "doctor_id" UUID NOT NULL,
+    "patient_id" UUID NOT NULL,
+    "shares_entries" BOOLEAN NOT NULL DEFAULT false,
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "care_assignments_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "entries" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "clinic_id" UUID NOT NULL,
+    "patient_id" UUID NOT NULL,
+    "occurred_at" TIMESTAMPTZ(3) NOT NULL,
+    "note" TEXT NOT NULL,
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(3) NOT NULL,
+
+    CONSTRAINT "entries_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateIndex
+CREATE UNIQUE INDEX "users_email_key" ON "users"("email");
+
+-- CreateIndex
+CREATE INDEX "memberships_user_id_idx" ON "memberships"("user_id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "memberships_clinic_id_user_id_key" ON "memberships"("clinic_id", "user_id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "memberships_clinic_id_id_key" ON "memberships"("clinic_id", "id");
+
+-- CreateIndex
+CREATE INDEX "care_assignments_clinic_id_patient_id_idx" ON "care_assignments"("clinic_id", "patient_id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "care_assignments_clinic_id_doctor_id_patient_id_key" ON "care_assignments"("clinic_id", "doctor_id", "patient_id");
+
+-- CreateIndex
+CREATE INDEX "entries_clinic_id_patient_id_occurred_at_idx" ON "entries"("clinic_id", "patient_id", "occurred_at");
+
+-- AddForeignKey
+ALTER TABLE "memberships" ADD CONSTRAINT "memberships_clinic_id_fkey" FOREIGN KEY ("clinic_id") REFERENCES "clinics"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "memberships" ADD CONSTRAINT "memberships_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "care_assignments" ADD CONSTRAINT "care_assignments_clinic_id_fkey" FOREIGN KEY ("clinic_id") REFERENCES "clinics"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "care_assignments" ADD CONSTRAINT "care_assignments_clinic_id_doctor_id_fkey" FOREIGN KEY ("clinic_id", "doctor_id") REFERENCES "memberships"("clinic_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "care_assignments" ADD CONSTRAINT "care_assignments_clinic_id_patient_id_fkey" FOREIGN KEY ("clinic_id", "patient_id") REFERENCES "memberships"("clinic_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "entries" ADD CONSTRAINT "entries_clinic_id_fkey" FOREIGN KEY ("clinic_id") REFERENCES "clinics"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "entries" ADD CONSTRAINT "entries_clinic_id_patient_id_fkey" FOREIGN KEY ("clinic_id", "patient_id") REFERENCES "memberships"("clinic_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE;
