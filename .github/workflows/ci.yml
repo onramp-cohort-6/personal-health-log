@@ -54,7 +54,7 @@ jobs:
       - name: npm run dev
         run: |
           npm run dev -- --ui=stream > dev.log 2>&1 &
-          for url in http://localhost:3001 http://localhost:3000/login; do
+          for url in http://localhost:3001/health http://localhost:3000/login; do
             curl --silent --fail --output /dev/null --retry 60 --retry-delay 2 --retry-all-errors "$url" || { cat dev.log; exit 1; }
             echo "$url is up"
           done

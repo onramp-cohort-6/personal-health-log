@@ -1,14 +1,13 @@
 import { Controller, Get } from '@nestjs/common';
-import { AppService } from './app.service';
+import type { HealthResponse } from '@repo/contracts';
 import { Public } from './auth/decorators';
 
 @Controller()
 export class AppController {
-  constructor(private readonly appService: AppService) {}
-
-  @Get()
+  /** Liveness check for CI and uptime monitors. Public, touches no services. */
+  @Get('health')
   @Public()
-  getHello(): string {
-    return this.appService.getHello();
+  health(): HealthResponse {
+    return { status: 'ok' };
   }
 }

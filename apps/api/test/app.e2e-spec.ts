@@ -23,11 +23,10 @@ describe('App (e2e)', () => {
     await app.close();
   });
 
-  it('GET / is public', () => {
+  it('GET /health is public', () => {
     return request(app.getHttpServer())
-      .get('/')
-      .expect(200)
-      .expect('Hello World!');
+      .get('/health')
+      .expect(200, { status: 'ok' });
   });
 
   it('GET /auth/me requires a session', () => {

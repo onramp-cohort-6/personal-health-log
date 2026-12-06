@@ -32,7 +32,7 @@ npm run dev
 ```
 
 - Web: <http://localhost:3000>
-- API: <http://localhost:3001>
+- API: <http://localhost:3001> (<http://localhost:3001/health> answers without signing in)
 - Mailpit, which catches every email the app sends: <http://localhost:8025>
 
 `npm run setup` checks Node and Docker, creates the `.env` files from the `.env.example` files, installs dependencies, starts Postgres, Redis and Mailpit, applies the migrations and seeds the demo data. It is safe to re-run and never overwrites a `.env` file.
