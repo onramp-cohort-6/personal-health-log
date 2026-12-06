@@ -26,7 +26,7 @@ User ──< Membership >── Clinic
 
 Every arrow from `CareAssignment` and `Entry` points to `Membership`, never to `User`.
 
-**User: who a person is.** Identity only: `id`, `email` (unique), `passwordHash`, `name`, `createdAt`. A user has **no role and no clinic**; those belong to the membership, because the same person can be a doctor at one clinic and have no role at another.
+**User: who a person is.** Identity only: `id`, `email` (unique), `name`, `isConfirmed`, `createdAt`. There are no passwords: users sign in with a magic link, which creates a `Session` (both tables come from the bootcamp starter). A user has **no role and no clinic**; those belong to the membership, because the same person can be a doctor at one clinic and have no role at another.
 
 **Clinic: the tenant.** `id`, `name`, `createdAt`. Every row of clinic data carries a `clinicId`.
 
@@ -117,7 +117,7 @@ An unassigned doctor, or an assigned doctor whose patient has not shared, sees n
 
 ## How each request finds its clinic
 
-1. **Authentication.** Check the access token (JWT). It carries the user ID only, no clinic.
+1. **Authentication.** Check the session cookie. The session gives the user ID only, no clinic.
 2. **Clinic resolution.** The client sends an `X-Clinic-Id` header. The server loads the membership for (user, clinic). If there is none, or it has `removedAt` set, the answer is 403. Roles come from this membership, never from the client. The guide allows this method ("header validated against membership", guide p.2).
 3. **Scope.** Middleware stores `{ clinicId, membershipId, roles }` for the request (Node's `AsyncLocalStorage`). Services read `membershipId` from the scope and never see the user ID, so they cannot pass one where a membership ID belongs.
 4. **Central filter.** One Prisma client extension adds `clinicId` to every query on `Membership`, `CareAssignment` and `Entry`, and adds the owner rule above to `Entry` queries. With no scope, the query fails rather than running unfiltered.

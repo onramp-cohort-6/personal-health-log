@@ -20,8 +20,8 @@ erDiagram
     User {
         uuid id PK
         text email UK
-        text passwordHash
         text name
+        boolean isConfirmed
         timestamptz createdAt
     }
     Clinic {

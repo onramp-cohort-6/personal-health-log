@@ -1,24 +1,50 @@
+name: personal-health-log
+
+# Ports are bound to 127.0.0.1 so these dev-only, weakly-authenticated services
+# are not reachable from other machines on the network.
 services:
   postgres:
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg18 # Postgres with the pgvector extension available
     environment:
       POSTGRES_USER: phl
       POSTGRES_PASSWORD: phl
       POSTGRES_DB: phl
     ports:
-      - "5433:5432"   # your computer:container. Postgres listens on 5432 inside the container
+      - "127.0.0.1:5433:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      # Postgres 18+ keeps its data in /var/lib/postgresql/<major>/docker, so the
+      # volume has to be mounted one level up from where older images expected it.
+      - postgres_data:/var/lib/postgresql
+      # Runs once, when the volume is empty: creates the phl_test database
       - ./scripts/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U phl"]
-      interval: 5s
-      retries: 10
+      test: ["CMD-SHELL", "pg_isready -U phl -d phl"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
 
   redis:
-    image: redis:7-alpine
+    image: redis:8
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6380:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  mailpit:
+    image: axllent/mailpit:v1
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
+    environment:
+      MP_MAX_MESSAGES: 5000
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
 
 volumes:
-  pgdata:
+  postgres_data:
+  redis_data:

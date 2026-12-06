@@ -2,8 +2,8 @@
 
 * **Author:** Sam
 * **Date:** 2026-12-01
-* **Version:** 1
-* **Covers:** the repository at `personal-health-log` with the core schema (`core-schema-v4`).
+* **Version:** 2 (the repository on the bootcamp starter: NestJS, Next.js, Prisma 7)
+* **Covers:** the repository at `personal-health-log` with the core schema (`core-schema-v3`).
 
 This walkthrough explains what the setup commands did, how to look inside the database, and what the tests prove. Every query here was run against the seeded data.
 
@@ -11,31 +11,38 @@ This walkthrough explains what the setup commands did, how to look inside the da
 
 | Part | What it is | Where it lives |
 | --- | --- | --- |
-| **Docker containers** | Postgres (with pgvector) and Redis, running in the background so nobody installs them by hand | `docker-compose.yml` |
+| **Docker containers** | Postgres (with pgvector), Redis and Mailpit, running in the background so nobody installs them by hand | `docker-compose.yml` |
 | **Two databases** | `phl` for development (your seed data stays there) and `phl_test` for the tests (wiped on every test) | Inside the Postgres container, on your port 5433 |
-| **Prisma** | Turns `schema.prisma` into tables (migrations) and into a typed TypeScript client for queries | `packages/shared/prisma/` |
-| **The scoped client `db`** | The Prisma client wrapped in the clinic filter. Feature code uses only this | `packages/shared/src/db/scoped-client.ts` |
-| **`.env` files** | Settings such as database addresses. Not in Git, because real ones hold passwords | Repository root and `packages/shared/` |
+| **Prisma** | Turns `schema.prisma` into tables (migrations) and into a typed TypeScript client for queries | `packages/database/prisma/` |
+| **The scoped client** | The Prisma client wrapped in the clinic filter. Feature code uses only this | `packages/database/src/tenancy/scoped-client.ts` |
+| **`.env` files** | Settings such as database addresses. Not in Git, because real ones hold passwords | `apps/api/`, `apps/web/` and `packages/database/` |
 
 ## 2. What each setup command did
 
-| Command | What happened |
+`npm run setup` (`scripts/setup.mjs`) runs these steps in order. It is safe to re-run.
+
+| Step | What happened |
 | --- | --- |
-| `npm install` | Downloaded the libraries for all four packages into one shared `node_modules` folder. Then ran `prisma generate`, which read `schema.prisma` and wrote a TypeScript client whose types match your tables (so `entry.occurredAt` is known to be a date) |
-| `cp .env.example .env` (twice) | Created your settings files. Prisma reads `packages/shared/.env` to find the database |
-| `docker compose up -d` | Started the Postgres and Redis containers in the background (`-d`). The first time, Postgres also ran `scripts/init-test-db.sql`, which created the `phl_test` database. Data is kept in a Docker volume, so it survives restarts |
-| `docker compose down -v` | Stopped the containers and deleted the volume (`-v`), so the next `up` started from empty databases |
-| `npm run db:migrate` | Ran `prisma migrate dev` against `phl`. It applied `migrations/20261130000000_init/migration.sql` (the `CREATE TABLE` statements), recorded that in a table called `_prisma_migrations`, and checked that the schema and the migrations agree. On a later schema change, this command also *writes* a new migration file |
-| `npm run db:seed` | Ran `prisma/seed.ts`, which calls `seedDemoData()`: two clinics, six people, eight memberships, four assignments, four entries. It skips itself if clinics already exist |
-| `DATABASE_URL=...phl_test... npm run db:deploy -w @phl/shared` | Applied the same migrations to `phl_test`. `deploy` only applies existing migration files and never creates new ones, which is what CI and production use. The `DATABASE_URL=...` prefix overrides the `.env` value for this one command |
-| `npm test` | Turborepo ran the `test` script of each package; only `shared` has tests. Vitest loaded `test/env.ts`, which points Prisma at `phl_test`, then ran `test/isolation.test.ts` |
+| Check Node and Docker | Stops with a message if Node is older than `.nvmrc` says or Docker is not running |
+| Create `.env` files | Copied each `.env.example` to `.env` in `apps/api`, `apps/web` and `packages/database`, keeping any that exist. Prisma reads `packages/database/.env` to find the database |
+| `npm install` | Downloaded the libraries for every app and package into one shared `node_modules` folder |
+| `npm run services:init` | Started Postgres, Redis and Mailpit in the background and waited until they were healthy. The first time, Postgres also ran `scripts/init-test-db.sql`, which created the `phl_test` database. Data is kept in a Docker volume, so it survives restarts |
+| `npm run db:deploy` | Applied every file in `packages/database/prisma/migrations/` to `phl` and recorded them in a table called `_prisma_migrations`. `deploy` only applies existing migration files and never creates new ones |
+| `npm run db:seed` | Regenerated the Prisma client, then ran `prisma/seed.ts`, which calls `seedDemoData()`: two clinics, six people, eight memberships, four assignments, four entries. It skips itself if clinics already exist |
+
+Two more commands you will meet:
+
+| Command | What it does |
+| --- | --- |
+| `npm run db:migrate -- --name <change>` | Runs `prisma migrate dev` against `phl`: writes a new migration file from your schema changes, applies it, and regenerates the client |
+| `docker compose down -v` | Stops the containers and deletes the volumes (`-v`), so the next `npm run setup` starts from empty databases |
 
 ## 3. Looking inside the database
 
 ### Prisma Studio (data, in the browser)
 
 ```bash
-cd packages/shared
+cd packages/database
 npx prisma studio            # opens http://localhost:5555
 ```
 
@@ -145,13 +152,13 @@ Changed the data and want it back? `npm run db:reset` drops the dev database, re
 
 ### How they work
 
-Each test starts from the same state: `resetAndSeed()` empties every table and loads the demo data into `phl_test`. Tests then act as a person with the `as()` helper:
+Before the first test, `test/global-setup.ts` applies the migrations to `phl_test`. Each test then starts from the same state: `resetAndSeed()` empties every table and loads the demo data into `phl_test`. Tests then act as a person with the `as()` helper:
 
 ```ts
-const rows = await as("saab", "harbour", () => db.entry.findMany());
+const rows = await as('saab', 'harbour', () => db.entry.findMany());
 ```
 
-`as()` does what the API will do on each request: it calls `findActiveMembership(user, clinic)` (no membership, or a removed one, means refused) and runs the code inside `runWithScope({ clinicId, membershipId, roles })`. Inside that scope, every query through `db` is filtered by the clinic, and entry queries also by the owner rule. Note that `db.entry.findMany()` has no `where`: the filter adds it.
+`as()` does what the API does on each request (in `ClinicScopeGuard`): it calls `findActiveMembership(prisma, user, clinic)` (no membership, or a removed one, means refused) and runs the code inside `runWithScope({ clinicId, membershipId, roles })`. Inside that scope, every query through `db` is filtered by the clinic, and entry queries also by the owner rule. Note that `db.entry.findMany()` has no `where`: the filter adds it.
 
 ### What each test proves
 
@@ -174,21 +181,23 @@ const rows = await as("saab", "harbour", () => db.entry.findMany());
 ### Running them
 
 ```bash
-npm test                                    # all tests, from the repository root
-cd packages/shared
+npm run test:e2e                            # all database and API tests, from the repository root
+cd packages/database
 npx vitest run -t "doctors"                 # only tests whose name contains "doctors"
 npx vitest                                  # watch mode: re-runs on every file save
 ```
 
 ### Prove the tests catch mistakes
 
-In `packages/shared/src/db/scoped-client.ts`, find:
+In `packages/database/src/tenancy/scoped-client.ts`, find:
 
 ```ts
-return model === "Entry" ? { AND: [base, entryOwnerFilter(scope, operation)] } : base;
+return model === 'Entry'
+  ? { AND: [base, entryOwnerFilter(scope, operation)] }
+  : base;
 ```
 
-Change it to `return base;` (clinic filter only, no owner rule) and run `npm test`. Seven tests fail: every patient, doctor and admin rule. Undo the change and they pass again. This is the check that matters: a test suite that cannot fail proves nothing.
+Change it to `return base;` (clinic filter only, no owner rule) and run `npm run test:e2e`. Seven tests fail: every patient, doctor and admin rule. Undo the change and they pass again. This is the check that matters: a test suite that cannot fail proves nothing.
 
 ### One lesson already learned
 
@@ -203,4 +212,4 @@ Prisma queries are *lazy*: nothing runs until the query is awaited. An early ver
 | Migration | A SQL file that changes the database structure; committed, applied in order, never edited after merge |
 | Seed | Demo data loaded into an empty database |
 | Scope | The active clinic, membership and roles for one request |
-| Scoped client | `db`: Prisma with the clinic filter built in |
+| Scoped client | Prisma with the clinic filter built in: `scopedClient(prisma)`, injected in the API as `SCOPED_DB` |

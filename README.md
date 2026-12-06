@@ -11,66 +11,58 @@ Onramp Cohort 6 — Group 8
 
 A multi-tenant health diary for the OnRamp AI-enhanced software engineering course. Each clinic is a tenant. Patients log entries; doctors read them only when assigned to the patient **and** the patient shares; nothing crosses between clinics.
 
-New to the repo? Start with [`docs/dev-walkthrough.md`](docs/dev-walkthrough.md): what the setup commands do, how to query the database, and what the tests prove.
+The app is built on the bootcamp starter: its sign-in, API and web scaffolding, with our core schema and clinic isolation in place of the starter's organization model. The schema design is in [`docs/core-schema-v3.md`](docs/core-schema-v3.md) and the diagram in [`docs/core-schema-erd.md`](docs/core-schema-erd.md). New to the repo? Read [`docs/dev-walkthrough.md`](docs/dev-walkthrough.md): what the setup does, how to query the database, and what the tests prove.
 
-This is the bare-bones first version: the core schema, the central clinic filter, and tests that prove the isolation rules against a real database. The design is in [`docs/core-schema-v3.md`](docs/core-schema-v3.md) and the diagram in [`docs/core-schema-erd.md`](docs/core-schema-erd.md).
+| Layer | Tech |
+| --- | --- |
+| API | NestJS 11, Zod validation, BullMQ |
+| Web | Next.js 16 (App Router), React 19, Tailwind v4, shadcn/ui, SWR |
+| Database | PostgreSQL 18 with pgvector, via Prisma 7 |
+| Queue | Redis and BullMQ |
+| Email (dev) | Mailpit |
+| Build | Turborepo |
 
-## Layout
+## Quick start
 
-```
-packages/
-  shared/    Prisma schema, migrations, seed, scoped client, isolation tests
-  api/       Express API (stub: GET /health)
-  workers/   Background jobs (stub)
-  web/       React + Vite app (stub page)
-docs/        Design brief and ERD
-```
-
-## Setup
-
-Requires Node 20+ and Docker.
+Requires [Node.js 24](https://nodejs.org/) or newer and [Docker](https://www.docker.com/), running.
 
 ```bash
-npm install                                   # also generates the Prisma client
-cp .env.example .env
-cp .env.example packages/shared/.env
-docker compose up -d                          # Postgres (with pgvector) and Redis
-npm run db:migrate                            # apply migrations to the dev database
-npm run db:seed                               # two clinics and the demo people
-npm test                                      # isolation tests (use the phl_test database)
+npm run setup   # first time, and after pulling changes to dependencies or migrations
+npm run dev
 ```
 
-The test database `phl_test` is created when the Postgres container is first created. If you created the container before pulling this repo, run `docker compose down -v` and `docker compose up -d` again.
+- Web: <http://localhost:3000>
+- API: <http://localhost:3001>
+- Mailpit, which catches every email the app sends: <http://localhost:8025>
 
-Apply migrations to the test database once, and after each schema change:
+`npm run setup` checks Node and Docker, creates the `.env` files from the `.env.example` files, installs dependencies, starts Postgres, Redis and Mailpit, applies the migrations and seeds the demo data. It is safe to re-run and never overwrites a `.env` file.
 
-```bash
-DATABASE_URL="postgresql://phl:phl@localhost:5433/phl_test?schema=public" npm run db:deploy -w @phl/shared
-```
+### Signing in
 
-Seeded accounts all use the password `password123`:
+There are no passwords. Request a link at <http://localhost:3000/login> with one of the seeded emails, then open it from Mailpit.
 
-| Person | Cedar Clinic | Harbour Clinic |
-| --- | --- | --- |
-| Dr Haddad | DOCTOR, ADMIN | |
-| Dr Saab | DOCTOR | DOCTOR |
-| Nour | | ADMIN |
-| Rana | PATIENT | |
-| Karim | | PATIENT |
-| Maya *(tests)* | PATIENT | PATIENT |
+| Person | Email | Cedar Clinic | Harbour Clinic |
+| --- | --- | --- | --- |
+| Dr Haddad | `haddad@cedar.test` | DOCTOR, ADMIN | |
+| Dr Saab | `saab@clinics.test` | DOCTOR | DOCTOR |
+| Nour | `nour@harbour.test` | | ADMIN |
+| Rana | `rana@example.test` | PATIENT | |
+| Karim | `karim@example.test` | | PATIENT |
+| Maya | `maya@example.test` | PATIENT | PATIENT |
 
 ## How clinic isolation works
 
-1. A request names its clinic (the `X-Clinic-Id` header, once the API exists).
-2. `findActiveMembership(userId, clinicId)` loads the membership. No membership, or a removed one, means 403.
-3. The request runs inside `runWithScope({ clinicId, membershipId, roles }, ...)`.
-4. Feature code uses the scoped client `db`. It adds the clinic to every query on `Membership`, `CareAssignment` and `Entry`, and the owner rule to `Entry`:
+1. The user signs in with a magic link; the API sets the `phl_session` cookie. The session identifies the user only, never a clinic.
+2. A request that acts in a clinic sends the `X-Clinic-Id` header. Routes opt in with `@ClinicScoped()`, optionally naming roles: `@ClinicScoped('DOCTOR')`.
+3. `ClinicScopeGuard` loads the user's membership at that clinic with `findActiveMembership`. No header means 400; no membership, a removed one, or a missing role means 403.
+4. `ClinicScopeInterceptor` runs the handler inside the scope `{ clinicId, membershipId, roles }`, built from the membership.
+5. Feature code uses the scoped client (`SCOPED_DB`). It adds the clinic to every query on `Membership`, `CareAssignment` and `Entry`, and the owner rule to `Entry`:
    - patient: own entries only
    - doctor: entries of assigned patients who share, and are not removed; never writes
    - admin only: no entries
-5. Queries without a scope throw. Operations the filter does not know throw.
+6. Queries on clinic models without a scope throw. Operations the filter does not know throw.
 
-`basePrisma` (the unfiltered client) is for `auth-lookups.ts`, the seed and test helpers only.
+`GET /clinics` (the user's memberships, for the clinic picker) and `GET /entries` are the first two routes and show the pattern. The scope code lives in `packages/database/src/tenancy/`; the API side in `apps/api/src/clinics/`.
 
 **Conventions**
 
@@ -78,29 +70,81 @@ Seeded accounts all use the password `password123`:
 - Fields that name a person in a role (`patientId`, `doctorId`) point to `Membership.id`, never `User.id`.
 - The tenant column is `clinicId` (`clinic_id` in SQL).
 - IDs are UUIDs generated by the database; timestamps are `timestamptz`.
-- Migrations are created with `npm run db:migrate` and never edited after merge.
+- Migrations are created with `npm run db:migrate -- --name <change>` and never edited after merge.
+- Request and response shapes live in `packages/contracts` as Zod schemas, shared by the API and the web app.
 
-To look at the database: `cd packages/shared && npx prisma studio` (data, in the browser), or `docker compose exec postgres psql -U phl -d phl` then `\dt` and `\d memberships` (structure).
+[`AGENTS.md`](AGENTS.md) holds the full set of rules for contributors and AI assistants.
 
-## Scripts
+## Everyday commands
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | Start all packages in watch mode |
-| `npm test` | Run the tests |
-| `npm run typecheck` | Type-check every package |
-| `npm run db:migrate` | Create/apply migrations (dev database) |
-| `npm run db:seed` | Seed demo data (skips if clinics exist) |
-| `npm run db:reset` | Drop, re-migrate and re-seed the dev database |
+| `npm run dev` | Run web and API with hot reload (`Ctrl+C` to stop) |
+| `npm run services:init` | Start Postgres, Redis and Mailpit (after a reboot) |
+| `npm run services:stop` | Stop them, keeping your data |
+| `npm test` | Unit tests (no services needed) |
+| `npm run test:e2e` | Clinic isolation tests against `phl_test`, and API tests against the seeded dev database |
+| `npm run lint` / `npm run check-types` | Lint and type-check every package |
+| `npm run format` | Format code (Prettier; `docs/` and this README are left as written) |
+| `npm run db:migrate -- --name <change>` | Create and apply a migration from schema changes, and regenerate the client |
+| `npm run db:deploy` | Apply existing migrations, for example after pulling |
+| `npm run db:seed` | Seed the demo data (skips if clinics exist) |
+| `npm run db:reset` | Delete **all** dev data, re-apply migrations and re-seed |
+
+Pass `-- --ui=stream` to run a command with normal stream UI, instead of Turbo's TUI, e.g:
+`npm run test:e2e -- --ui=stream`
+
+To test a specific suite directly, without Turbo, you can also use the --workspace argument:
+`npm run test:e2e --workspace=@repo/db      # isolation tests only`
+`npm run test:e2e --workspace=api           # API e2e tests only`
+
+To look at the database: `cd packages/database && npx prisma studio` (data, in the browser), or `docker compose exec postgres psql -U phl -d phl` then `\dt` and `\d memberships` (structure).
+
+## Layout
+
+```
+apps/
+  api/                    NestJS API: auth, clinics (scope guard), entries, mail
+  web/                    Next.js app: login, dashboard
+packages/
+  database/               Prisma schema, migrations, seed, clinic scope, isolation tests
+  contracts/              Zod request and response schemas shared by api and web
+  eslint-config/          Shared ESLint config
+  typescript-config/      Shared TypeScript configs
+scripts/                  setup.mjs, init-test-db.sql (creates phl_test)
+docs/                     Schema design, ERD, developer walkthrough, starter guide
+```
+
+## Quality gates
+
+There are no local git hooks. CI (`.github/workflows/ci.yml`) runs on every pull request: lint, type check, unit tests, format check and build, then `npm run setup` from a clean checkout, `npm run dev`, and the e2e tests. To run the same checks before pushing:
+
+```bash
+npm run lint
+npm run check-types
+npm test
+npm run format:check
+npm run build
+npm run test:e2e
+```
 
 ## Branching
 
 `main` is protected. Work on `feat/<short-name>` or `fix/<short-name>` branches, open a pull request using the template, and merge after one approving review and green CI.
 
+## Troubleshooting
+
+Run `npm run setup` again first; it fixes most problems. [`docs/starter-guide.md`](docs/starter-guide.md), the starter's original README, has more.
+
+- **Port already in use:** Postgres uses 5433, Redis 6380, Mailpit 8025 and 1025, web 3000, API 3001.
+- **`phl_test` does not exist:** The database is created only when the Postgres volume is new. Run `docker compose down -v` (deletes local data) and `npm run setup`.
+- **Prisma client out of date:** `npm run db:generate`.
+- **`Invalid environment variables` on API startup:** Compare `apps/api/.env` with `apps/api/.env.example`.
+
 ## Next steps
 
-1. Auth routes: register, login, refresh, logout (JWT; the token carries the user ID only).
-2. Clinic-resolution middleware in the API: `X-Clinic-Id` → `findActiveMembership` → `runWithScope`; 403 otherwise; Prisma `P2025` → 404.
-3. Routes: patient entries (CRUD), patient share switch, doctor's patient list and shared entries, "my memberships" for the clinic picker.
-4. Tighten `CareAssignment` rules in the scoped client: only the patient changes `sharesEntries` on their own assignments; only admins create or end assignments.
-5. Web: login, clinic picker, patient diary, doctor patient list.
+1. Routes: patient entries (create, edit, delete), patient share switch, doctor's patient list and shared entries.
+2. Tighten `CareAssignment` rules in the scoped client: only the patient changes `sharesEntries` on their own assignments; only admins create or end assignments.
+3. API errors: Prisma `P2025` → 404, `ScopeError` → 403, rate limiting.
+4. Web: clinic picker (sends `X-Clinic-Id`), patient diary, doctor patient list.
+5. AI features and embeddings (pgvector), with every vector carrying `clinicId`.

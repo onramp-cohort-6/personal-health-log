@@ -1,18 +1,103 @@
 {
-  "$schema": "https://turbo.build/schema.json",
+  "$schema": "https://turborepo.com/schema.json",
+  "ui": "tui",
   "tasks": {
     "build": {
-      "dependsOn": ["^build"],
-      "outputs": ["dist/**"]
+      "dependsOn": [
+        "^build",
+        "^db:generate",
+        "^db:build"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        ".env*"
+      ],
+      "outputs": [
+        ".next/**",
+        "!.next/cache/**",
+        "dist/**"
+      ],
+      "env": [
+        "DATABASE_URL",
+        "REDIS_URL",
+        "NODE_ENV",
+        "NEXT_PUBLIC_API_URL"
+      ]
+    },
+    "lint": {
+      "dependsOn": [
+        "^lint",
+        "^build",
+        "^db:generate",
+        "^db:build"
+      ]
+    },
+    "check-types": {
+      "dependsOn": [
+        "^check-types",
+        "^build",
+        "db:generate",
+        "^db:build"
+      ]
+    },
+    "test": {
+      "dependsOn": [
+        "^build",
+        "^db:build"
+      ]
+    },
+    "test:e2e": {
+      "dependsOn": [
+        "^build",
+        "^db:build"
+      ],
+      "cache": false,
+      "env": [
+        "DATABASE_URL",
+        "REDIS_URL",
+        "MAILPIT_URL",
+        "APP_URL",
+        "TEST_DATABASE_URL"
+      ]
     },
     "dev": {
+      "dependsOn": [
+        "^build",
+        "^db:generate",
+        "^db:build"
+      ],
+      "cache": false,
+      "persistent": true,
+      "env": [
+        "DATABASE_URL",
+        "REDIS_URL",
+        "NODE_ENV",
+        "MAILPIT_URL",
+        "APP_URL",
+        "NEXT_PUBLIC_API_URL"
+      ]
+    },
+    "db:generate": {
+      "cache": false
+    },
+    "db:migrate": {
       "cache": false,
       "persistent": true
     },
-    "typecheck": {
-      "dependsOn": ["^typecheck"]
+    "db:deploy": {
+      "cache": false
     },
-    "test": {
+    "db:reset": {
+      "cache": false,
+      "persistent": true
+    },
+    "db:seed": {
+      "cache": false
+    },
+    "db:build": {
+      "dependsOn": [
+        "db:generate"
+      ],
       "cache": false
     }
   }
