@@ -112,8 +112,10 @@ packages/
   eslint-config/          Shared ESLint config
   typescript-config/      Shared TypeScript configs
 scripts/                  setup.mjs, init-test-db.sql (creates phl_test)
-docs/                     Schema design, ERD, developer walkthrough, starter guide
+docs/                     Design docs and developer guides
 ```
+
+[`docs/repo-layout.md`](docs/repo-layout.md) has the full layout, with what each main file does.
 
 ## Quality gates
 
