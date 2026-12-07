@@ -9,3 +9,24 @@ const dayMonth = new Intl.DateTimeFormat('en-GB', {
 export function formatDayMonth(date: DateField): string {
   return dayMonth.format(new Date(date));
 }
+
+const dayDateTime = new Intl.DateTimeFormat('en-GB', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+/** A date and time as "Sun 7 Dec, 10:30" */
+export function formatDayDateTime(date: DateField): string {
+  return dayDateTime.format(new Date(date));
+}
+
+/** "Good morning", "Good afternoon" or "Good evening" for the local time */
+export function greeting(now = new Date()): string {
+  const hour = now.getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
+}

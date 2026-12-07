@@ -52,14 +52,24 @@ export default function DashboardPage() {
                       {m.roles.map((r) => r.toLowerCase()).join(', ')}
                     </p>
                   </div>
-                  {m.roles.includes('DOCTOR') && (
-                    <Link
-                      href={`/clinics/${m.clinic.id}/patients`}
-                      className="text-sm font-medium text-primary-base underline-offset-4 hover:underline"
-                    >
-                      My patients
-                    </Link>
-                  )}
+                  <div className="flex gap-4">
+                    {m.roles.includes('PATIENT') && (
+                      <Link
+                        href={`/clinics/${m.clinic.id}`}
+                        className="text-sm font-medium text-primary-base underline-offset-4 hover:underline"
+                      >
+                        My dashboard
+                      </Link>
+                    )}
+                    {m.roles.includes('DOCTOR') && (
+                      <Link
+                        href={`/clinics/${m.clinic.id}/patients`}
+                        className="text-sm font-medium text-primary-base underline-offset-4 hover:underline"
+                      >
+                        My patients
+                      </Link>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>
