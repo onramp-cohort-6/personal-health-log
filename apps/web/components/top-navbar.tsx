@@ -1,81 +1,138 @@
 'use client';
 
 import Link from 'next/link';
-import { Settings, LogOut, ChevronDown } from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
+import { Activity, LogOut } from 'lucide-react';
 import { useAuth, useUser } from '@/hooks/use-auth';
-import { Button } from '@/components/ui/button';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { useActiveClinic } from '@/hooks/use-active-clinic';
+import { clinicHome } from '@/lib/active-clinic';
+import { cn } from '@/lib/utils';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { SidebarTrigger } from '@/components/ui/sidebar';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+
+interface NavItem {
+  title: string;
+  url: string;
+}
+
+function initials(name?: string | null, email?: string): string {
+  const parts = name?.split(' ').filter(Boolean) ?? [];
+  if (parts.length >= 2) return (parts[0]![0]! + parts[1]![0]!).toUpperCase();
+  if (parts.length === 1) return parts[0]![0]!.toUpperCase();
+  return email?.charAt(0).toUpperCase() || 'U';
+}
 
 export function TopNavbar() {
+  const pathname = usePathname();
+  const router = useRouter();
   const { user } = useUser({ redirectOnUnauthenticated: false });
   const { logout } = useAuth();
+  const { active, memberships } = useActiveClinic();
 
-  const getInitials = (name?: string | null, email?: string) => {
-    if (name) {
-      const parts = name.split(' ').filter(Boolean);
-      if (parts.length >= 2 && parts[0] && parts[1]) {
-        return (parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase();
-      }
-      return name.charAt(0).toUpperCase();
+  // Links for the user's roles at the active clinic
+  const navItems: NavItem[] = [];
+  // Doctors have a clinics list; patients only switch with the selector
+  if (memberships?.some((m) => m.roles.includes('DOCTOR'))) {
+    navItems.push({ title: 'Clinics', url: '/dashboard' });
+  }
+  if (active) {
+    const base = `/clinics/${active.clinic.id}`;
+    if (active.roles.includes('PATIENT')) {
+      navItems.push({ title: 'Dashboard', url: base });
     }
-    return email?.charAt(0).toUpperCase() || 'U';
-  };
+    if (active.roles.includes('DOCTOR')) {
+      navItems.push({ title: 'Patients', url: `${base}/patients` });
+    }
+  }
+  navItems.push({ title: 'Settings', url: '/settings' });
 
-  const getDisplayName = () => {
-    if (user?.name) return user.name;
-    if (user?.email) return user.email.split('@')[0];
-    return 'User';
+  const changeClinic = (clinicId: string) => {
+    const membership = memberships?.find((m) => m.clinic.id === clinicId);
+    if (membership) router.push(clinicHome(membership));
   };
 
   return (
-    <header className="flex h-16 items-center justify-between border-b border-gray-200 bg-white px-6">
-      {/* Left Section - Sidebar Toggle */}
-      <div className="flex items-center gap-4">
-        <SidebarTrigger className="-ml-1 h-9 w-9 text-gray-500 hover:bg-gray-100 hover:text-gray-900" />
-      </div>
+    <header className="sticky top-0 z-20 flex h-18 items-center gap-6 border-b border-gray-300 bg-white px-6 md:px-10">
+      <Link
+        href="/dashboard"
+        className="flex shrink-0 items-center gap-2.5 text-lg font-bold text-primary-base"
+      >
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-base">
+          <Activity className="h-5 w-5 text-white" />
+        </span>
+        Health Log
+      </Link>
 
-      {/* Right Section - User */}
-      <div className="flex items-center gap-3">
-        {/* User Dropdown */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              className="flex h-10 items-center gap-2 rounded-lg px-2 hover:bg-gray-100"
+      <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+        {navItems.map((item) => (
+          <Link
+            key={item.url}
+            href={item.url}
+            className={cn(
+              'shrink-0 rounded-full px-3.5 py-2.5 text-sm font-medium transition-colors',
+              pathname === item.url
+                ? 'bg-primary-100 text-gray-900'
+                : 'text-gray-700 hover:bg-gray-100 hover:text-gray-900',
+            )}
+          >
+            {item.title}
+          </Link>
+        ))}
+      </nav>
+
+      <div className="flex shrink-0 items-center gap-3">
+        {memberships && memberships.length > 0 && (
+          <Select value={active?.clinic.id} onValueChange={changeClinic}>
+            <SelectTrigger
+              aria-label="Clinic"
+              className="h-11 w-44 rounded-lg border-2 border-gray-400 text-sm text-gray-900"
             >
-              <Avatar className="h-8 w-8">
-                <AvatarImage src={undefined} />
-                <AvatarFallback className="bg-primary-base text-sm font-medium text-white">
-                  {getInitials(user?.name, user?.email)}
-                </AvatarFallback>
-              </Avatar>
-              <div className="hidden text-left md:block">
-                <p className="text-sm font-medium text-gray-900">
-                  {getDisplayName()}
-                </p>
-              </div>
-              <ChevronDown className="h-4 w-4 text-gray-500" />
-            </Button>
+              <SelectValue placeholder="Choose a clinic" />
+            </SelectTrigger>
+            <SelectContent align="end">
+              {memberships.map((m) => (
+                <SelectItem key={m.clinic.id} value={m.clinic.id}>
+                  {m.clinic.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            aria-label="Account"
+            className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-base"
+          >
+            <Avatar className="h-10 w-10">
+              <AvatarFallback className="bg-primary-100 text-sm font-semibold text-gray-900">
+                {initials(user?.name, user?.email)}
+              </AvatarFallback>
+            </Avatar>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48">
-            <DropdownMenuItem asChild>
-              <Link href="/settings" className="flex items-center gap-2">
-                <Settings className="h-4 w-4" />
-                <span>Settings</span>
-              </Link>
-            </DropdownMenuItem>
+          <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuLabel className="font-normal">
+              <p className="text-sm font-medium text-gray-900">{user?.name}</p>
+              <p className="truncate text-xs text-gray-600">{user?.email}</p>
+            </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onClick={() => logout()}
-              className="flex items-center gap-2 text-red-600 focus:bg-red-50 focus:text-red-600"
+              className="flex items-center gap-2 text-error focus:bg-error-light focus:text-error"
             >
               <LogOut className="h-4 w-4" />
               <span>Logout</span>
