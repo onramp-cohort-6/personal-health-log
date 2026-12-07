@@ -8,7 +8,7 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { CurrentUser, Public } from './decorators';
 import type { AuthenticatedRequest } from './guards/auth.guard';
@@ -50,11 +50,21 @@ export class AuthController {
   async verifyMagicLink(
     @Body(new ZodValidationPipe(magicLinkVerifyRequestSchema))
     body: MagicLinkVerifyRequest,
+    @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<MagicLinkVerifyResponse> {
     const { sessionId, user } = await this.authService.verifyMagicLink(
       body.token,
     );
+
+    // The new session replaces any session this browser already had. Done only
+    // after the token is accepted, so a rejected link leaves the user signed in.
+    const previousSessionId = (
+      request.cookies as Record<string, string> | undefined
+    )?.[SESSION_COOKIE_NAME];
+    if (previousSessionId) {
+      await this.authService.logout(previousSessionId);
+    }
 
     // Set session cookie
     response.cookie(SESSION_COOKIE_NAME, sessionId, {

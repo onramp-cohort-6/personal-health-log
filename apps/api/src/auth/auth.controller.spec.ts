@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { SESSION_COOKIE_NAME } from './session.constants';
@@ -26,6 +26,7 @@ describe('AuthController', () => {
 
     const result = await controller.verifyMagicLink(
       { token: 'token' },
+      { cookies: {} } as unknown as Request,
       response as unknown as Response,
     );
 
@@ -35,5 +36,41 @@ describe('AuthController', () => {
       's1',
       expect.objectContaining({ httpOnly: true, sameSite: 'lax' }),
     );
+    expect(authService.logout).not.toHaveBeenCalled();
+  });
+
+  it('deletes the session a verified magic link replaces', async () => {
+    authService.verifyMagicLink.mockResolvedValue({
+      sessionId: 's2',
+      user: { id: 'user-2' },
+    });
+
+    await controller.verifyMagicLink(
+      { token: 'token' },
+      { cookies: { [SESSION_COOKIE_NAME]: 's1' } } as unknown as Request,
+      response as unknown as Response,
+    );
+
+    expect(authService.logout).toHaveBeenCalledWith('s1');
+    expect(response.cookie).toHaveBeenCalledWith(
+      SESSION_COOKIE_NAME,
+      's2',
+      expect.any(Object),
+    );
+  });
+
+  it('keeps the current session when a magic link is rejected', async () => {
+    authService.verifyMagicLink.mockRejectedValue(new Error('used'));
+
+    await expect(
+      controller.verifyMagicLink(
+        { token: 'old' },
+        { cookies: { [SESSION_COOKIE_NAME]: 's1' } } as unknown as Request,
+        response as unknown as Response,
+      ),
+    ).rejects.toThrow('used');
+
+    expect(authService.logout).not.toHaveBeenCalled();
+    expect(response.cookie).not.toHaveBeenCalled();
   });
 });

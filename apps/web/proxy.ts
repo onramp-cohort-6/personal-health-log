@@ -29,8 +29,10 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL('/dashboard', request.url));
   }
 
-  // Redirect authenticated users away from public pages
-  if (isPublicRoute(pathname) && isAuthenticated) {
+  // Redirect authenticated users away from the login page. /auth/verify is
+  // left alone so every magic link reaches the API: a valid one replaces the
+  // current session, a used or expired one shows an error.
+  if (pathname === '/login' && isAuthenticated) {
     return NextResponse.redirect(
       new URL(DEFAULT_AUTHENTICATED_ROUTE, request.url),
     );
