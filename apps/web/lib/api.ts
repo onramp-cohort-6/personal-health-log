@@ -10,9 +10,16 @@ export class ApiError extends Error {
   }
 }
 
-export async function fetcher<T>(endpoint: string): Promise<T> {
+/** Header that names the clinic a clinic-scoped request acts in */
+export const CLINIC_HEADER = 'X-Clinic-Id';
+
+export async function fetcher<T>(
+  endpoint: string,
+  clinicId?: string,
+): Promise<T> {
   const res = await fetch(`${API_URL}${endpoint}`, {
     credentials: 'include',
+    headers: clinicId ? { [CLINIC_HEADER]: clinicId } : undefined,
   });
 
   if (!res.ok) {
@@ -66,6 +73,11 @@ export async function apiPatch<T>(
   }
 
   return res.json();
+}
+
+/** SWR fetcher for clinic-scoped keys of the form `[endpoint, clinicId]` */
+export function clinicFetcher<T>([endpoint, clinicId]: [string, string]) {
+  return fetcher<T>(endpoint, clinicId);
 }
 
 export { API_URL };

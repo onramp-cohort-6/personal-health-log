@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module';
 import { MailModule } from './mail/mail.module';
 import { ClinicsModule } from './clinics/clinics.module';
 import { EntriesModule } from './entries/entries.module';
+import { PatientsModule } from './patients/patients.module';
 import { DatabaseModule } from './database/database.module';
 import { validateEnv } from './config/env';
 
@@ -22,6 +23,7 @@ import { validateEnv } from './config/env';
     MailModule,
     ClinicsModule,
     EntriesModule,
+    PatientsModule,
   ],
   controllers: [AppController],
 })

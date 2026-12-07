@@ -5,6 +5,7 @@ import { App } from 'supertest/types';
 import type {
   EntryListResponse,
   MembershipListResponse,
+  PatientListResponse,
 } from '@repo/contracts';
 import { AppModule } from './../src/app.module';
 import { setupApp } from './../src/app.setup';
@@ -110,5 +111,41 @@ describe('Clinic scope (e2e)', () => {
 
   it('an admin sees no entries', async () => {
     expect(await entriesAs('nour@harbour.test', 'harbour')).toEqual([]);
+  });
+
+  it("GET /patients lists the doctor's own patients, with sharing", async () => {
+    const res = await request(app.getHttpServer())
+      .get('/patients')
+      .set('Cookie', await cookieFor('saab@clinics.test'))
+      .set('X-Clinic-Id', clinics.cedar!)
+      .expect(200);
+    const { patients } = res.body as PatientListResponse;
+
+    expect(patients.map((p) => p.name)).toEqual(['Maya', 'Rana']);
+    const [maya, rana] = patients;
+    expect(maya).toMatchObject({ sharesEntries: true });
+    expect(maya!.latestSharedEntryAt).not.toBeNull();
+    // Rana is assigned but does not share, so no entry date leaks
+    expect(rana).toMatchObject({
+      sharesEntries: false,
+      latestSharedEntryAt: null,
+    });
+  });
+
+  it('GET /patients is empty for a doctor with no assignments', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/patients')
+      .set('Cookie', await cookieFor('haddad@cedar.test'))
+      .set('X-Clinic-Id', clinics.cedar!)
+      .expect(200);
+    expect((res.body as PatientListResponse).patients).toEqual([]);
+  });
+
+  it('GET /patients refuses a patient', async () => {
+    await request(app.getHttpServer())
+      .get('/patients')
+      .set('Cookie', await cookieFor('rana@example.test'))
+      .set('X-Clinic-Id', clinics.cedar!)
+      .expect(403);
   });
 });

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useUser } from '@/hooks/use-auth';
 import { useClinics } from '@/hooks/use-clinics';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -43,12 +44,22 @@ export default function DashboardPage() {
                   key={m.id}
                   className="flex items-center justify-between py-3"
                 >
-                  <span className="text-sm font-medium text-gray-900">
-                    {m.clinic.name}
-                  </span>
-                  <span className="text-sm capitalize text-gray-500">
-                    {m.roles.map((r) => r.toLowerCase()).join(', ')}
-                  </span>
+                  <div>
+                    <span className="text-sm font-medium text-gray-900">
+                      {m.clinic.name}
+                    </span>
+                    <p className="text-sm capitalize text-gray-500">
+                      {m.roles.map((r) => r.toLowerCase()).join(', ')}
+                    </p>
+                  </div>
+                  {m.roles.includes('DOCTOR') && (
+                    <Link
+                      href={`/clinics/${m.clinic.id}/patients`}
+                      className="text-sm font-medium text-primary-base underline-offset-4 hover:underline"
+                    >
+                      My patients
+                    </Link>
+                  )}
                 </li>
               ))}
             </ul>
