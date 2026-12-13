@@ -48,7 +48,7 @@ personal-health-log/
 ├── packages/
 │   ├── database/                        # @repo/db: schema, migrations, seed, clinic scope, isolation tests
 │   │   ├── prisma/
-│   │   │   ├── schema.prisma            # Core schema: User, Clinic, Membership, CareAssignment, Entry,
+│   │   │   ├── schema.prisma            # The schema: User, Clinic, Membership, CareAssignment, Entry,
 │   │   │   │                            # Session, MagicLink
 │   │   │   ├── migrations/              # SQL migrations, applied in order, never edited after merge
 │   │   │   ├── seed.ts                  # npm run db:seed: loads the demo data unless clinics exist

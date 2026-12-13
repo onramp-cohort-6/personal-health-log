@@ -1,6 +1,6 @@
-# Personal Health Log: Core Schema ERD
+# Personal Health Log: Schema ERD
 
-Every table in [`schema.prisma`](../packages/database/prisma/schema.prisma). The reasoning is in [`core-schema-v3.md`](core-schema-v3.md). Update this diagram in the same pull request as any schema change.
+Every table in [`schema.prisma`](../packages/database/prisma/schema.prisma). The reasoning is in [`schema.md`](schema.md). Update this diagram in the same pull request as any schema change.
 
 The diagram uses the Prisma model and field names. In the database, tables and columns are snake_case (`memberships.clinic_id`).
 

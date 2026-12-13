@@ -11,7 +11,7 @@ Onramp Cohort 6 — Group 8
 
 A multi-tenant health diary for the OnRamp AI-enhanced software engineering course. Each clinic is a tenant. Patients log entries; doctors read them only when assigned to the patient **and** the patient shares; nothing crosses between clinics.
 
-The app is built on the bootcamp starter: its sign-in, API and web scaffolding, with our core schema and clinic isolation in place of the starter's organization model. The schema design is in [`docs/core-schema-v3.md`](docs/core-schema-v3.md) and the diagram in [`docs/core-schema-erd.md`](docs/core-schema-erd.md). New to the repo? Read [`docs/dev-walkthrough.md`](docs/dev-walkthrough.md): what the setup does, how to query the database, and what the tests prove.
+The app is built on the bootcamp starter: its sign-in, API and web scaffolding, with our own schema and clinic isolation in place of the starter's organization model. The schema design is in [`docs/schema.md`](docs/schema.md) and the diagram in [`docs/schema-erd.md`](docs/schema-erd.md). New to the repo? Read [`docs/dev-walkthrough.md`](docs/dev-walkthrough.md): what the setup does, how to query the database, and what the tests prove.
 
 | Layer | Tech |
 | --- | --- |
@@ -159,5 +159,5 @@ Run `npm run setup` again first; it fixes most problems.
 - **Sharing:** the patient's share switch, and a doctor's view of a patient's entries. The data model and filter support both.
 - **Clinic admin:** creating clinics, inviting members and assigning doctors. The seed does all three for now.
 - **API hardening:** mapping Prisma `P2025` to 404 and `ScopeError` to 403, and rate limiting.
-- **Scoped client gaps:** it does not filter nested `include` / `select` / writes, and lets any member of a clinic write assignments. Details in [`docs/core-schema-v3.md`](docs/core-schema-v3.md).
+- **Scoped client gaps:** it does not filter nested `include` / `select` / writes, and lets any member of a clinic write assignments. Details in [`docs/schema.md`](docs/schema.md).
 - **AI:** no provider, embeddings or AI features. The Postgres image has pgvector available, but no migration enables it.

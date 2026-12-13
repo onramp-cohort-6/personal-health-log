@@ -24,7 +24,7 @@ npm run db:generate                    # Regenerate Prisma client
 
 ## Schema
 
-[`prisma/schema.prisma`](./prisma/schema.prisma) holds the core schema (design: [`docs/core-schema-v3.md`](../../docs/core-schema-v3.md)):
+[`prisma/schema.prisma`](./prisma/schema.prisma) holds the schema (design: [`docs/schema.md`](../../docs/schema.md)):
 
 - **Identity and clinics:** `User`, `Clinic`, `Membership` (a user's roles at one clinic)
 - **Clinic data:** `CareAssignment` (doctor ↔ patient, with the patient's share switch), `Entry` (diary entries)

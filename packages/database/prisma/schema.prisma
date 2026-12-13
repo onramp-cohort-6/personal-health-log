@@ -1,4 +1,4 @@
-// Core schema: see docs/core-schema-v3.md. Sign-in (Session, MagicLink) comes
+// Design: see docs/schema.md. Sign-in (Session, MagicLink) comes
 // from the bootcamp starter, renamed to these conventions.
 //
 // Naming:

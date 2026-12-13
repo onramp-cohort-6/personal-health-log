@@ -1,8 +1,8 @@
-# Personal Health Log: Core Schema
+# Personal Health Log: Schema
 
-The design behind the database: what each table is for, who can see what, and why it is built this way. [`schema.prisma`](../packages/database/prisma/schema.prisma) is the source of truth for fields and types; the diagram is in [`core-schema-erd.md`](core-schema-erd.md).
+The design behind the database: what each table is for, who can see what, and why it is built this way. [`schema.prisma`](../packages/database/prisma/schema.prisma) is the source of truth for fields and types; the diagram is in [`schema-erd.md`](schema-erd.md).
 
-The schema is small on purpose: five core tables that every later feature depends on, plus two for sign-in. Rules marked **(not enforced yet)** are agreed design with no code behind them, because the routes that need them do not exist.
+The schema is small on purpose: five tables that every later feature depends on, plus two for sign-in. Rules marked **(not enforced yet)** are agreed design with no code behind them, because the routes that need them do not exist.
 
 ## The tables
 

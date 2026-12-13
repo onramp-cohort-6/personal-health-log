@@ -1,6 +1,6 @@
 # Personal Health Log: Developer Walkthrough
 
-What the setup commands do, how to look inside the database, and what the tests prove. The query results assume freshly seeded data. The schema design is in [`core-schema-v3.md`](core-schema-v3.md).
+What the setup commands do, how to look inside the database, and what the tests prove. The query results assume freshly seeded data. The schema design is in [`schema.md`](schema.md).
 
 ## 1. The moving parts
 

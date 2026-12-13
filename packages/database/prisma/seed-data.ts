@@ -1,7 +1,7 @@
 import type { PrismaClient, Role } from '../src/generated/prisma/client';
 
 /**
- * Demo data from the core schema brief: two clinics, a doctor at both,
+ * Demo data: two clinics, a doctor at both,
  * patients at one each, and Maya (tests only) at both.
  * There are no passwords: sign in with a magic link sent to the email.
  */
