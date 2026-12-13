@@ -1,15 +1,14 @@
 # Personal Health Log: Core Schema ERD
 
-* **Version:** 2 (matches `packages/shared/prisma/schema.prisma`)
-* **Date:** 2026-12-01
+Every table in [`schema.prisma`](../packages/database/prisma/schema.prisma). The reasoning is in [`core-schema-v3.md`](core-schema-v3.md). Update this diagram in the same pull request as any schema change.
 
 The diagram uses the Prisma model and field names. In the database, tables and columns are snake_case (`memberships.clinic_id`).
-
-GitHub renders this diagram directly in a README or any `.md` file. Mermaid cannot draw composite foreign keys, so the notes below the diagram state them.
 
 ```mermaid
 erDiagram
     User ||--o{ Membership : "belongs via"
+    User ||--o{ Session : "signed in with"
+    User ||--o{ MagicLink : "requested"
     Clinic ||--o{ Membership : "has"
     Clinic ||--o{ CareAssignment : "scopes"
     Clinic ||--o{ Entry : "scopes"
@@ -21,7 +20,7 @@ erDiagram
         uuid id PK
         text email UK
         text name
-        boolean isConfirmed
+        boolean isConfirmed "set on first sign-in"
         timestamptz createdAt
     }
     Clinic {
@@ -33,7 +32,7 @@ erDiagram
         uuid id PK
         uuid clinicId FK
         uuid userId FK
-        Role roles "array: PATIENT, or DOCTOR and/or ADMIN"
+        Role[] roles "PATIENT, DOCTOR, ADMIN"
         timestamptz createdAt
         timestamptz removedAt "null = active"
     }
@@ -42,7 +41,7 @@ erDiagram
         uuid clinicId FK
         uuid doctorId FK "Membership.id"
         uuid patientId FK "Membership.id"
-        bool sharesEntries "default false"
+        boolean sharesEntries "default false"
         timestamptz createdAt
     }
     Entry {
@@ -54,12 +53,28 @@ erDiagram
         timestamptz createdAt
         timestamptz updatedAt
     }
+    Session {
+        text id PK "random token, the cookie value"
+        uuid userId FK
+        timestamptz expiresAt
+        timestamptz createdAt
+    }
+    MagicLink {
+        uuid id PK
+        uuid userId FK
+        text token UK
+        timestamptz expiresAt
+        timestamptz usedAt "null = unused"
+        timestamptz createdAt
+    }
 ```
 
-**Composite foreign keys** (both ends in the same clinic):
+Mermaid cannot draw composite foreign keys, so they are listed here. They keep both ends of a link in the same clinic:
 
-* `CareAssignment(clinicId, doctorId)` → `Membership(clinicId, id)`
-* `CareAssignment(clinicId, patientId)` → `Membership(clinicId, id)`
-* `Entry(clinicId, patientId)` → `Membership(clinicId, id)`
+- `CareAssignment(clinicId, doctorId)` → `Membership(clinicId, id)`
+- `CareAssignment(clinicId, patientId)` → `Membership(clinicId, id)`
+- `Entry(clinicId, patientId)` → `Membership(clinicId, id)`
 
-**Unique keys:** `Membership(clinicId, userId)`, `Membership(clinicId, id)`, `CareAssignment(clinicId, doctorId, patientId)`, `User(email)`.
+**Unique keys:** `User(email)`, `Membership(clinicId, userId)`, `Membership(clinicId, id)`, `CareAssignment(clinicId, doctorId, patientId)`, `MagicLink(token)`.
+
+**On delete:** `Session` and `MagicLink` are deleted with their user. Every other foreign key is `RESTRICT`.

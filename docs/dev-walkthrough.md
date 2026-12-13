@@ -1,11 +1,6 @@
 # Personal Health Log: Developer Walkthrough
 
-* **Author:** Sam
-* **Date:** 2026-12-01
-* **Version:** 2 (the repository on the bootcamp starter: NestJS, Next.js, Prisma 7)
-* **Covers:** the repository at `personal-health-log` with the core schema (`core-schema-v3`).
-
-This walkthrough explains what the setup commands did, how to look inside the database, and what the tests prove. Every query here was run against the seeded data.
+What the setup commands do, how to look inside the database, and what the tests prove. The query results assume freshly seeded data. The schema design is in [`core-schema-v3.md`](core-schema-v3.md).
 
 ## 1. The moving parts
 
@@ -91,7 +86,7 @@ JOIN memberships pm ON pm.id = a.patient_id JOIN users pu ON pu.id = pm.user_id
 ORDER BY clinic, doctor, patient;
 ```
 
-`doctor_id` and `patient_id` hold membership IDs, so the query goes through `memberships` twice to reach the names. The seed matches the brief and adds Maya, assigned to Dr Saab at both clinics: Cedar has Maya (sharing) and Rana (not sharing); Harbour has Karim and Maya (both sharing).
+`doctor_id` and `patient_id` hold membership IDs, so the query goes through `memberships` twice to reach the names. Dr Saab is the only doctor with patients: Cedar has Maya (sharing) and Rana (not sharing); Harbour has Karim and Maya (both sharing).
 
 **Every entry, with its owner:**
 
@@ -158,7 +153,7 @@ Before the first test, `test/global-setup.ts` applies the migrations to `phl_tes
 const rows = await as('saab', 'harbour', () => db.entry.findMany());
 ```
 
-`as()` does what the API does on each request (in `ClinicScopeGuard`): it calls `findActiveMembership(prisma, user, clinic)` (no membership, or a removed one, means refused) and runs the code inside `runWithScope({ clinicId, membershipId, roles })`. Inside that scope, every query through `db` is filtered by the clinic, and entry queries also by the owner rule. Note that `db.entry.findMany()` has no `where`: the filter adds it.
+`as()` does what the API does on each request (in `ClinicScopeGuard`): it calls `findActiveMembership(prisma, user, clinic)` (no membership, or a removed one, means refused) and runs the code inside `runWithScope({ clinicId, membershipId, roles })`. Inside that scope, queries through `db` are filtered by the clinic, and entry queries also by the owner rule. Note that `db.entry.findMany()` has no `where`: the filter adds it.
 
 ### What each test proves
 
@@ -166,12 +161,12 @@ const rows = await as('saab', 'harbour', () => db.entry.findMany());
 | --- | --- |
 | Patients see only their own entries | Owner filter for patients |
 | Patients create entries owned by themselves | `clinicId` and `patientId` come from the scope, not the caller |
-| Patients cannot read another patient's entry by ID | Even a known ID returns nothing (the API will answer 404) |
+| Patients cannot read another patient's entry by ID | Even a known ID returns nothing (a route that reads one entry should answer 404) |
 | A patient at two clinics keeps two diaries | Maya's Cedar and Harbour entries never mix |
 | Doctors cannot read until the patient shares | Both gates: assignment **and** `sharesEntries` |
 | Unassigned doctors see nothing | Same clinic is not enough |
 | A doctor at two clinics sees one clinic at a time | Maya's Cedar entry is invisible to Dr Saab acting at Harbour |
-| Doctors cannot change entries | Write attempts match no row (Prisma error `P2025`, which the API will turn into 404) |
+| Doctors cannot change entries | Write attempts match no row (Prisma error `P2025`, which the API does not map to 404 yet) |
 | Admins never read entries | Nour sees an empty list |
 | Removed members lose that clinic only | Dr Saab removed at Cedar still works at Harbour |
 | The database refuses an assignment across clinics | The composite foreign keys, tested without the filter |

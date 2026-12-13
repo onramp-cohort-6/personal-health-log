@@ -26,6 +26,7 @@ src/
   auth/           # Magic-link auth, guards, decorators, session service
   clinics/        # GET /clinics, and @ClinicScoped: X-Clinic-Id → membership → scope
   entries/        # GET /entries, the pattern for a clinic-scoped feature
+  patients/       # GET /patients, a doctor's assigned patients
   database/       # PrismaService and the scoped client (SCOPED_DB)
   mail/           # BullMQ queue + processor for outbound email
   config/         # Environment variable validation

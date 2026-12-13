@@ -31,15 +31,14 @@ The shadcn MCP server is also configured in [`.mcp.json`](../../.mcp.json) if yo
 
 ```
 app/
-  (authenticated)/  # Routes behind login
+  (authenticated)/  # Routes behind login: dashboard, clinics/[clinicId], settings
   auth/             # Magic-link verification callback
   login/            # Public login
 components/
   ui/               # shadcn primitives (don't hand-edit)
-  app-sidebar.tsx
-  top-navbar.tsx
-hooks/              # SWR data hooks (one per resource)
-lib/                # api.ts, swr-provider, utils
+  top-navbar.tsx    # Navigation, clinic selector, account menu
+hooks/              # SWR data hooks (one per resource), and use-active-clinic
+lib/                # api.ts, active-clinic, format, swr-provider, utils
 proxy.ts            # Auth proxy (cookie checks + redirects)
 ```
 

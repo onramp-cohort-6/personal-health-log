@@ -56,13 +56,21 @@ There are no passwords. Request a link at <http://localhost:3000/login> with one
 2. A request that acts in a clinic sends the `X-Clinic-Id` header. Routes opt in with `@ClinicScoped()`, optionally naming roles: `@ClinicScoped('DOCTOR')`.
 3. `ClinicScopeGuard` loads the user's membership at that clinic with `findActiveMembership`. No header means 400; no membership, a removed one, or a missing role means 403.
 4. `ClinicScopeInterceptor` runs the handler inside the scope `{ clinicId, membershipId, roles }`, built from the membership.
-5. Feature code uses the scoped client (`SCOPED_DB`). It adds the clinic to every query on `Membership`, `CareAssignment` and `Entry`, and the owner rule to `Entry`:
+5. Feature code uses the scoped client (`SCOPED_DB`). It adds the clinic to queries that start from `Membership`, `CareAssignment` and `Entry`, and the owner rule to `Entry`:
    - patient: own entries only
    - doctor: entries of assigned patients who share, and are not removed; never writes
    - admin only: no entries
 6. Queries on clinic models without a scope throw. Operations the filter does not know throw.
 
-`GET /clinics` (the user's memberships, for the clinic picker) and `GET /entries` are the first two routes and show the pattern. The scope code lives in `packages/database/src/tenancy/`; the API side in `apps/api/src/clinics/`.
+The filter does not reach models loaded through `include` or a nested `select`, so read entries only through `db.entry`.
+
+| Route | Scope | Returns |
+| --- | --- | --- |
+| `GET /clinics` | Signed-in user | The user's active memberships, for the clinic picker |
+| `GET /entries` | Clinic, any role | The entries the caller may see |
+| `GET /patients` | Clinic, `DOCTOR` | The doctor's assigned patients, and whether each shares |
+
+The scope code lives in `packages/database/src/tenancy/`; the API side in `apps/api/src/clinics/`.
 
 **Conventions**
 
@@ -104,8 +112,8 @@ To look at the database: `cd packages/database && npx prisma studio` (data, in t
 
 ```
 apps/
-  api/                    NestJS API: auth, clinics (scope guard), entries, mail
-  web/                    Next.js app: login, dashboard
+  api/                    NestJS API: auth, clinics (scope guard), entries, patients, mail
+  web/                    Next.js app: login, clinic picker, patient dashboard, doctor's patient list
 packages/
   database/               Prisma schema, migrations, seed, clinic scope, isolation tests
   contracts/              Zod request and response schemas shared by api and web
@@ -136,17 +144,20 @@ npm run test:e2e
 
 ## Troubleshooting
 
-Run `npm run setup` again first; it fixes most problems. [`docs/starter-guide.md`](docs/starter-guide.md), the starter's original README, has more.
+Run `npm run setup` again first; it fixes most problems.
 
 - **Port already in use:** Postgres uses 5433, Redis 6380, Mailpit 8025 and 1025, web 3000, API 3001.
 - **`phl_test` does not exist:** The database is created only when the Postgres volume is new. Run `docker compose down -v` (deletes local data) and `npm run setup`.
+- **`Can't reach database server`:** The services are not running. Run `npm run services:init`.
+- **`@repo/contracts` types not found:** `npx tsc -p packages/contracts`.
 - **Prisma client out of date:** `npm run db:generate`.
 - **`Invalid environment variables` on API startup:** Compare `apps/api/.env` with `apps/api/.env.example`.
 
-## Next steps
+## Not built yet
 
-1. Routes: patient entries (create, edit, delete), patient share switch, doctor's patient list and shared entries.
-2. Tighten `CareAssignment` rules in the scoped client: only the patient changes `sharesEntries` on their own assignments; only admins create or end assignments.
-3. API errors: Prisma `P2025` → 404, `ScopeError` → 403, rate limiting.
-4. Web: clinic picker (sends `X-Clinic-Id`), patient diary, doctor patient list.
-5. AI features and embeddings (pgvector), with every vector carrying `clinicId`.
+- **Entries:** creating, editing and deleting (the API has only `GET /entries`).
+- **Sharing:** the patient's share switch, and a doctor's view of a patient's entries. The data model and filter support both.
+- **Clinic admin:** creating clinics, inviting members and assigning doctors. The seed does all three for now.
+- **API hardening:** mapping Prisma `P2025` to 404 and `ScopeError` to 403, and rate limiting.
+- **Scoped client gaps:** it does not filter nested `include` / `select` / writes, and lets any member of a clinic write assignments. Details in [`docs/core-schema-v3.md`](docs/core-schema-v3.md).
+- **AI:** no provider, embeddings or AI features. The Postgres image has pgvector available, but no migration enables it.

@@ -19,6 +19,7 @@ personal-health-log/
 │   │   │   │   ├── clinic-scope.interceptor.ts # Runs the route handler inside that scope
 │   │   │   │   └── clinics.service.ts          # The user's active memberships, for the clinic picker
 │   │   │   ├── entries/                 # GET /entries: the pattern for a clinic-scoped feature
+│   │   │   ├── patients/                # GET /patients: a doctor's assigned patients and their sharing status
 │   │   │   ├── database/
 │   │   │   │   ├── prisma.service.ts    # The plain Prisma client: users, sessions, pre-clinic lookups
 │   │   │   │   └── scoped-db.ts         # SCOPED_DB: the scoped client, for all clinic data
@@ -31,13 +32,18 @@ personal-health-log/
 │       ├── app/
 │       │   ├── login/                   # Request a magic link
 │       │   ├── auth/verify/             # Opens the emailed link and signs in
-│       │   ├── (authenticated)/         # Signed-in pages, with sidebar and top bar
-│       │   │   ├── dashboard/           # Welcome and the user's clinics with their roles
+│       │   ├── (authenticated)/         # Signed-in pages, with the top bar
+│       │   │   ├── dashboard/           # Landing page: a doctor's clinics; patients go straight to their clinic
+│       │   │   ├── clinics/[clinicId]/  # Patient dashboard (only the entries list has real data);
+│       │   │   │                        # patients/ is the doctor's patient list
 │       │   │   └── settings/            # Placeholder
 │       │   └── layout.tsx               # Root layout: font, SWR provider, toasts
-│       ├── components/                  # Sidebar and top bar; ui/ holds shadcn components (do not hand-edit)
-│       ├── hooks/                       # SWR hooks, one per resource: use-auth, use-clinics
-│       ├── lib/api.ts                   # fetch wrapper: sends the session cookie, turns errors into ApiError
+│       ├── components/                  # Top bar with clinic selector; ui/ holds shadcn components (do not hand-edit)
+│       ├── hooks/                       # SWR hooks, one per resource (auth, clinics, entries, patients), and
+│       │                                # use-active-clinic
+│       ├── lib/
+│       │   ├── api.ts                   # fetch wrapper: sends the session cookie, turns errors into ApiError
+│       │   └── active-clinic.ts         # Remembers the last clinic used; picks each role's home page
 │       └── proxy.ts                     # Sends signed-out visitors to /login, signed-in ones to /dashboard
 ├── packages/
 │   ├── database/                        # @repo/db: schema, migrations, seed, clinic scope, isolation tests
@@ -52,7 +58,7 @@ personal-health-log/
 │   │   │   ├── index.ts                 # What @repo/db exports
 │   │   │   └── tenancy/                 # Clinic isolation, enforced in one place
 │   │   │       ├── scope.ts             # The request scope (clinic, membership, roles) in AsyncLocalStorage
-│   │   │       ├── scoped-client.ts     # Prisma extension: clinic filter on every query, owner rule on entries
+│   │   │       ├── scoped-client.ts     # Prisma extension: clinic filter on queries, owner rule on entries
 │   │   │       └── auth-lookups.ts      # Membership lookups that run before a clinic is known
 │   │   ├── test/
 │   │   │   ├── isolation.test.ts        # Proves the isolation rules against phl_test
@@ -62,7 +68,8 @@ personal-health-log/
 │   │   └── prisma.config.ts             # Prisma 7 config: schema and migration paths, seed command,
 │   │                                    # database URL
 │   ├── contracts/                       # @repo/contracts: Zod schemas for every request and response
-│   │   └── src/                         # One folder per resource: auth, clinics, entries, users, health
+│   │   └── src/                         # One folder per resource: auth, clinics, entries, patients, users,
+│   │                                    # health
 │   ├── eslint-config/                   # Shared ESLint config (starter)
 │   └── typescript-config/               # Shared TypeScript configs (starter)
 ├── scripts/
