@@ -67,4 +67,16 @@ describe('App (e2e)', () => {
       .send({ email: 'rana@example.test' })
       .expect(403);
   });
+
+  it('POST /auth/magic-link is rate limited', async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 6; i++) {
+      const res = await request(app.getHttpServer())
+        .post('/auth/magic-link')
+        .set('Origin', process.env.APP_URL)
+        .send({ email: 'nobody@example.com' });
+      statuses.push(res.status);
+    }
+    expect(statuses).toContain(429);
+  });
 });
