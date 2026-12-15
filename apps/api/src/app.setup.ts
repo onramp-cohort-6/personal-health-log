@@ -1,10 +1,16 @@
 import type { INestApplication } from '@nestjs/common';
+import type { Express } from 'express';
 import cookieParser from 'cookie-parser';
 
 /**
  * HTTP setup shared by main.ts and the e2e tests
  */
 export function setupApp(app: INestApplication) {
+  // Number of proxies in front of the API (0 locally, usually 1 when
+  // deployed). Lets req.ip, and so the rate limit, see the real client.
+  const server = app.getHttpAdapter().getInstance() as Express;
+  server.set('trust proxy', Number(process.env.TRUST_PROXY ?? 0));
+
   // Enable cookie parsing for session management
   app.use(cookieParser());
 

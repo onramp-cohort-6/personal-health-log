@@ -14,6 +14,7 @@ import { AuthService } from './auth.service';
 import { CurrentUser, Public } from './decorators';
 import type { AuthenticatedRequest } from './guards/auth.guard';
 import { SameOriginGuard } from './guards/same-origin.guard';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import {
   SESSION_COOKIE_NAME,
   SESSION_TTL_SECONDS,
@@ -38,7 +39,8 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Public()
-  @UseGuards(SameOriginGuard)
+  @UseGuards(SameOriginGuard, ThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: 15 * 60_000 } })
   @Post('magic-link')
   @HttpCode(HttpStatus.OK)
   async requestMagicLink(
