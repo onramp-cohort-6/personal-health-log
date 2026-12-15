@@ -8,6 +8,7 @@ import { setupApp } from './../src/app.setup';
 // Needs Postgres and Redis: run `npm run services:init` first
 describe('App (e2e)', () => {
   let app: INestApplication<App>;
+  let origin: string; // as a browser sends it, e.g. http://localhost:3000
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -17,6 +18,7 @@ describe('App (e2e)', () => {
     app = moduleFixture.createNestApplication();
     setupApp(app);
     await app.init();
+    origin = new URL(process.env.APP_URL).origin;
   });
 
   afterAll(async () => {
@@ -47,7 +49,7 @@ describe('App (e2e)', () => {
   it('POST /auth/magic-link validates the body', () => {
     return request(app.getHttpServer())
       .post('/auth/magic-link')
-      .set('Origin', process.env.APP_URL)
+      .set('Origin', origin)
       .send({ email: 'not-an-email' })
       .expect(400);
   });
@@ -55,7 +57,7 @@ describe('App (e2e)', () => {
   it('POST /auth/magic-link accepts an unknown email', () => {
     return request(app.getHttpServer())
       .post('/auth/magic-link')
-      .set('Origin', process.env.APP_URL)
+      .set('Origin', origin)
       .send({ email: '  Nobody@Example.com ' })
       .expect(200, { success: true });
   });
@@ -73,7 +75,7 @@ describe('App (e2e)', () => {
     for (let i = 0; i < 6; i++) {
       const res = await request(app.getHttpServer())
         .post('/auth/magic-link')
-        .set('Origin', process.env.APP_URL)
+        .set('Origin', origin)
         .send({ email: 'nobody@example.com' });
       statuses.push(res.status);
     }
