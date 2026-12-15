@@ -47,6 +47,7 @@ describe('App (e2e)', () => {
   it('POST /auth/magic-link validates the body', () => {
     return request(app.getHttpServer())
       .post('/auth/magic-link')
+      .set('Origin', process.env.APP_URL)
       .send({ email: 'not-an-email' })
       .expect(400);
   });
@@ -54,7 +55,16 @@ describe('App (e2e)', () => {
   it('POST /auth/magic-link accepts an unknown email', () => {
     return request(app.getHttpServer())
       .post('/auth/magic-link')
+      .set('Origin', process.env.APP_URL)
       .send({ email: '  Nobody@Example.com ' })
       .expect(200, { success: true });
+  });
+
+  it('POST /auth/magic-link refuses another origin', () => {
+    return request(app.getHttpServer())
+      .post('/auth/magic-link')
+      .set('Origin', 'https://evil.example')
+      .send({ email: 'rana@example.test' })
+      .expect(403);
   });
 });
