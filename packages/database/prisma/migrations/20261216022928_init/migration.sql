@@ -1,4 +1,4 @@
--- Initial schema: users, clinics, memberships, care_assignments, entries (core-schema-v3).
+-- Initial schema: users, clinics, memberships, care_assignments, entries, sessions, magic_links.
 
 -- CreateEnum
 CREATE TYPE "role" AS ENUM ('PATIENT', 'DOCTOR', 'ADMIN');
@@ -7,8 +7,8 @@ CREATE TYPE "role" AS ENUM ('PATIENT', 'DOCTOR', 'ADMIN');
 CREATE TABLE "users" (
     "id" UUID NOT NULL DEFAULT gen_random_uuid(),
     "email" TEXT NOT NULL,
-    "password_hash" TEXT NOT NULL,
     "name" TEXT NOT NULL,
+    "is_confirmed" BOOLEAN NOT NULL DEFAULT false,
     "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "users_pkey" PRIMARY KEY ("id")
@@ -60,6 +60,28 @@ CREATE TABLE "entries" (
     CONSTRAINT "entries_pkey" PRIMARY KEY ("id")
 );
 
+-- CreateTable
+CREATE TABLE "sessions" (
+    "id" TEXT NOT NULL,
+    "user_id" UUID NOT NULL,
+    "expires_at" TIMESTAMPTZ(3) NOT NULL,
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "sessions_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "magic_links" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "user_id" UUID NOT NULL,
+    "token_hash" TEXT NOT NULL,
+    "expires_at" TIMESTAMPTZ(3) NOT NULL,
+    "used_at" TIMESTAMPTZ(3),
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "magic_links_pkey" PRIMARY KEY ("id")
+);
+
 -- CreateIndex
 CREATE UNIQUE INDEX "users_email_key" ON "users"("email");
 
@@ -81,6 +103,15 @@ CREATE UNIQUE INDEX "care_assignments_clinic_id_doctor_id_patient_id_key" ON "ca
 -- CreateIndex
 CREATE INDEX "entries_clinic_id_patient_id_occurred_at_idx" ON "entries"("clinic_id", "patient_id", "occurred_at");
 
+-- CreateIndex
+CREATE INDEX "sessions_user_id_idx" ON "sessions"("user_id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "magic_links_token_hash_key" ON "magic_links"("token_hash");
+
+-- CreateIndex
+CREATE INDEX "magic_links_user_id_idx" ON "magic_links"("user_id");
+
 -- AddForeignKey
 ALTER TABLE "memberships" ADD CONSTRAINT "memberships_clinic_id_fkey" FOREIGN KEY ("clinic_id") REFERENCES "clinics"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
@@ -101,3 +132,9 @@ ALTER TABLE "entries" ADD CONSTRAINT "entries_clinic_id_fkey" FOREIGN KEY ("clin
 
 -- AddForeignKey
 ALTER TABLE "entries" ADD CONSTRAINT "entries_clinic_id_patient_id_fkey" FOREIGN KEY ("clinic_id", "patient_id") REFERENCES "memberships"("clinic_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "sessions" ADD CONSTRAINT "sessions_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "magic_links" ADD CONSTRAINT "magic_links_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
