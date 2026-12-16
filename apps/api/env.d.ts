@@ -5,5 +5,6 @@ declare namespace NodeJS {
     APP_URL: string;
     MAILPIT_URL?: string;
     TRUST_PROXY?: string;
+    PORT?: string;
   }
 }
