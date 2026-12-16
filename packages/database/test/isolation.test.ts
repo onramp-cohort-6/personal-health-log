@@ -376,3 +376,109 @@ describe('changing memberships', () => {
     expect(result.count).toBe(1);
   });
 });
+
+describe('nested relations', () => {
+  it('cannot reach entries through a membership', async () => {
+    const attempt = as('haddad', 'cedar', () =>
+      db.membership.findUnique({
+        where: { id: s.m['rana@cedar']! },
+        select: { entries: { select: { note: true } } },
+      }),
+    );
+    await expect(attempt).rejects.toBeInstanceOf(ScopeError);
+  });
+
+  it('cannot reach entries through a clinic', async () => {
+    const attempt = as('haddad', 'cedar', () =>
+      db.clinic.findUnique({
+        where: { id: s.clinics.cedar },
+        include: { entries: true },
+      }),
+    );
+    await expect(attempt).rejects.toBeInstanceOf(ScopeError);
+  });
+
+  it("cannot reach other entries through an entry's patient", async () => {
+    const attempt = as('rana', 'cedar', () =>
+      db.entry.findMany({
+        include: { patient: { include: { entries: true } } },
+      }),
+    );
+    await expect(attempt).rejects.toBeInstanceOf(ScopeError);
+  });
+
+  it('sees only the active clinic', async () => {
+    const other = await as('rana', 'cedar', () =>
+      db.clinic.findUnique({ where: { id: s.clinics.harbour } }),
+    );
+    expect(other).toBeNull();
+  });
+
+  it('still allows other nested reads', async () => {
+    const rows = await as('saab', 'cedar', () =>
+      db.careAssignment.findMany({
+        where: { doctorId: s.m['saab@cedar'] },
+        select: { patient: { select: { user: { select: { name: true } } } } },
+      }),
+    );
+    expect(rows.map((r) => r.patient.user.name).sort()).toEqual([
+      'Maya',
+      'Rana',
+    ]);
+  });
+});
+
+describe('models and relations outside the clinic rules', () => {
+  it('refuses users, sessions and sign-in links', async () => {
+    await expect(
+      as('rana', 'cedar', () => db.user.findMany()),
+    ).rejects.toBeInstanceOf(ScopeError);
+    await expect(
+      as('rana', 'cedar', () =>
+        db.user.updateMany({
+          where: { id: s.users.karim },
+          data: { email: 'attacker@example.test' },
+        }),
+      ),
+    ).rejects.toBeInstanceOf(ScopeError);
+    await expect(
+      as('rana', 'cedar', () => db.session.findMany()),
+    ).rejects.toBeInstanceOf(ScopeError);
+  });
+
+  it("cannot see a member's other clinics", async () => {
+    const attempt = as('saab', 'cedar', () =>
+      db.membership.findMany({
+        where: { id: s.m['maya@cedar'] },
+        select: {
+          user: { select: { memberships: { select: { clinicId: true } } } },
+        },
+      }),
+    );
+    await expect(attempt).rejects.toBeInstanceOf(ScopeError);
+  });
+
+  it('cannot list clinic members through the clinic', async () => {
+    const attempt = as('rana', 'cedar', () =>
+      db.clinic.findUnique({
+        where: { id: s.clinics.cedar },
+        select: { memberships: { select: { userId: true } } },
+      }),
+    );
+    await expect(attempt).rejects.toBeInstanceOf(ScopeError);
+  });
+
+  it("cannot see a doctor's other patients through an assignment", async () => {
+    const attempt = as('rana', 'cedar', () =>
+      db.careAssignment.findMany({
+        where: { patientId: s.m['rana@cedar'] },
+        select: {
+          doctor: {
+            select: { doctorAssignments: { select: { patientId: true } } },
+          },
+        },
+      }),
+    );
+    await expect(attempt).rejects.toBeInstanceOf(ScopeError);
+  });
+});
