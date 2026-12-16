@@ -9,6 +9,7 @@ const envSchema = z.object({
   APP_URL: z.url(),
   MAILPIT_URL: z.url().optional(),
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+  PORT: z.coerce.number().int().positive().default(3001),
 });
 
 /**
