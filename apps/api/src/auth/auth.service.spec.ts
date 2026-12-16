@@ -14,6 +14,7 @@ describe('AuthService', () => {
       findUnique: jest.fn(),
       updateMany: jest.fn(),
       create: jest.fn(),
+      findFirst: jest.fn(),
     },
   };
   const sessionService = { createSession: jest.fn() };
@@ -65,6 +66,26 @@ describe('AuthService', () => {
 
       expect(prisma.magicLink.create).toHaveBeenCalledTimes(1);
       expect(mailQueue.add).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends no new link during the cooldown', async () => {
+      prisma.user.findUnique.mockResolvedValue(user);
+      prisma.magicLink.findFirst.mockResolvedValue({ id: 'recent' });
+
+      await expect(service.requestMagicLink(user.email)).resolves.toEqual({
+        success: true,
+      });
+      expect(prisma.magicLink.create).not.toHaveBeenCalled();
+      expect(mailQueue.add).not.toHaveBeenCalled();
+    });
+
+    it('leaves earlier links valid', async () => {
+      prisma.user.findUnique.mockResolvedValue(user);
+      prisma.magicLink.findFirst.mockResolvedValue(null);
+
+      await service.requestMagicLink(user.email);
+
+      expect(prisma.magicLink.updateMany).not.toHaveBeenCalled();
     });
   });
 

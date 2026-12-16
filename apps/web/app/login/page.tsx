@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
@@ -13,9 +13,20 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ApiError } from '@/lib/api';
 
+// Matches the API's cooldown between sign-in links for one email
+const RESEND_COOLDOWN_SECONDS = 60;
+
 export default function LoginPage() {
   const { requestMagicLink } = useAuth();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+
+  // Count the cooldown down by one every second
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setTimeout(() => setCooldown((s) => s - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
 
   const {
     register,
@@ -30,7 +41,10 @@ export default function LoginPage() {
     setIsSubmitting(true);
     try {
       await requestMagicLink(data);
-      toast.success('Magic link sent! Check your email to log in.');
+      toast.success(
+        'If that email has an account, a sign-in link is on its way. Check your inbox.',
+      );
+      setCooldown(RESEND_COOLDOWN_SECONDS);
       reset();
     } catch (error) {
       if (error instanceof ApiError) {
@@ -119,14 +133,16 @@ export default function LoginPage() {
 
               <Button
                 type="submit"
-                className="h-14 w-full rounded-[10px] bg-gray-900 text-base font-bold leading-normal tracking-[0.3px] text-white hover:bg-gray-900/90 disabled:bg-gray-200 disabled:text-gray-500"
-                disabled={isSubmitting}
+                className="h-14 w-full rounded-[10px] bg-gray-900 text-base font-bold leading-normal tracking-[0.3px] text-white hover:bg-gray-900/90 disabled:bg-gray-300 disabled:text-gray-700 disabled:opacity-100"
+                disabled={isSubmitting || cooldown > 0}
               >
                 {isSubmitting ? (
                   <>
                     <Loader2 className="mr-2 h-5 w-5 animate-spin" />
                     Sending...
                   </>
+                ) : cooldown > 0 ? (
+                  `Send again in ${cooldown}s`
                 ) : (
                   'Send Magic Link'
                 )}
