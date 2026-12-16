@@ -16,6 +16,12 @@ describe('SessionService', () => {
     del: jest.fn(),
     quit: jest.fn(),
   };
+  const row = {
+    id: hashToken('raw'),
+    userId: 'user-1',
+    expiresAt: new Date(Date.now() + 60_000),
+    user: { id: 'user-1' },
+  };
   const service = new SessionService(prisma as never, redis as never);
 
   beforeEach(() => jest.resetAllMocks());
@@ -46,6 +52,25 @@ describe('SessionService', () => {
     redis.get.mockResolvedValue(
       JSON.stringify({ userId: 'user-1', expiresAt: new Date(0) }),
     );
+
+    await expect(service.validateSession('raw')).resolves.toBeNull();
+    expect(redis.del).toHaveBeenCalledWith(`session:${hashToken('raw')}`);
+  });
+
+  it('re-caches a session found only in the database', async () => {
+    redis.get.mockResolvedValue(null);
+    prisma.session.findUnique.mockResolvedValue(row);
+
+    await expect(service.validateSession('raw')).resolves.toEqual(row.user);
+    expect(redis.setex).toHaveBeenCalled();
+    expect(redis.del).not.toHaveBeenCalled();
+  });
+
+  it('does not re-cache a session deleted during validation', async () => {
+    redis.get.mockResolvedValue(null);
+    prisma.session.findUnique
+      .mockResolvedValueOnce(row) // the first read finds it
+      .mockResolvedValueOnce(null); // logout deleted it before the re-check
 
     await expect(service.validateSession('raw')).resolves.toBeNull();
     expect(redis.del).toHaveBeenCalledWith(`session:${hashToken('raw')}`);
