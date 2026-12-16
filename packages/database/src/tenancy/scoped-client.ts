@@ -180,6 +180,56 @@ const UNIQUE_OPS = new Set([
 ]);
 
 /**
+ * Relations that lead to rows the caller may not be allowed to see. Prisma
+ * does not filter nested relations, so these rows are only reachable through
+ * their own model (db.entry, db.membership, db.careAssignment), where the
+ * rules apply. Sessions and sign-in links are never reachable.
+ */
+const GUARDED_RELATIONS = new Set([
+  'entries',
+  'memberships',
+  'careAssignments',
+  'doctorAssignments',
+  'patientAssignments',
+  'sessions',
+  'magicLinks',
+]);
+
+/**
+ * The first guarded relation a query names anywhere (include, select, where,
+ * orderBy, data, _count), or undefined.
+ */
+function guardedRelationIn(value: unknown): string | undefined {
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = guardedRelationIn(item);
+      if (found) return found;
+    }
+    return undefined;
+  }
+  if (value === null || typeof value !== 'object' || value instanceof Date) {
+    return undefined;
+  }
+  for (const [key, item] of Object.entries(value)) {
+    if (GUARDED_RELATIONS.has(key)) return key;
+    const found = guardedRelationIn(item);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+const READ_OPS = new Set([
+  'findUnique',
+  'findUniqueOrThrow',
+  'findFirst',
+  'findFirstOrThrow',
+  'findMany',
+  'count',
+  'aggregate',
+  'groupBy',
+]);
+
+/**
  * Wrap a plain client in the clinic filter. The API builds one from its
  * PrismaService; the tests build one from `prisma`.
  */
@@ -189,7 +239,36 @@ export function scopedClient(base: PrismaClient) {
     query: {
       $allModels: {
         async $allOperations({ model, operation, args, query }) {
-          if (!CLINIC_MODELS.has(model)) return query(args);
+          const relation = guardedRelationIn(args);
+          if (relation) {
+            throw new ScopeError(
+              `${model}.${operation}: read ${relation} through its own model, not through a relation.`,
+            );
+          }
+
+          if (model === 'Clinic') {
+            // Only the active clinic, and only reads.
+            if (!READ_OPS.has(operation)) {
+              throw new ScopeError(
+                `Clinic.${operation} is not allowed on the scoped client.`,
+              );
+            }
+            const { clinicId } = requireScope();
+            const a = args as any;
+            return query(
+              UNIQUE_OPS.has(operation)
+                ? withUniqueWhere(a, { id: clinicId })
+                : withWhere(a, { id: clinicId }),
+            );
+          }
+
+          // User, Session and MagicLink belong to no clinic: the API reads
+          // them through the plain client, never through this one.
+          if (!CLINIC_MODELS.has(model)) {
+            throw new ScopeError(
+              `${model}.${operation}: use the plain client for ${model}, not the scoped client.`,
+            );
+          }
 
           const scope = requireScope();
           const filter = scopeFilter(model, operation, scope);
