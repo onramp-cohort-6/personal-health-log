@@ -9,6 +9,7 @@ import { toUserResponse } from './to-user-response';
 import type { UserResponse } from '@repo/contracts';
 
 const MAGIC_LINK_EXPIRY_MINUTES = 15;
+const LINK_COOLDOWN_SECONDS = 60;
 
 @Injectable()
 export class AuthService {
@@ -36,21 +37,24 @@ export class AuthService {
       return { success: true };
     }
 
+    // One new link per user per cooldown. Earlier links stay valid until they
+    // expire, so a stranger who knows the email cannot cancel them.
+    const recent = await this.prisma.magicLink.findFirst({
+      where: {
+        userId: user.id,
+        createdAt: { gt: new Date(Date.now() - LINK_COOLDOWN_SECONDS * 1000) },
+      },
+      select: { id: true },
+    });
+    if (recent) {
+      return { success: true };
+    }
+
     // Generate secure token
     const token = crypto.randomBytes(32).toString('hex');
     const expiresAt = new Date(
       Date.now() + MAGIC_LINK_EXPIRY_MINUTES * 60 * 1000,
     );
-
-    // Invalidate any existing magic links for this user
-    await this.prisma.magicLink.updateMany({
-      where: {
-        userId: user.id,
-        usedAt: null,
-        expiresAt: { gt: new Date() },
-      },
-      data: { usedAt: new Date() }, // Mark as used to invalidate
-    });
 
     // Create new magic link
     await this.prisma.magicLink.create({
