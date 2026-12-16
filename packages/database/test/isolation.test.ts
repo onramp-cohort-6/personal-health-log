@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { Prisma } from '../src/generated/prisma/client';
+import { Prisma, type Role } from '../src/generated/prisma/client';
 import { prisma as basePrisma } from '../src/client';
 import { scopedClient } from '../src/tenancy/scoped-client';
 import { runWithScope, ScopeError } from '../src/tenancy/scope';
@@ -189,5 +189,26 @@ describe('the scoped client', () => {
       }),
     );
     await expect(attempt).rejects.toBeInstanceOf(ScopeError);
+  });
+});
+
+describe('membership role rules', () => {
+  const setRoles = (roles: Role[]) =>
+    basePrisma.membership.update({
+      where: { id: s.m['saab@cedar']! },
+      data: { roles },
+    });
+
+  it.each<[string, Role[]]>([
+    ['a doctor who is also a patient', ['DOCTOR', 'PATIENT']],
+    ['an admin who is also a patient', ['ADMIN', 'PATIENT']],
+    ['no roles', []],
+    ['a repeated role', ['DOCTOR', 'DOCTOR']],
+  ])('refuses %s', async (_label, roles) => {
+    await expect(setRoles(roles)).rejects.toThrow();
+  });
+
+  it('accepts a doctor who is also an admin', async () => {
+    await expect(setRoles(['DOCTOR', 'ADMIN'])).resolves.toBeDefined();
   });
 });
