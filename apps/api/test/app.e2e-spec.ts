@@ -88,6 +88,14 @@ describe('App (e2e)', () => {
       .expect(403);
   });
 
+  it('POST /auth/magic-link/verify refuses a malformed token', () => {
+    return request(app.getHttpServer())
+      .post('/auth/magic-link/verify')
+      .set('Origin', origin)
+      .send({ token: 'not-a-token' })
+      .expect(400);
+  });
+
   it('POST /auth/magic-link is rate limited', async () => {
     const statuses: number[] = [];
     for (let i = 0; i < 6; i++) {
