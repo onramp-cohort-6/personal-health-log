@@ -34,13 +34,28 @@ const FILTER_OPS = new Set([
   'deleteMany',
 ]);
 const CREATE_OPS = new Set(['create', 'createMany', 'createManyAndReturn']);
-const ENTRY_WRITE_OPS = new Set([
+const WRITE_OPS = new Set([
   'update',
   'updateMany',
   'delete',
   'deleteMany',
   'upsert',
 ]);
+const DELETE_OPS = new Set(['delete', 'deleteMany']);
+
+/** Fields an update may never change: they decide a row's clinic and owner. */
+const PROTECTED_FIELDS: Record<string, string[]> = {
+  Membership: ['clinicId', 'clinic', 'userId', 'user'],
+  CareAssignment: [
+    'clinicId',
+    'clinic',
+    'doctorId',
+    'doctor',
+    'patientId',
+    'patient',
+  ],
+  Entry: ['clinicId', 'clinic', 'patientId', 'patient'],
+};
 
 /** Matches no row: used when the caller has no right to any entry. */
 const NOTHING: Prisma.EntryWhereInput = { id: { in: [] } };
@@ -53,7 +68,7 @@ function entryOwnerFilter(
     return { patientId: scope.membershipId };
   }
   // Doctors and admins never write entries.
-  if (ENTRY_WRITE_OPS.has(operation)) return NOTHING;
+  if (WRITE_OPS.has(operation)) return NOTHING;
   if (scope.roles.includes('DOCTOR')) {
     return {
       patient: {
@@ -67,15 +82,39 @@ function entryOwnerFilter(
   return NOTHING;
 }
 
+function careAssignmentWriteFilter(
+  scope: Scope,
+  operation: string,
+): Prisma.CareAssignmentWhereInput {
+  // Ending an assignment is the clinic's decision: admins only.
+  if (DELETE_OPS.has(operation)) {
+    return scope.roles.includes('ADMIN') ? {} : { id: { in: [] } };
+  }
+  // Updates change sharesEntries, which is the patient's consent: that patient only.
+  return scope.roles.includes('PATIENT')
+    ? { patientId: scope.membershipId }
+    : { id: { in: [] } };
+}
+
 function scopeFilter(
   model: string,
   operation: string,
   scope: Scope,
 ): Record<string, unknown> {
   const base = { clinicId: scope.clinicId };
-  return model === 'Entry'
-    ? { AND: [base, entryOwnerFilter(scope, operation)] }
-    : base;
+  if (model === 'Entry') {
+    return { AND: [base, entryOwnerFilter(scope, operation)] };
+  }
+  if (model === 'CareAssignment' && WRITE_OPS.has(operation)) {
+    return { AND: [base, careAssignmentWriteFilter(scope, operation)] };
+  }
+  // Adding, changing and removing members is the clinic's decision: admins only.
+  if (model === 'Membership' && WRITE_OPS.has(operation)) {
+    return {
+      AND: [base, scope.roles.includes('ADMIN') ? {} : { id: { in: [] } }],
+    };
+  }
+  return base;
 }
 
 /** Set clinicId (and patientId for entries) on a new row; refuse conflicting values. */
@@ -95,7 +134,29 @@ function scopeData(model: string, data: Record<string, unknown>, scope: Scope) {
     }
     scoped.patientId = scope.membershipId;
   }
+  if (model === 'CareAssignment') {
+    if (!scope.roles.includes('ADMIN')) {
+      throw new ScopeError('Only clinic admins create care assignments.');
+    }
+    if (data.sharesEntries === true) {
+      throw new ScopeError(
+        'A new assignment starts unshared: only the patient turns sharing on.',
+      );
+    }
+  }
+  if (model === 'Membership' && !scope.roles.includes('ADMIN')) {
+    throw new ScopeError('Only clinic admins add members.');
+  }
   return scoped;
+}
+
+function checkUpdateData(model: string, data: unknown) {
+  if (!data || typeof data !== 'object') return;
+  for (const field of PROTECTED_FIELDS[model] ?? []) {
+    if (field in data) {
+      throw new ScopeError(`${model}.${field} cannot be changed.`);
+    }
+  }
 }
 
 function withWhere(args: any, filter: Record<string, unknown>) {
@@ -134,6 +195,9 @@ export function scopedClient(base: PrismaClient) {
           const filter = scopeFilter(model, operation, scope);
           const a = args as any;
 
+          if (operation === 'update' || operation === 'updateMany') {
+            checkUpdateData(model, a.data);
+          }
           if (FILTER_OPS.has(operation)) {
             return query(
               UNIQUE_OPS.has(operation)
@@ -150,6 +214,7 @@ export function scopedClient(base: PrismaClient) {
             return query({ ...a, data });
           }
           if (operation === 'upsert') {
+            checkUpdateData(model, a.update);
             return query({
               ...withUniqueWhere(a, filter),
               create: scopeData(model, a.create, scope),
