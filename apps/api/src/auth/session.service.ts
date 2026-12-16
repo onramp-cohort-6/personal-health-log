@@ -93,15 +93,23 @@ export class SessionService implements OnModuleDestroy {
     );
 
     if (remainingTtl > 0) {
+      const key = `${SESSION_PREFIX}${id}`;
       const sessionData: SessionData = {
         userId: dbSession.userId,
         expiresAt: dbSession.expiresAt,
       };
-      await this.redis.setex(
-        `${SESSION_PREFIX}${id}`,
-        remainingTtl,
-        JSON.stringify(sessionData),
-      );
+      await this.redis.setex(key, remainingTtl, JSON.stringify(sessionData));
+
+      // Logout may have deleted the session between the read above and the
+      // write. If the row is gone, remove the key so it cannot be used.
+      const stillThere = await this.prisma.session.findUnique({
+        where: { id },
+        select: { id: true },
+      });
+      if (!stillThere) {
+        await this.redis.del(key);
+        return null;
+      }
     }
 
     return dbSession.user;
