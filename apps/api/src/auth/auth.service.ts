@@ -34,7 +34,7 @@ export class AuthService {
 
     if (!user) {
       // Don't reveal if user exists - still return success
-      this.logger.warn(`Magic link requested for non-existent email: ${email}`);
+      this.logger.warn('Magic link requested for an unknown email');
       return { success: true };
     }
 
@@ -68,6 +68,7 @@ export class AuthService {
 
     // Queue email
     await this.mailQueue.add(MAIL_JOBS.SEND_MAGIC_LINK, {
+      userId: user.id,
       email: user.email,
       magicLink: magicLinkUrl,
       userName: user.name,

@@ -33,9 +33,7 @@ export class MailService {
   }): Promise<boolean> {
     try {
       if (!this.mailpit) {
-        this.logger.error(
-          `No email transport configured, cannot send to ${params.to}`,
-        );
+        this.logger.error('No email transport configured, cannot send email');
         return false;
       }
 
@@ -47,10 +45,10 @@ export class MailService {
         HTML: params.html || '',
       });
 
-      this.logger.log(`Email sent to ${params.to}: ${params.subject}`);
+      this.logger.log(`Email sent: ${params.subject}`);
       return true;
     } catch (error) {
-      this.logger.error(`Failed to send email to ${params.to}:`, error);
+      this.logger.error('Failed to send email:', error);
       return false;
     }
   }
