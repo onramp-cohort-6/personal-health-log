@@ -5,6 +5,7 @@ import { AuthService } from './auth.service';
 import { SessionService } from './session.service';
 import { PrismaService } from '../database/prisma.service';
 import { MAIL_QUEUE } from '../mail/mail.constants';
+import { hashToken } from './hash-token';
 
 describe('AuthService', () => {
   let service: AuthService;
@@ -33,6 +34,12 @@ describe('AuthService', () => {
     expiresAt: new Date(Date.now() + 60_000),
     user,
   };
+
+  beforeAll(() => {
+    // The service builds the emailed link from APP_URL. Unit tests don't
+    // load .env, so set it here.
+    process.env.APP_URL = 'http://localhost:3000';
+  });
 
   beforeEach(async () => {
     jest.resetAllMocks();
@@ -122,6 +129,26 @@ describe('AuthService', () => {
         NotFoundException,
       );
       expect(sessionService.createSession).not.toHaveBeenCalled();
+    });
+
+    it('stores only the hash of the emailed token', async () => {
+      prisma.user.findUnique.mockResolvedValue(user);
+      prisma.magicLink.findFirst.mockResolvedValue(null);
+
+      await service.requestMagicLink(user.email);
+
+      // mock.calls is untyped (any), so give the arguments their real shape
+      const [createArgs] = prisma.magicLink.create.mock.calls[0] as [
+        { data: { tokenHash: string } },
+      ];
+      const [, job] = mailQueue.add.mock.calls[0] as [
+        string,
+        { magicLink: string },
+      ];
+      const token = new URL(job.magicLink).searchParams.get('token') ?? '';
+
+      expect(createArgs.data.tokenHash).toBe(hashToken(token));
+      expect(createArgs.data.tokenHash).not.toBe(token);
     });
   });
 });

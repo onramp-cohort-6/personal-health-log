@@ -54,7 +54,7 @@ erDiagram
         timestamptz updatedAt
     }
     Session {
-        text id PK "random token, the cookie value"
+        text id PK "SHA-256 of the cookie value"
         uuid userId FK
         timestamptz expiresAt
         timestamptz createdAt
@@ -62,7 +62,7 @@ erDiagram
     MagicLink {
         uuid id PK
         uuid userId FK
-        text token UK
+        text tokenHash UK "SHA-256 of the emailed token"
         timestamptz expiresAt
         timestamptz usedAt "null = unused"
         timestamptz createdAt
@@ -75,6 +75,6 @@ Mermaid cannot draw composite foreign keys, so they are listed here. They keep b
 - `CareAssignment(clinicId, patientId)` → `Membership(clinicId, id)`
 - `Entry(clinicId, patientId)` → `Membership(clinicId, id)`
 
-**Unique keys:** `User(email)`, `Membership(clinicId, userId)`, `Membership(clinicId, id)`, `CareAssignment(clinicId, doctorId, patientId)`, `MagicLink(token)`.
+**Unique keys:** `User(email)`, `Membership(clinicId, userId)`, `Membership(clinicId, id)`, `CareAssignment(clinicId, doctorId, patientId)`, `MagicLink(tokenHash)`.
 
 **On delete:** `Session` and `MagicLink` are deleted with their user. Every other foreign key is `RESTRICT`.
