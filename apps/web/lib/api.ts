@@ -4,6 +4,7 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    public retryAfter?: number, // seconds, sent with the sign-in cooldown's 429
   ) {
     super(message);
     this.name = 'ApiError';
@@ -46,7 +47,11 @@ export async function apiPost<T>(endpoint: string, data?: unknown): Promise<T> {
     const error = await res
       .json()
       .catch(() => ({ message: 'An error occurred' }));
-    throw new ApiError(res.status, error.message || 'An error occurred');
+    throw new ApiError(
+      res.status,
+      error.message || 'An error occurred',
+      error.retryAfter,
+    );
   }
 
   return res.json();

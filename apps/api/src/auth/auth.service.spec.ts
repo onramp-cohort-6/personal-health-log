@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { HttpException, NotFoundException } from '@nestjs/common';
 import { getQueueToken } from '@nestjs/bullmq';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuthService } from './auth.service';
@@ -15,11 +15,11 @@ describe('AuthService', () => {
       findUnique: jest.fn(),
       updateMany: jest.fn(),
       create: jest.fn(),
-      findFirst: jest.fn(),
     },
   };
   const sessionService = { createSession: jest.fn() };
   const mailQueue = { add: jest.fn() };
+  const redis = { set: jest.fn(), ttl: jest.fn() };
 
   const user = {
     id: 'user-1',
@@ -43,6 +43,7 @@ describe('AuthService', () => {
 
   beforeEach(async () => {
     jest.resetAllMocks();
+    redis.set.mockResolvedValue('OK'); // no cooldown unless a test says so
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -50,6 +51,7 @@ describe('AuthService', () => {
         { provide: PrismaService, useValue: prisma },
         { provide: SessionService, useValue: sessionService },
         { provide: getQueueToken(MAIL_QUEUE), useValue: mailQueue },
+        { provide: 'REDIS_CLIENT', useValue: redis },
       ],
     }).compile();
 
@@ -75,20 +77,40 @@ describe('AuthService', () => {
       expect(mailQueue.add).toHaveBeenCalledTimes(1);
     });
 
-    it('sends no new link during the cooldown', async () => {
-      prisma.user.findUnique.mockResolvedValue(user);
-      prisma.magicLink.findFirst.mockResolvedValue({ id: 'recent' });
+    it('refuses a repeat during the cooldown before looking up the user', async () => {
+      redis.set.mockResolvedValue(null); // the key is already there
+      redis.ttl.mockResolvedValue(42);
 
-      await expect(service.requestMagicLink(user.email)).resolves.toEqual({
-        success: true,
+      const error = await service
+        .requestMagicLink('anyone@example.com')
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(HttpException);
+      expect((error as HttpException).getStatus()).toBe(429);
+      expect((error as HttpException).getResponse()).toMatchObject({
+        retryAfter: 42,
       });
-      expect(prisma.magicLink.create).not.toHaveBeenCalled();
+      // Same answer whether or not the email has an account
+      expect(prisma.user.findUnique).not.toHaveBeenCalled();
       expect(mailQueue.add).not.toHaveBeenCalled();
+    });
+
+    it('keys the cooldown by the hash of the normalized email', async () => {
+      prisma.user.findUnique.mockResolvedValue(null);
+
+      await service.requestMagicLink('Rana@Example.test');
+
+      expect(redis.set).toHaveBeenCalledWith(
+        `link-cooldown:${hashToken('rana@example.test')}`,
+        '1',
+        'EX',
+        60,
+        'NX',
+      );
     });
 
     it('leaves earlier links valid', async () => {
       prisma.user.findUnique.mockResolvedValue(user);
-      prisma.magicLink.findFirst.mockResolvedValue(null);
 
       await service.requestMagicLink(user.email);
 
@@ -133,7 +155,6 @@ describe('AuthService', () => {
 
     it('stores only the hash of the emailed token', async () => {
       prisma.user.findUnique.mockResolvedValue(user);
-      prisma.magicLink.findFirst.mockResolvedValue(null);
 
       await service.requestMagicLink(user.email);
 
