@@ -9,6 +9,8 @@ import { setupApp } from './../src/app.setup';
 describe('App (e2e)', () => {
   let app: INestApplication<App>;
   let origin: string; // as a browser sends it, e.g. http://localhost:3000
+  // The cooldown is kept in Redis between runs, so each run uses new emails
+  const runId = Date.now();
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -58,8 +60,24 @@ describe('App (e2e)', () => {
     return request(app.getHttpServer())
       .post('/auth/magic-link')
       .set('Origin', origin)
-      .send({ email: '  Nobody@Example.com ' })
+      .send({ email: `  Nobody-${runId}@Example.com ` })
       .expect(200, { success: true });
+  });
+
+  it('POST /auth/magic-link answers 429 for the same email within a minute', async () => {
+    const send = (email: string) =>
+      request(app.getHttpServer())
+        .post('/auth/magic-link')
+        .set('Origin', origin)
+        .send({ email });
+
+    await send(`again-${runId}@example.test`).expect(200, { success: true });
+    const res = await send(`again-${runId}@example.test`).expect(429);
+    const body = res.body as { retryAfter: number };
+    expect(body.retryAfter).toBeGreaterThan(0);
+
+    // A different email is not blocked
+    await send(`other-${runId}@example.test`).expect(200);
   });
 
   it('POST /auth/magic-link refuses another origin', () => {
@@ -76,7 +94,7 @@ describe('App (e2e)', () => {
       const res = await request(app.getHttpServer())
         .post('/auth/magic-link')
         .set('Origin', origin)
-        .send({ email: 'nobody@example.com' });
+        .send({ email: `flood-${i}-${runId}@example.test` });
       statuses.push(res.status);
     }
     expect(statuses).toContain(429);
