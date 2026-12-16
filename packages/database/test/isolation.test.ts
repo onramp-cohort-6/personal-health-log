@@ -212,3 +212,167 @@ describe('membership role rules', () => {
     await expect(setRoles(['DOCTOR', 'ADMIN'])).resolves.toBeDefined();
   });
 });
+
+describe('updates through the scoped client', () => {
+  it('cannot move an entry to another clinic', async () => {
+    const attempt = as('rana', 'cedar', () =>
+      db.entry.update({
+        where: { id: s.entries['rana-1']! },
+        data: {
+          clinicId: s.clinics.harbour,
+          patientId: s.m['karim@harbour']!,
+        } as any,
+      }),
+    );
+    await expect(attempt).rejects.toBeInstanceOf(ScopeError);
+  });
+
+  it('cannot give an entry to another patient', async () => {
+    const attempt = as('rana', 'cedar', () =>
+      db.entry.update({
+        where: { id: s.entries['rana-1']! },
+        data: { patient: { connect: { id: s.m['maya@cedar']! } } } as any,
+      }),
+    );
+    await expect(attempt).rejects.toBeInstanceOf(ScopeError);
+  });
+
+  it('still allows editing a note', async () => {
+    const row = await as('rana', 'cedar', () =>
+      db.entry.update({
+        where: { id: s.entries['rana-1']! },
+        data: { note: 'edited' },
+      }),
+    );
+    expect(row.note).toBe('edited');
+  });
+
+  it('does not let a doctor turn on sharing', async () => {
+    const result = await as('saab', 'cedar', () =>
+      db.careAssignment.updateMany({
+        where: { patientId: s.m['rana@cedar'] },
+        data: { sharesEntries: true },
+      }),
+    );
+    expect(result.count).toBe(0);
+
+    const rows = await as('saab', 'cedar', () =>
+      db.entry.findMany({ where: { patientId: s.m['rana@cedar'] } }),
+    );
+    expect(rows).toEqual([]);
+  });
+});
+
+describe('creating and ending care assignments', () => {
+  it('lets an admin end an assignment', async () => {
+    const result = await as('nour', 'harbour', () =>
+      db.careAssignment.deleteMany({
+        where: { patientId: s.m['karim@harbour'] },
+      }),
+    );
+    expect(result.count).toBeGreaterThan(0);
+  });
+
+  it('does not let a patient end an assignment', async () => {
+    const result = await as('rana', 'cedar', () =>
+      db.careAssignment.deleteMany({
+        where: { patientId: s.m['rana@cedar'] },
+      }),
+    );
+    expect(result.count).toBe(0);
+  });
+
+  it('does not let a doctor end an assignment', async () => {
+    const result = await as('saab', 'cedar', () =>
+      db.careAssignment.deleteMany({
+        where: { patientId: s.m['rana@cedar'] },
+      }),
+    );
+    expect(result.count).toBe(0);
+
+    const left = await basePrisma.careAssignment.count({
+      where: { doctorId: s.m['saab@cedar'], patientId: s.m['rana@cedar'] },
+    });
+    expect(left).toBe(1);
+  });
+
+  it('does not let a doctor create an assignment', async () => {
+    const attempt = as('saab', 'cedar', () =>
+      db.careAssignment.create({
+        data: {
+          doctorId: s.m['saab@cedar']!,
+          patientId: s.m['maya@cedar']!,
+          sharesEntries: true,
+        } as any,
+      }),
+    );
+    await expect(attempt).rejects.toBeInstanceOf(ScopeError);
+  });
+
+  it('lets an admin create an assignment, unshared only', async () => {
+    const shared = as('haddad', 'cedar', () =>
+      db.careAssignment.create({
+        data: {
+          doctorId: s.m['haddad@cedar']!,
+          patientId: s.m['rana@cedar']!,
+          sharesEntries: true,
+        } as any,
+      }),
+    );
+    await expect(shared).rejects.toBeInstanceOf(ScopeError);
+
+    const row = await as('haddad', 'cedar', () =>
+      db.careAssignment.create({
+        data: {
+          doctorId: s.m['haddad@cedar']!,
+          patientId: s.m['rana@cedar']!,
+        } as any,
+      }),
+    );
+    expect(row.sharesEntries).toBe(false);
+  });
+});
+
+describe('changing memberships', () => {
+  it('does not let a doctor remove a patient', async () => {
+    const result = await as('saab', 'cedar', () =>
+      db.membership.updateMany({
+        where: { id: s.m['rana@cedar'] },
+        data: { removedAt: new Date() },
+      }),
+    );
+    expect(result.count).toBe(0);
+    expect(
+      await findActiveMembership(basePrisma, s.users.rana, s.clinics.cedar),
+    ).not.toBeNull();
+  });
+
+  it('does not let a patient change their own roles', async () => {
+    const result = await as('rana', 'cedar', () =>
+      db.membership.updateMany({
+        where: { id: s.m['rana@cedar'] },
+        data: { roles: ['DOCTOR'] },
+      }),
+    );
+    expect(result.count).toBe(0);
+  });
+
+  it('does not let a non-admin add a member', async () => {
+    const attempt = as('saab', 'cedar', () =>
+      db.membership.create({
+        data: { userId: s.users.karim, roles: ['PATIENT'] } as any,
+      }),
+    );
+    await expect(attempt).rejects.toBeInstanceOf(ScopeError);
+  });
+
+  it('lets an admin remove a member', async () => {
+    const result = await as('nour', 'harbour', () =>
+      db.membership.updateMany({
+        where: { id: s.m['karim@harbour'] },
+        data: { removedAt: new Date() },
+      }),
+    );
+    expect(result.count).toBe(1);
+  });
+});
