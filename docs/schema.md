@@ -78,7 +78,7 @@ A patient can have any number of entries per day. A patient at two clinics keeps
 
 ### Session and MagicLink: sign-in
 
-There are no passwords. A `MagicLink` is a one-time token emailed to the user, valid for 15 minutes. Using it creates a `Session`, valid for 7 days, whose `id` is the value of the session cookie. Sessions are cached in Redis. Neither table has a clinic: a session identifies the user only.
+There are no passwords. A `MagicLink` is a one-time token emailed to the user, valid for 15 minutes. Using it creates a `Session`, valid for 7 days. The database stores only SHA-256 hashes of both: `MagicLink.tokenHash` is the hash of the emailed token, and `Session.id` is the hash of the session cookie's value. The raw values exist only in the email and the cookie, so a copy of the database cannot be used to sign in. Sessions are cached in Redis under the same hash. Neither table has a clinic: a session identifies the user only.
 
 ## Who can see what
 

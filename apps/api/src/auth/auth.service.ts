@@ -7,6 +7,7 @@ import { SessionService } from './session.service';
 import { MAIL_QUEUE, MAIL_JOBS } from '../mail/mail.constants';
 import { toUserResponse } from './to-user-response';
 import type { UserResponse } from '@repo/contracts';
+import { hashToken } from './hash-token';
 
 const MAGIC_LINK_EXPIRY_MINUTES = 15;
 const LINK_COOLDOWN_SECONDS = 60;
@@ -58,11 +59,7 @@ export class AuthService {
 
     // Create new magic link
     await this.prisma.magicLink.create({
-      data: {
-        userId: user.id,
-        token,
-        expiresAt,
-      },
+      data: { userId: user.id, tokenHash: hashToken(token), expiresAt },
     });
 
     // Build magic link URL
@@ -90,7 +87,7 @@ export class AuthService {
   }> {
     // Find the magic link
     const magicLink = await this.prisma.magicLink.findUnique({
-      where: { token },
+      where: { tokenHash: hashToken(token) },
       include: { user: true },
     });
 

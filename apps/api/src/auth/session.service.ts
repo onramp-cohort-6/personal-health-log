@@ -4,6 +4,7 @@ import Redis from 'ioredis';
 import { PrismaService } from '../database/prisma.service';
 import { SESSION_TTL_SECONDS } from './session.constants';
 import type { User } from '@repo/db';
+import { hashToken } from './hash-token';
 
 const SESSION_PREFIX = 'session:';
 
@@ -29,22 +30,15 @@ export class SessionService implements OnModuleDestroy {
    * Creates a new session in both DB and Redis
    */
   async createSession(userId: string): Promise<string> {
-    const sessionId = this.generateSessionId();
+    const sessionId = this.generateSessionId(); // goes in the cookie
+    const id = hashToken(sessionId); // goes in the database and Redis
     const expiresAt = new Date(Date.now() + SESSION_TTL_SECONDS * 1000);
 
-    // Store in database (source of truth)
-    await this.prisma.session.create({
-      data: {
-        id: sessionId,
-        userId,
-        expiresAt,
-      },
-    });
+    await this.prisma.session.create({ data: { id, userId, expiresAt } });
 
-    // Cache in Redis with TTL
     const sessionData: SessionData = { userId, expiresAt };
     await this.redis.setex(
-      `${SESSION_PREFIX}${sessionId}`,
+      `${SESSION_PREFIX}${id}`,
       SESSION_TTL_SECONDS,
       JSON.stringify(sessionData),
     );
@@ -58,15 +52,16 @@ export class SessionService implements OnModuleDestroy {
    * Checks Redis first, falls back to DB on cache miss
    */
   async validateSession(sessionId: string): Promise<User | null> {
+    const id = hashToken(sessionId);
     // Try Redis first (fast path)
-    const cachedSession = await this.redis.get(`${SESSION_PREFIX}${sessionId}`);
+    const cachedSession = await this.redis.get(`${SESSION_PREFIX}${id}`);
 
     if (cachedSession) {
       const sessionData = JSON.parse(cachedSession) as SessionData;
 
       // Check expiration
       if (new Date(sessionData.expiresAt) < new Date()) {
-        await this.deleteSession(sessionId);
+        await this.deleteById(id);
         return null;
       }
 
@@ -78,7 +73,7 @@ export class SessionService implements OnModuleDestroy {
 
     // Cache miss - check database
     const dbSession = await this.prisma.session.findUnique({
-      where: { id: sessionId },
+      where: { id: id },
       include: { user: true },
     });
 
@@ -88,7 +83,7 @@ export class SessionService implements OnModuleDestroy {
 
     // Check expiration
     if (dbSession.expiresAt < new Date()) {
-      await this.deleteSession(sessionId);
+      await this.deleteById(id);
       return null;
     }
 
@@ -103,7 +98,7 @@ export class SessionService implements OnModuleDestroy {
         expiresAt: dbSession.expiresAt,
       };
       await this.redis.setex(
-        `${SESSION_PREFIX}${sessionId}`,
+        `${SESSION_PREFIX}${id}`,
         remainingTtl,
         JSON.stringify(sessionData),
       );
@@ -112,18 +107,9 @@ export class SessionService implements OnModuleDestroy {
     return dbSession.user;
   }
 
-  /**
-   * Deletes a session from both DB and Redis
-   */
+  /** Takes the raw cookie value to delete a session. */
   async deleteSession(sessionId: string): Promise<void> {
-    await Promise.all([
-      // deleteMany is a no-op when the session is already gone
-      this.prisma.session.deleteMany({ where: { id: sessionId } }),
-      this.redis.del(`${SESSION_PREFIX}${sessionId}`),
-    ]);
-
-    // Never log the session ID: it is the credential
-    this.logger.log('Session deleted');
+    await this.deleteById(hashToken(sessionId));
   }
 
   /**
@@ -152,5 +138,13 @@ export class SessionService implements OnModuleDestroy {
    */
   private generateSessionId(): string {
     return randomBytes(32).toString('hex');
+  }
+
+  private async deleteById(id: string): Promise<void> {
+    await Promise.all([
+      this.prisma.session.deleteMany({ where: { id } }),
+      this.redis.del(`${SESSION_PREFIX}${id}`),
+    ]);
+    this.logger.log('Session deleted');
   }
 }

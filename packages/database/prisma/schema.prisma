@@ -108,10 +108,10 @@ model Entry {
 }
 
 // Sign-in. A magic link is a one-time token emailed to the user; using it
-// creates a session, whose ID is the value of the session cookie.
+// creates a session, whose ID is the hash of the cookie value.
 
 model Session {
-  id        String   @id // random 32-byte hex, not a UUID: it is the credential
+  id        String   @id // SHA-256 of the cookie value: the cookie is the credential
   userId    String   @map("user_id") @db.Uuid
   expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -125,7 +125,7 @@ model Session {
 model MagicLink {
   id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId    String    @map("user_id") @db.Uuid
-  token     String    @unique // random 32-byte hex, not a UUID
+  tokenHash String    @unique @map("token_hash") // SHA-256 of the emailed token
   expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
   usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
