@@ -96,6 +96,41 @@ function careAssignmentWriteFilter(
     : { id: { in: [] } };
 }
 
+function membershipFilter(scope: Scope): Prisma.MembershipWhereInput {
+  if (scope.roles.includes('ADMIN')) return {};
+  const allowed: Prisma.MembershipWhereInput[] = [{ id: scope.membershipId }];
+  if (scope.roles.includes('PATIENT')) {
+    // A patient sees their own doctors, to know who they can share with.
+    allowed.push({
+      doctorAssignments: { some: { patientId: scope.membershipId } },
+    });
+  }
+  if (scope.roles.includes('DOCTOR')) {
+    // A doctor sees their assigned patients, except removed ones.
+    allowed.push({
+      removedAt: null,
+      patientAssignments: { some: { doctorId: scope.membershipId } },
+    });
+  }
+  return { OR: allowed };
+}
+
+function careAssignmentFilter(scope: Scope): Prisma.CareAssignmentWhereInput {
+  if (scope.roles.includes('ADMIN')) return {};
+  const allowed: Prisma.CareAssignmentWhereInput[] = [];
+  if (scope.roles.includes('PATIENT'))
+    allowed.push({ patientId: scope.membershipId });
+  if (scope.roles.includes('DOCTOR')) {
+    allowed.push({
+      doctorId: scope.membershipId,
+      // Hides assignments of removed patients, matching membershipFilter.
+      // Remove this line if doctors should still see removed patients.
+      patient: { removedAt: null },
+    });
+  }
+  return allowed.length ? { OR: allowed } : { id: { in: [] } };
+}
+
 function scopeFilter(
   model: string,
   operation: string,
@@ -113,6 +148,13 @@ function scopeFilter(
     return {
       AND: [base, scope.roles.includes('ADMIN') ? {} : { id: { in: [] } }],
     };
+  }
+  // Reads: each role sees only the members and assignments it needs.
+  if (model === 'Membership') {
+    return { AND: [base, membershipFilter(scope)] };
+  }
+  if (model === 'CareAssignment') {
+    return { AND: [base, careAssignmentFilter(scope)] };
   }
   return base;
 }

@@ -482,3 +482,51 @@ describe('models and relations outside the clinic rules', () => {
     await expect(attempt).rejects.toBeInstanceOf(ScopeError);
   });
 });
+
+describe('member lists', () => {
+  it('patients see themselves and their doctors', async () => {
+    const rows = await as('rana', 'cedar', () => db.membership.findMany());
+    expect(rows.map((r) => r.id).sort()).toEqual(
+      [s.m['rana@cedar'], s.m['saab@cedar']].sort(),
+    );
+  });
+
+  it('doctors see themselves and their patients', async () => {
+    const rows = await as('saab', 'cedar', () => db.membership.findMany());
+    expect(rows.map((r) => r.id).sort()).toEqual(
+      [s.m['saab@cedar'], s.m['rana@cedar'], s.m['maya@cedar']].sort(),
+    );
+  });
+
+  it('doctors do not see removed patients', async () => {
+    await basePrisma.membership.update({
+      where: { id: s.m['rana@cedar']! },
+      data: { removedAt: new Date() },
+    });
+    const rows = await as('saab', 'cedar', () => db.membership.findMany());
+    expect(rows.map((r) => r.id)).not.toContain(s.m['rana@cedar']);
+  });
+
+  it('admins see the whole clinic', async () => {
+    const rows = await as('nour', 'harbour', () => db.membership.findMany());
+    expect(rows).toHaveLength(4); // Saab, Nour, Karim, Maya
+  });
+
+  // Checks the `patient: { removedAt: null }` line in careAssignmentFilter.
+  // If that line is ever removed, delete this test too: it would then fail.
+  it('doctors do not see assignments of removed patients', async () => {
+    await basePrisma.membership.update({
+      where: { id: s.m['rana@cedar']! },
+      data: { removedAt: new Date() },
+    });
+    const rows = await as('saab', 'cedar', () => db.careAssignment.findMany());
+    const patients = rows.map((r) => r.patientId);
+    expect(patients).not.toContain(s.m['rana@cedar']);
+    expect(patients).toContain(s.m['maya@cedar']);
+  });
+
+  it('patients see only their own assignments', async () => {
+    const rows = await as('maya', 'cedar', () => db.careAssignment.findMany());
+    expect(rows.every((r) => r.patientId === s.m['maya@cedar'])).toBe(true);
+  });
+});
