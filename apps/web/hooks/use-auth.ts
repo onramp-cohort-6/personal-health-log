@@ -1,9 +1,10 @@
 'use client';
 
-import useSWR from 'swr';
+import useSWR, { useSWRConfig } from 'swr';
 import { useCallback, useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { apiPost, ApiError } from '@/lib/api';
+import { clearStoredClinicId } from '@/lib/active-clinic';
 import type {
   LogoutResponse,
   MagicLinkRequest,
@@ -40,6 +41,8 @@ export function useUser(options: UseUserOptions = {}): UseUserReturn {
   const pathname = usePathname();
   const { data, error, isLoading, mutate } = useSWR<UserResponse, ApiError>(
     '/auth/me',
+    // Keep trying while the API can't be reached; a real answer (401) is final
+    { shouldRetryOnError: (err) => !(err instanceof ApiError) },
   );
 
   // Redirect to login if session is invalid (401 Unauthorized)
@@ -64,7 +67,14 @@ export function useUser(options: UseUserOptions = {}): UseUserReturn {
 }
 
 export function useAuth() {
-  const { mutate } = useUser();
+  const router = useRouter();
+  const { mutate } = useSWRConfig();
+
+  // Forget every cached response: they belong to the previous account
+  const clearCache = useCallback(
+    () => mutate(() => true, undefined, { revalidate: false }),
+    [mutate],
+  );
 
   const requestMagicLink = useCallback(async (data: MagicLinkRequest) => {
     return apiPost<MagicLinkResponse>('/auth/magic-link', data);
@@ -76,20 +86,26 @@ export function useAuth() {
         '/auth/magic-link/verify',
         data,
       );
-      mutate();
+      // A new sign-in may be a different account
+      await clearCache();
+      clearStoredClinicId();
       return result;
     },
-    [mutate],
+    [clearCache],
   );
 
   const logout = useCallback(async () => {
-    await apiPost<LogoutResponse>('/auth/logout');
-    mutate();
-  }, [mutate]);
+    try {
+      await apiPost<LogoutResponse>('/auth/logout');
+    } catch (error) {
+      // 401: the session was already gone, and the API has dropped the cookie
+      if (!(error instanceof ApiError && error.status === 401)) throw error;
+    } finally {
+      await clearCache();
+      clearStoredClinicId();
+      router.replace('/login');
+    }
+  }, [clearCache, router]);
 
-  return {
-    requestMagicLink,
-    verifyMagicLink,
-    logout,
-  };
+  return { requestMagicLink, verifyMagicLink, logout };
 }
