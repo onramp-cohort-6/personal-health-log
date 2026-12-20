@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { NoAccess } from '@/components/no-access';
 
 const MOODS: { score: number; label: string; icon: LucideIcon }[] = [
   { score: 1, label: 'Rough', icon: Frown },
@@ -51,6 +52,9 @@ export default function ClinicDashboardPage() {
       </div>
     );
   }
+
+  // Not a member of this clinic at all
+  if (!membership) return <NoAccess />;
 
   if (!isPatient) {
     return (
