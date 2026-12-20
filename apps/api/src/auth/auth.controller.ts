@@ -7,11 +7,14 @@ import {
   Req,
   HttpCode,
   HttpStatus,
+  UseGuards,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { CurrentUser, Public } from './decorators';
 import type { AuthenticatedRequest } from './guards/auth.guard';
+import { SameOriginGuard } from './guards/same-origin.guard';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import {
   SESSION_COOKIE_NAME,
   SESSION_TTL_SECONDS,
@@ -36,6 +39,8 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Public()
+  @UseGuards(SameOriginGuard, ThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: 15 * 60_000 } })
   @Post('magic-link')
   @HttpCode(HttpStatus.OK)
   async requestMagicLink(
@@ -45,6 +50,7 @@ export class AuthController {
   }
 
   @Public()
+  @UseGuards(SameOriginGuard)
   @Post('magic-link/verify')
   @HttpCode(HttpStatus.OK)
   async verifyMagicLink(
@@ -75,6 +81,7 @@ export class AuthController {
     return { user };
   }
 
+  @UseGuards(SameOriginGuard)
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   async logout(

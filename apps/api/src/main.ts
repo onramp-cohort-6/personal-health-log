@@ -7,6 +7,6 @@ async function bootstrap() {
 
   setupApp(app);
 
-  await app.listen(3001);
+  await app.listen(process.env.PORT ?? 3001);
 }
 void bootstrap();

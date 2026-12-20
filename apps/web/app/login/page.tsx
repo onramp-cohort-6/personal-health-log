@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useEffect, useState } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
@@ -13,27 +13,59 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ApiError } from '@/lib/api';
 
+// Matches the API's cooldown between sign-in links for one email
+const RESEND_COOLDOWN_SECONDS = 60;
+
 export default function LoginPage() {
   const { requestMagicLink } = useAuth();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // When each email's cooldown ends (ms since 1970), keyed by the normalized email
+  const [cooldownEnds, setCooldownEnds] = useState<Record<string, number>>({});
+  const [now, setNow] = useState(() => Date.now());
+
+  // Tick once a second so the countdown updates
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   const {
     register,
     handleSubmit,
-    reset,
+    control,
     formState: { errors },
   } = useForm<MagicLinkRequest>({
     resolver: zodResolver(magicLinkRequestSchema),
   });
 
+  // The countdown belongs to the email in the field, so typing another
+  // address enables the button again
+  const email = (useWatch({ control, name: 'email' }) ?? '')
+    .trim()
+    .toLowerCase();
+  const secondsLeft = Math.max(
+    0,
+    Math.ceil(((cooldownEnds[email] ?? 0) - now) / 1000),
+  );
+
+  const startCooldown = (address: string, seconds: number) => {
+    const at = Date.now();
+    setNow(at);
+    setCooldownEnds((ends) => ({ ...ends, [address]: at + seconds * 1000 }));
+  };
+
   const onSubmit = async (data: MagicLinkRequest) => {
     setIsSubmitting(true);
     try {
       await requestMagicLink(data);
-      toast.success('Magic link sent! Check your email to log in.');
-      reset();
+      toast.success(
+        'If that email has an account, a sign-in link is on its way. Check your inbox.',
+      );
+      startCooldown(data.email, RESEND_COOLDOWN_SECONDS);
     } catch (error) {
       if (error instanceof ApiError) {
+        // The cooldown's 429 says how long to wait, for example after a refresh
+        if (error.retryAfter) startCooldown(data.email, error.retryAfter);
         toast.error(error.message);
       } else {
         toast.error('Something went wrong. Please try again.');
@@ -119,18 +151,25 @@ export default function LoginPage() {
 
               <Button
                 type="submit"
-                className="h-14 w-full rounded-[10px] bg-gray-900 text-base font-bold leading-normal tracking-[0.3px] text-white hover:bg-gray-900/90 disabled:bg-gray-200 disabled:text-gray-500"
-                disabled={isSubmitting}
+                className="h-14 w-full rounded-[10px] bg-gray-900 text-base font-bold leading-normal tracking-[0.3px] text-white hover:bg-gray-900/90 disabled:bg-gray-300 disabled:text-gray-700 disabled:opacity-100"
+                disabled={isSubmitting || secondsLeft > 0}
               >
                 {isSubmitting ? (
                   <>
                     <Loader2 className="mr-2 h-5 w-5 animate-spin" />
                     Sending...
                   </>
+                ) : secondsLeft > 0 ? (
+                  `Send again in ${secondsLeft}s`
                 ) : (
                   'Send Magic Link'
                 )}
               </Button>
+              {secondsLeft > 0 && (
+                <p className="text-center text-sm text-gray-500">
+                  To use a different address, change the email above.
+                </p>
+              )}
             </form>
 
             {/* Info Text */}

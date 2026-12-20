@@ -15,8 +15,11 @@ export class MailService {
         `Mailpit client initialized with URL: ${process.env.MAILPIT_URL}`,
       );
     } else if (this.isProduction) {
-      // TODO: Integrate with a real email service provider in production
-      this.logger.warn('No production email service configured.');
+      // No production email provider yet. Refuse to start rather than accept
+      // sign-in requests whose emails can never be sent.
+      throw new Error(
+        'No email provider is configured for production, so sign-in cannot work.',
+      );
     } else {
       this.logger.warn(
         'MAILPIT_URL environment variable not set. Email functionality disabled.',
@@ -33,9 +36,7 @@ export class MailService {
   }): Promise<boolean> {
     try {
       if (!this.mailpit) {
-        this.logger.error(
-          `No email transport configured, cannot send to ${params.to}`,
-        );
+        this.logger.error('No email transport configured, cannot send email');
         return false;
       }
 
@@ -47,10 +48,10 @@ export class MailService {
         HTML: params.html || '',
       });
 
-      this.logger.log(`Email sent to ${params.to}: ${params.subject}`);
+      this.logger.log(`Email sent: ${params.subject}`);
       return true;
     } catch (error) {
-      this.logger.error(`Failed to send email to ${params.to}:`, error);
+      this.logger.error('Failed to send email:', error);
       return false;
     }
   }

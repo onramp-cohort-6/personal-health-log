@@ -8,6 +8,9 @@ import { setupApp } from './../src/app.setup';
 // Needs Postgres and Redis: run `npm run services:init` first
 describe('App (e2e)', () => {
   let app: INestApplication<App>;
+  let origin: string; // as a browser sends it, e.g. http://localhost:3000
+  // The cooldown is kept in Redis between runs, so each run uses new emails
+  const runId = Date.now();
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -17,6 +20,7 @@ describe('App (e2e)', () => {
     app = moduleFixture.createNestApplication();
     setupApp(app);
     await app.init();
+    origin = new URL(process.env.APP_URL).origin;
   });
 
   afterAll(async () => {
@@ -47,6 +51,7 @@ describe('App (e2e)', () => {
   it('POST /auth/magic-link validates the body', () => {
     return request(app.getHttpServer())
       .post('/auth/magic-link')
+      .set('Origin', origin)
       .send({ email: 'not-an-email' })
       .expect(400);
   });
@@ -54,7 +59,52 @@ describe('App (e2e)', () => {
   it('POST /auth/magic-link accepts an unknown email', () => {
     return request(app.getHttpServer())
       .post('/auth/magic-link')
-      .send({ email: '  Nobody@Example.com ' })
+      .set('Origin', origin)
+      .send({ email: `  Nobody-${runId}@Example.com ` })
       .expect(200, { success: true });
+  });
+
+  it('POST /auth/magic-link answers 429 for the same email within a minute', async () => {
+    const send = (email: string) =>
+      request(app.getHttpServer())
+        .post('/auth/magic-link')
+        .set('Origin', origin)
+        .send({ email });
+
+    await send(`again-${runId}@example.test`).expect(200, { success: true });
+    const res = await send(`again-${runId}@example.test`).expect(429);
+    const body = res.body as { retryAfter: number };
+    expect(body.retryAfter).toBeGreaterThan(0);
+
+    // A different email is not blocked
+    await send(`other-${runId}@example.test`).expect(200);
+  });
+
+  it('POST /auth/magic-link refuses another origin', () => {
+    return request(app.getHttpServer())
+      .post('/auth/magic-link')
+      .set('Origin', 'https://evil.example')
+      .send({ email: 'rana@example.test' })
+      .expect(403);
+  });
+
+  it('POST /auth/magic-link/verify refuses a malformed token', () => {
+    return request(app.getHttpServer())
+      .post('/auth/magic-link/verify')
+      .set('Origin', origin)
+      .send({ token: 'not-a-token' })
+      .expect(400);
+  });
+
+  it('POST /auth/magic-link is rate limited', async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 6; i++) {
+      const res = await request(app.getHttpServer())
+        .post('/auth/magic-link')
+        .set('Origin', origin)
+        .send({ email: `flood-${i}-${runId}@example.test` });
+      statuses.push(res.status);
+    }
+    expect(statuses).toContain(429);
   });
 });

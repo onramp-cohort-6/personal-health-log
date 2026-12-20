@@ -8,6 +8,8 @@ const envSchema = z.object({
   REDIS_URL: z.string().min(1),
   APP_URL: z.url(),
   MAILPIT_URL: z.url().optional(),
+  TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+  PORT: z.coerce.number().int().positive().default(3001),
 });
 
 /**

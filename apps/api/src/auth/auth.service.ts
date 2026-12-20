@@ -1,4 +1,12 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  HttpException,
+  HttpStatus,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import Redis from 'ioredis';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import * as crypto from 'crypto';
@@ -7,8 +15,11 @@ import { SessionService } from './session.service';
 import { MAIL_QUEUE, MAIL_JOBS } from '../mail/mail.constants';
 import { toUserResponse } from './to-user-response';
 import type { UserResponse } from '@repo/contracts';
+import { hashToken } from './hash-token';
 
 const MAGIC_LINK_EXPIRY_MINUTES = 15;
+const LINK_COOLDOWN_SECONDS = 60;
+const COOLDOWN_PREFIX = 'link-cooldown:';
 
 @Injectable()
 export class AuthService {
@@ -18,6 +29,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly sessionService: SessionService,
     @InjectQueue(MAIL_QUEUE) private readonly mailQueue: Queue,
+    @Inject('REDIS_CLIENT') private readonly redis: Redis,
   ) {}
 
   /**
@@ -25,14 +37,39 @@ export class AuthService {
    * Creates a magic link token and queues an email to be sent
    */
   async requestMagicLink(email: string): Promise<{ success: boolean }> {
-    // Find user by email
+    const normalized = email.toLowerCase();
+
+    // One request per email per cooldown. This runs before the user lookup,
+    // so an email without an account gets the same answer as one with an
+    // account. The key holds a hash, so Redis stores no email addresses.
+    const key = `${COOLDOWN_PREFIX}${hashToken(normalized)}`;
+    const started = await this.redis.set(
+      key,
+      '1',
+      'EX',
+      LINK_COOLDOWN_SECONDS,
+      'NX',
+    );
+    if (started !== 'OK') {
+      const ttl = await this.redis.ttl(key);
+      const retryAfter = ttl > 0 ? ttl : LINK_COOLDOWN_SECONDS;
+      throw new HttpException(
+        {
+          statusCode: HttpStatus.TOO_MANY_REQUESTS,
+          message: `A sign-in link was requested for this email less than a minute ago. Try again in ${retryAfter}s.`,
+          retryAfter,
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
     const user = await this.prisma.user.findUnique({
-      where: { email: email.toLowerCase() },
+      where: { email: normalized },
     });
 
     if (!user) {
       // Don't reveal if user exists - still return success
-      this.logger.warn(`Magic link requested for non-existent email: ${email}`);
+      this.logger.warn('Magic link requested for an unknown email');
       return { success: true };
     }
 
@@ -42,23 +79,9 @@ export class AuthService {
       Date.now() + MAGIC_LINK_EXPIRY_MINUTES * 60 * 1000,
     );
 
-    // Invalidate any existing magic links for this user
-    await this.prisma.magicLink.updateMany({
-      where: {
-        userId: user.id,
-        usedAt: null,
-        expiresAt: { gt: new Date() },
-      },
-      data: { usedAt: new Date() }, // Mark as used to invalidate
-    });
-
     // Create new magic link
     await this.prisma.magicLink.create({
-      data: {
-        userId: user.id,
-        token,
-        expiresAt,
-      },
+      data: { userId: user.id, tokenHash: hashToken(token), expiresAt },
     });
 
     // Build magic link URL
@@ -67,6 +90,7 @@ export class AuthService {
 
     // Queue email
     await this.mailQueue.add(MAIL_JOBS.SEND_MAGIC_LINK, {
+      userId: user.id,
       email: user.email,
       magicLink: magicLinkUrl,
       userName: user.name,
@@ -86,7 +110,7 @@ export class AuthService {
   }> {
     // Find the magic link
     const magicLink = await this.prisma.magicLink.findUnique({
-      where: { token },
+      where: { tokenHash: hashToken(token) },
       include: { user: true },
     });
 

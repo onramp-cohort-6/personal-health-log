@@ -5,6 +5,7 @@ import { MailService } from './mail.service';
 import { MAIL_QUEUE, MAIL_JOBS } from './mail.constants';
 
 interface SendMagicLinkJobData {
+  userId: string;
   email: string;
   magicLink: string;
   userName?: string;
@@ -34,7 +35,7 @@ export class MailProcessor extends WorkerHost {
   }
 
   private async handleSendMagicLink(data: SendMagicLinkJobData): Promise<void> {
-    const { email, magicLink, userName } = data;
+    const { userId, email, magicLink, userName } = data;
 
     const greeting = userName ? `Hello ${userName},` : 'Hello,';
     const text = `${greeting}\n\nClick the link below to sign in to your account:\n\n${magicLink}\n\nThis link will expire in 15 minutes.\n\nIf you didn't request this link, you can safely ignore this email.`;
@@ -47,10 +48,10 @@ export class MailProcessor extends WorkerHost {
     });
 
     if (success) {
-      this.logger.log(`Magic link email sent successfully to ${email}`);
+      this.logger.log(`Magic link email sent for user ${userId}`);
     } else {
-      this.logger.error(`Failed to send magic link email to ${email}`);
-      throw new Error(`Failed to send email to ${email}`);
+      this.logger.error(`Failed to send magic link email for user ${userId}`);
+      throw new Error(`Failed to send magic link email for user ${userId}`);
     }
   }
 }
