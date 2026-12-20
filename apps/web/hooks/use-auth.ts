@@ -5,6 +5,7 @@ import { useCallback, useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { apiPost, ApiError } from '@/lib/api';
 import { clearStoredClinicId } from '@/lib/active-clinic';
+import { announceAuthChange } from '@/lib/auth-channel';
 import type {
   LogoutResponse,
   MagicLinkRequest,
@@ -89,6 +90,7 @@ export function useAuth() {
       // A new sign-in may be a different account
       await clearCache();
       clearStoredClinicId();
+      announceAuthChange(); // other tabs reload as the new account
       return result;
     },
     [clearCache],
@@ -103,6 +105,7 @@ export function useAuth() {
     } finally {
       await clearCache();
       clearStoredClinicId();
+      announceAuthChange(); // other tabs reload and land on the login page
       router.replace('/login');
     }
   }, [clearCache, router]);
