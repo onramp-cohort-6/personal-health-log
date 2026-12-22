@@ -82,7 +82,7 @@ export default function LoginPage() {
         {/* Background Image */}
         <div className="relative flex-1">
           <Image
-            src="https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=1200&q=80"
+            src="/login-hero.jpg"
             alt="Team collaboration"
             fill
             className="object-cover"

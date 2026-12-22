@@ -12,6 +12,10 @@ export function storeClinicId(clinicId: string): void {
   window.localStorage.setItem(STORAGE_KEY, clinicId);
 }
 
+export function clearStoredClinicId(): void {
+  window.localStorage.removeItem(STORAGE_KEY);
+}
+
 /**
  * Where a clinic opens: the dashboard for patients, the patient list for
  * doctors. Someone with both roles at one clinic starts on the dashboard.

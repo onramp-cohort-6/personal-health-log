@@ -11,6 +11,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
+import { NoAccess } from '@/components/no-access';
 import {
   Table,
   TableBody,
@@ -42,12 +43,16 @@ function SharingBadge({ patient }: { patient: PatientResponse }) {
 
 export default function PatientsPage() {
   const { clinicId } = useParams<{ clinicId: string }>();
-  const { memberships } = useClinics();
-  const { patients, isLoading, error } = usePatients(clinicId);
+  const { memberships, isLoading: clinicsLoading } = useClinics();
+  const membership = memberships?.find((m) => m.clinic.id === clinicId);
+  const isDoctor = membership?.roles.includes('DOCTOR') ?? false;
+  // Ask the API only for doctors: anyone else would get a 403
+  const { patients, isLoading, error } = usePatients(
+    isDoctor ? clinicId : null,
+  );
   const [search, setSearch] = useState('');
 
-  const clinicName = memberships?.find((m) => m.clinic.id === clinicId)?.clinic
-    .name;
+  const clinicName = membership?.clinic.name;
 
   const shown = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -55,6 +60,16 @@ export default function PatientsPage() {
       ? patients?.filter((p) => p.name.toLowerCase().includes(term))
       : patients;
   }, [patients, search]);
+
+  if (clinicsLoading) {
+    return (
+      <div className="mx-auto max-w-5xl">
+        <Skeleton className="h-56 rounded-2xl" />
+      </div>
+    );
+  }
+
+  if (!isDoctor) return <NoAccess />;
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">

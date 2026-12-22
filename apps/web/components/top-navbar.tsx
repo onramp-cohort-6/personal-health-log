@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Activity, LogOut } from 'lucide-react';
+import { Activity, LogOut, Menu } from 'lucide-react';
 import { useAuth, useUser } from '@/hooks/use-auth';
 import { useActiveClinic } from '@/hooks/use-active-clinic';
 import { clinicHome } from '@/lib/active-clinic';
@@ -23,6 +24,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet';
 
 interface NavItem {
   title: string;
@@ -42,6 +50,7 @@ export function TopNavbar() {
   const { user } = useUser({ redirectOnUnauthenticated: false });
   const { logout } = useAuth();
   const { active, memberships } = useActiveClinic();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   // Links for the user's roles at the active clinic
   const navItems: NavItem[] = [];
@@ -63,10 +72,33 @@ export function TopNavbar() {
   const changeClinic = (clinicId: string) => {
     const membership = memberships?.find((m) => m.clinic.id === clinicId);
     if (membership) router.push(clinicHome(membership));
+    setMenuOpen(false);
   };
 
+  const clinicSelect = (className: string) =>
+    memberships && memberships.length > 0 ? (
+      <Select value={active?.clinic.id} onValueChange={changeClinic}>
+        <SelectTrigger
+          aria-label="Clinic"
+          className={cn(
+            'h-11 rounded-lg border-2 border-gray-400 text-sm text-gray-900',
+            className,
+          )}
+        >
+          <SelectValue placeholder="Choose a clinic" />
+        </SelectTrigger>
+        <SelectContent align="end">
+          {memberships.map((m) => (
+            <SelectItem key={m.clinic.id} value={m.clinic.id}>
+              {m.clinic.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    ) : null;
+
   return (
-    <header className="sticky top-0 z-20 flex h-18 items-center gap-6 border-b border-gray-300 bg-white px-6 md:px-10">
+    <header className="sticky top-0 z-20 flex h-18 items-center gap-3 sm:gap-6 border-b border-gray-300 bg-white px-4 sm:px-6 md:px-10">
       <Link
         href="/dashboard"
         className="flex shrink-0 items-center gap-2.5 text-lg font-bold text-primary-base"
@@ -74,10 +106,10 @@ export function TopNavbar() {
         <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-base">
           <Activity className="h-5 w-5 text-white" />
         </span>
-        Health Log
+        <span className="hidden sm:inline">Health Log</span>
       </Link>
 
-      <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+      <nav className="hidden min-w-0 flex-1 items-center gap-1 overflow-x-auto sm:flex">
         {navItems.map((item) => (
           <Link
             key={item.url}
@@ -94,25 +126,43 @@ export function TopNavbar() {
         ))}
       </nav>
 
-      <div className="flex shrink-0 items-center gap-3">
-        {memberships && memberships.length > 0 && (
-          <Select value={active?.clinic.id} onValueChange={changeClinic}>
-            <SelectTrigger
-              aria-label="Clinic"
-              className="h-11 w-44 rounded-lg border-2 border-gray-400 text-sm text-gray-900"
-            >
-              <SelectValue placeholder="Choose a clinic" />
-            </SelectTrigger>
-            <SelectContent align="end">
-              {memberships.map((m) => (
-                <SelectItem key={m.clinic.id} value={m.clinic.id}>
-                  {m.clinic.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
+      <div className="flex-1 sm:hidden" />
 
+      <div className="flex shrink-0 items-center gap-3">
+        <div className="hidden sm:block">{clinicSelect('w-44')}</div>
+        <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+          <SheetTrigger
+            aria-label="Menu"
+            className="rounded-lg p-2 text-gray-700 hover:bg-gray-100 sm:hidden"
+          >
+            <Menu className="h-6 w-6" />
+          </SheetTrigger>
+          <SheetContent side="left" className="w-72">
+            <SheetHeader>
+              <SheetTitle>Menu</SheetTitle>
+            </SheetHeader>
+            <div className="flex flex-col gap-4 px-4">
+              {clinicSelect('w-full')}
+              <nav className="flex flex-col gap-1">
+                {navItems.map((item) => (
+                  <Link
+                    key={item.url}
+                    href={item.url}
+                    onClick={() => setMenuOpen(false)}
+                    className={cn(
+                      'rounded-lg px-3.5 py-2.5 text-sm font-medium',
+                      pathname === item.url
+                        ? 'bg-primary-100 text-gray-900'
+                        : 'text-gray-700 hover:bg-gray-100',
+                    )}
+                  >
+                    {item.title}
+                  </Link>
+                ))}
+              </nav>
+            </div>
+          </SheetContent>
+        </Sheet>
         <DropdownMenu>
           <DropdownMenuTrigger
             aria-label="Account"
