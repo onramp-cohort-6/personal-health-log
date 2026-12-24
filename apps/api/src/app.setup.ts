@@ -1,9 +1,10 @@
 import type { INestApplication } from '@nestjs/common';
 import type { Express } from 'express';
 import cookieParser from 'cookie-parser';
+import { PrismaNotFoundFilter } from './common/filters';
 
 /**
- * HTTP setup shared by main.ts and the e2e tests
+ * HTTP setup shared by main.ts and the integration tests
  */
 export function setupApp(app: INestApplication) {
   // Number of proxies in front of the API (0 locally, usually 1 when
@@ -19,6 +20,8 @@ export function setupApp(app: INestApplication) {
     origin: process.env.APP_URL,
     credentials: true,
   });
+
+  app.useGlobalFilters(new PrismaNotFoundFilter(app.getHttpAdapter()));
 
   // Run onModuleDestroy hooks (close Prisma + Redis) on SIGTERM/SIGINT
   app.enableShutdownHooks();
