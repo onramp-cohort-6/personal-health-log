@@ -176,7 +176,9 @@ export default function ClinicDashboardPage() {
                   <p className="text-xs text-gray-600">
                     {formatDayDateTime(entry.occurredAt)}
                   </p>
-                  <p className="mt-1 text-sm text-gray-900">{entry.note}</p>
+                  {entry.note && (
+                    <p className="mt-1 text-sm text-gray-900">{entry.note}</p>
+                  )}
                 </li>
               ))}
             </ul>

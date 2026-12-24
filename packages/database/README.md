@@ -28,6 +28,7 @@ npm run db:generate                    # Regenerate Prisma client
 
 - **Identity and clinics:** `User`, `Clinic`, `Membership` (a user's roles at one clinic)
 - **Clinic data:** `CareAssignment` (doctor ↔ patient, with the patient's share switch), `Entry` (diary entries)
+- **The rest of the diary:** `Symptom`, `EntrySymptom`, `Medication`, `Dose`, `SleepRecord`
 - **Sign-in:** `Session`, `MagicLink`
 
 ## Clinic scope
@@ -36,7 +37,7 @@ npm run db:generate                    # Regenerate Prisma client
 
 ## Tests
 
-`npm run test:e2e` (from the repo root, services running) runs [`test/isolation.test.ts`](./test/isolation.test.ts) against `phl_test`: it applies migrations, wipes and re-seeds before each test, and proves the isolation rules.
+`npm run test:e2e` (from the repo root, services running) runs [`test/isolation.test.ts`](./test/isolation.test.ts) and [`test/diary.test.ts`](./test/diary.test.ts) against `phl_test`: they apply migrations, wipe and re-seed before each test, and prove the isolation rules and the diary's database rules.
 
 ## Conventions
 

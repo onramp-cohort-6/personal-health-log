@@ -4,8 +4,6 @@ The design behind the database: what each table is for, who can see what, and wh
 
 The schema has three parts: clinics and who belongs to them, the patient's diary, and sign-in. Rules marked **(not enforced yet)** are agreed design with no code behind them, because the routes that need them do not exist.
 
-> **The diary tables are designed but not built.** `Symptom`, `EntrySymptom`, `Medication`, `Dose`, `SleepRecord` and the new `Entry` fields are in `schema.prisma`, with no migration and no access rules yet. See [Before the diary tables can be used](#before-the-diary-tables-can-be-used).
-
 ## The tables
 
 ```
@@ -157,9 +155,9 @@ Rights come from the roles on the active membership.
 | Admin            | None. Admins never read clinical content.                               | See all; create and end them                                                     | See all; add, change and remove them                            |
 | Doctor and admin | The doctor rights, nothing more                                         | Both sets of rights                                                              | Both sets of rights                                             |
 
-Symptoms, medications, doses and sleep are private to the patient: create, read, edit and delete their own in the active clinic, and nobody else sees them **(not enforced yet)**. Library symptoms are read-only for everyone. Doctors are meant to see only reports the patient shares. The doctor's access to entries through `sharesEntries` predates that decision, and is removed before the diary is built.
+Symptoms, medications, doses and sleep are private to the patient: create, read, edit and delete their own in the active clinic, and nobody else sees them. Library symptoms are read-only for everyone. Doctors are meant to see only reports the patient shares. The doctor's access to entries through `sharesEntries` predates that decision, and is removed before the diary is built.
 
-The scoped client enforces all three columns. Today's routes only read: a patient's or doctor's entries, and a doctor's patient list. Nobody can change a row's clinic or owner (the user of a membership, the doctor and patient of an assignment, the patient of an entry).
+The scoped client enforces all of this. Today's routes only read: a patient's or doctor's entries, and a doctor's patient list. Nobody can change a row's clinic or owner (the user of a membership, the doctor and patient of an assignment, the patient of an entry).
 
 Anything the caller cannot see should answer 404, the same as something that does not exist.
 
@@ -168,9 +166,9 @@ Anything the caller cannot see should answer 404, the same as something that doe
 1. **Authentication.** The session cookie gives the user, not a clinic.
 2. **Clinic resolution.** The client sends `X-Clinic-Id`. The server loads the user's active membership there; no membership, or a removed one, is a 403. Roles come from this membership, never from the client.
 3. **Scope.** `{ clinicId, membershipId, roles }` is stored for the request in `AsyncLocalStorage`.
-4. **Central filter.** The scoped client adds `clinicId` to queries on `Membership`, `CareAssignment` and `Entry`, plus the role rules above. `Clinic` is read-only and limited to the active clinic. With no scope, the query throws rather than running unfiltered. A clinic model with no rule of its own throws too, so a new table is never readable by default.
+4. **Central filter.** The scoped client adds `clinicId` to every query on a clinic table, plus the role rules above. Library symptoms, which have no clinic, are the one exception. `Clinic` is read-only and limited to the active clinic. With no scope, the query throws rather than running unfiltered. A clinic model with no rule of its own throws too, so a new table is never readable by default.
 
-**Relations.** Prisma does not filter nested relations, so the scoped client throws if a query names one that leads to entries, memberships, assignments, sessions or sign-in links, anywhere in its arguments. `db.membership.findMany({ include: { entries: true } })` is refused; use `db.entry`. Relations to a single row (`clinic`, `user`, `doctor`, `patient`) are still allowed, and are not filtered.
+**Relations.** Prisma does not filter nested relations, so the scoped client throws if a query names one that leads to diary rows, memberships, assignments, sessions or sign-in links, anywhere in its arguments. `db.membership.findMany({ include: { entries: true } })` is refused; use `db.entry`. Relations to a single row (`clinic`, `user`, `doctor`, `patient`) are still allowed, and are not filtered.
 
 **Models outside a clinic.** The scoped client refuses any model it does not list as a clinic model, such as `User`, `Session` and `MagicLink`. The API reads those three through the plain client.
 
@@ -198,7 +196,7 @@ Every new table with patient data follows the `Entry` pattern: it carries `clini
 
 ### Rules the migration adds
 
-Prisma cannot express these, so they go into the migration SQL by hand, like the role check on `memberships`:
+Prisma cannot express these, so they are written by hand in the migration SQL, like the role check on `memberships`:
 
 | Table            | Rule                                                                                                    |
 | ---------------- | ------------------------------------------------------------------------------------------------------- |
@@ -210,17 +208,6 @@ Prisma cannot express these, so they go into the migration SQL by hand, like the
 | `doses`          | Taken has a `taken_at`. Skipped has none, and has a `scheduled_time`.                                   |
 | `symptoms`       | `clinic_id` and `patient_id` are both set or both empty                                                 |
 | `symptoms`       | Unique on `(clinic_id, patient_id, lower(name))`, with `NULLS NOT DISTINCT` so it covers the library    |
-
-### Before the diary tables can be used
-
-These belong in one pull request with the migration:
-
-1. **Block the new relations.** Add `customSymptoms`, `medications`, `doses`, `sleepRecords` and `symptoms` to `GUARDED_RELATIONS`. Until then, `db.membership.findMany({ include: { medications: true } })` would return a patient's medications to their doctor or an admin.
-2. **Add the access rules.** Add the new models to `CLINIC_MODELS` and `PROTECTED_FIELDS`, with a patient-only owner rule. `Symptom` needs its own: read the library and your own, write only your own. Until then the scoped client refuses these models, so nothing leaks through direct queries.
-3. **Prove it.** Add an isolation test for each table.
-4. **Fill the new required fields.** `Entry.localDate` and `Entry.timeZone` have no default. The migration deletes the existing entries first, because they are only demo data, and the seed must set both fields. Dev databases then need `npm run db:reset` to load the new demo data.
-5. **Allow an empty note.** `Entry.note` is now optional, so the entry contract and the isolation test helper must accept `null`.
-6. **Load the symptom library** in the migration, so every environment has it.
 
 ## Decisions and why
 
