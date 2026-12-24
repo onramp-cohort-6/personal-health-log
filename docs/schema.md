@@ -42,7 +42,7 @@ One row per (user, clinic) pair. It answers two questions on every request: *is 
 
 - One membership per person per clinic. All of a person's roles at a clinic sit in that one row.
 - A user may belong to several clinics.
-- `PATIENT` cannot be combined with `DOCTOR` or `ADMIN` in the same clinic **(not enforced yet)**. Across clinics there is no restriction.
+- `PATIENT` cannot be combined with `DOCTOR` or `ADMIN` in the same clinic. The **database** refuses any other role set, through a `CHECK` constraint written in the migration because Prisma cannot express it. Across clinics there is no restriction.
 
 **Why other tables point to the membership, not the user.** The membership row carries the clinic. Dr Saab's Cedar patients hang off his Cedar membership and his Harbour patients off his Harbour one, so they cannot mix.
 
@@ -59,8 +59,8 @@ Links a doctor's membership to a patient's membership in the same clinic. A pati
 
 - One row per doctor and patient in a clinic.
 - The **database** refuses a row that links two clinics, through composite foreign keys (listed in the ERD).
-- The database cannot check roles. That `doctorId` is a doctor and `patientId` a patient is a service check **(not enforced yet)**.
-- Admins create and end assignments; only the patient changes `sharesEntries` **(not enforced yet)**. There are no routes for either, and the scoped client lets any member of the clinic write assignments.
+- The database does not check the roles of the two members. That `doctorId` is a doctor and `patientId` a patient is a service check **(not enforced yet)**.
+- Admins create and end assignments; only the patient changes `sharesEntries`. A new assignment always starts unshared. The scoped client enforces all of this, but there are no routes for it yet.
 - Sharing is a live view, not a copy: turning it off hides the entries again.
 - Ending an assignment deletes the row, and the share with it. No history is kept.
 
@@ -84,14 +84,14 @@ There are no passwords. A `MagicLink` is a one-time token emailed to the user, v
 
 Rights come from the roles on the active membership.
 
-| Who | Entries | Assignments |
-| --- | --- | --- |
-| Patient | Create, read, edit and delete their own, in the active clinic | See their doctors' names; turn `sharesEntries` on or off |
-| Doctor | Read entries of patients assigned to them **and** sharing. Never write | See their assigned patients and whether each shares |
-| Admin | None. Admins never read clinical content | Create and end assignments |
-| Doctor and admin | The doctor rights, nothing more | Both sets of rights |
+| Who              | Entries                                                                 | Assignments                                                                      | Members                                                         |
+| ---------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Patient          | Create, read, edit and delete their own, in the active clinic           | See their own; turn `sharesEntries` on or off                                    | See themselves and their doctors                                |
+| Doctor           | Read entries of patients assigned to them **and** sharing. Never write. | See their own, except those of removed patients, and whether each patient shares | See themselves and their assigned patients, except removed ones |
+| Admin            | None. Admins never read clinical content.                               | See all; create and end them                                                     | See all; add, change and remove them                            |
+| Doctor and admin | The doctor rights, nothing more                                         | Both sets of rights                                                              | Both sets of rights                                             |
 
-The entries column is enforced by the scoped client. Of the assignments column, only the doctor's patient list exists.
+The scoped client enforces all three columns. Today's routes only read: a patient's or doctor's entries, and a doctor's patient list. Nobody can change a row's clinic or owner (the user of a membership, the doctor and patient of an assignment, the patient of an entry).
 
 Anything the caller cannot see should answer 404, the same as something that does not exist.
 
@@ -100,9 +100,13 @@ Anything the caller cannot see should answer 404, the same as something that doe
 1. **Authentication.** The session cookie gives the user, not a clinic.
 2. **Clinic resolution.** The client sends `X-Clinic-Id`. The server loads the user's active membership there; no membership, or a removed one, is a 403. Roles come from this membership, never from the client.
 3. **Scope.** `{ clinicId, membershipId, roles }` is stored for the request in `AsyncLocalStorage`.
-4. **Central filter.** The scoped client adds `clinicId` to queries on `Membership`, `CareAssignment` and `Entry`, and the owner rule to `Entry`. With no scope, the query throws rather than running unfiltered.
+4. **Central filter.** The scoped client adds `clinicId` to queries on `Membership`, `CareAssignment` and `Entry`, plus the role rules above. `Clinic` is read-only and limited to the active clinic. With no scope, the query throws rather than running unfiltered. A clinic model with no rule of its own throws too, so a new table is never readable by default.
 
-**Limit of the filter.** It covers the model a query starts from, not models reached through `include`, a nested `select` or nested writes. `db.membership.findMany({ include: { entries: true } })` returns entries without the owner rule, even to an admin. Always read and write entries through `db.entry`.
+**Relations.** Prisma does not filter nested relations, so the scoped client throws if a query names one that leads to entries, memberships, assignments, sessions or sign-in links, anywhere in its arguments. `db.membership.findMany({ include: { entries: true } })` is refused; use `db.entry`. Relations to a single row (`clinic`, `user`, `doctor`, `patient`) are still allowed, and are not filtered.
+
+**Models outside a clinic.** The scoped client refuses any model it does not list as a clinic model, such as `User`, `Session` and `MagicLink`. The API reads those three through the plain client.
+
+**Raw SQL.** `$queryRaw`, `$executeRaw` and their unsafe forms are refused on the scoped client, because the filter cannot reach inside SQL.
 
 The one query without a clinic is "list my memberships", for the clinic picker. A doctor at two clinics sees one clinic at a time.
 
@@ -120,7 +124,7 @@ Foreign keys between clinic tables are `RESTRICT`, so deleting a membership that
 
 ## Extending the schema
 
-Every new table with patient data follows the `Entry` pattern: it carries `clinicId` and `patientId`, with a composite foreign key to `Membership`. It also needs an entry in `CLINIC_MODELS` in the scoped client, an owner rule there (today only `Entry` has one), and an isolation test.
+Every new table with patient data follows the `Entry` pattern: it carries `clinicId` and `patientId`, with a composite foreign key to `Membership`. It also needs an entry in `CLINIC_MODELS` in the scoped client, its access rules there, its clinic and owner fields in `PROTECTED_FIELDS`, any list relation to it in `GUARDED_RELATIONS`, and an isolation test.
 
 ## Decisions and why
 
