@@ -131,7 +131,11 @@ function careAssignmentFilter(scope: Scope): Prisma.CareAssignmentWhereInput {
   return allowed.length ? { OR: allowed } : { id: { in: [] } };
 }
 
-function scopeFilter(
+/**
+ * The rule for one query. Every model in CLINIC_MODELS needs a branch here:
+ * one without a rule is refused, so a new table is never readable by default.
+ */
+export function scopeFilter(
   model: string,
   operation: string,
   scope: Scope,
@@ -156,7 +160,9 @@ function scopeFilter(
   if (model === 'CareAssignment') {
     return { AND: [base, careAssignmentFilter(scope)] };
   }
-  return base;
+  throw new ScopeError(
+    `${model} has no access rule: add one to scopeFilter in scoped-client.ts.`,
+  );
 }
 
 /** Set clinicId (and patientId for entries) on a new row; refuse conflicting values. */
@@ -271,6 +277,13 @@ const READ_OPS = new Set([
   'groupBy',
 ]);
 
+/** Raw SQL cannot be filtered by clinic, so the scoped client refuses it. */
+function refuseRaw(): never {
+  throw new ScopeError(
+    'Raw SQL is not allowed on the scoped client: it would skip the clinic filter.',
+  );
+}
+
 /**
  * Wrap a plain client in the clinic filter. The API builds one from its
  * PrismaService; the tests build one from `prisma`.
@@ -279,6 +292,10 @@ export function scopedClient(base: PrismaClient) {
   return base.$extends({
     name: 'clinic-scope',
     query: {
+      $queryRaw: refuseRaw,
+      $queryRawUnsafe: refuseRaw,
+      $executeRaw: refuseRaw,
+      $executeRawUnsafe: refuseRaw,
       $allModels: {
         async $allOperations({ model, operation, args, query }) {
           const relation = guardedRelationIn(args);
