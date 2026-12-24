@@ -17,7 +17,7 @@
     "test": {
       "dependsOn": ["^build", "^db:build"]
     },
-    "test:e2e": {
+    "test:int": {
       "dependsOn": ["^build", "^db:build"],
       "cache": false,
       "env": [
@@ -27,7 +27,9 @@
         "APP_URL",
         "TRUST_PROXY",
         "PORT",
-        "TEST_DATABASE_URL"
+        "TEST_DATABASE_URL",
+        "API_TEST_DATABASE_URL",
+        "API_TEST_REDIS_URL"
       ]
     },
     "dev": {

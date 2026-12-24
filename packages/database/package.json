@@ -13,9 +13,12 @@
     "postdb:reset": "npm run db:seed",
     "predb:seed": "prisma generate",
     "db:seed": "prisma db seed",
+    "db:check-migrations": "prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code",
+    "predb:prepare-test": "prisma migrate deploy",
+    "db:prepare-test": "tsx test/prepare.ts",
     "db:build": "tsc -p tsconfig.build.json",
     "check-types": "tsc --noEmit",
-    "test:e2e": "vitest run"
+    "test:int": "vitest run"
   },
   "devDependencies": {
     "@repo/typescript-config": "*",
