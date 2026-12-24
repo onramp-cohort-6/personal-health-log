@@ -18,30 +18,16 @@ export class PatientsService {
       where: { doctorId: membershipId, patient: { removedAt: null } },
       select: {
         createdAt: true,
-        sharesEntries: true,
         patient: { select: { id: true, user: { select: { name: true } } } },
       },
       orderBy: { patient: { user: { name: 'asc' } } },
     });
-
-    // The scoped client returns only entries this doctor may see, so the
-    // newest one per patient is the latest shared entry.
-    const latest = await this.db.entry.groupBy({
-      by: ['patientId'],
-      where: { patientId: { in: assignments.map((a) => a.patient.id) } },
-      _max: { occurredAt: true },
-    });
-    const latestByPatient = new Map(
-      latest.map((row) => [row.patientId, row._max.occurredAt]),
-    );
 
     return {
       patients: assignments.map((a) => ({
         id: a.patient.id,
         name: a.patient.user.name,
         assignedAt: a.createdAt,
-        sharesEntries: a.sharesEntries,
-        latestSharedEntryAt: latestByPatient.get(a.patient.id) ?? null,
       })),
     };
   }

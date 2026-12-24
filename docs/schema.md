@@ -57,15 +57,14 @@ Links a doctor's membership to a patient's membership in the same clinic. A pati
 | --- | --- |
 | `clinicId` | The tenant |
 | `doctorId`, `patientId` | `Membership.id` of each |
-| `sharesEntries` | The patient's switch: may this doctor read my entries? Default `false` |
 | `createdAt` | When the doctor was assigned |
 
 - One row per doctor and patient in a clinic.
 - The **database** refuses a row that links two clinics, through composite foreign keys (listed in the ERD).
 - The database does not check the roles of the two members. That `doctorId` is a doctor and `patientId` a patient is a service check **(not enforced yet)**.
-- Admins create and end assignments; only the patient changes `sharesEntries`. A new assignment always starts unshared. The scoped client enforces all of this, but there are no routes for it yet.
-- Sharing is a live view, not a copy: turning it off hides the entries again.
-- Ending an assignment deletes the row, and the share with it. No history is kept.
+- An assignment gives the doctor no access to the diary. It decides which doctors the patient can share a report with, once reports exist.
+- Admins create and end assignments, and nobody can change one. The scoped client enforces this, but there are no routes for it yet.
+- Ending an assignment deletes the row. No history is kept.
 
 ### Entry: one moment in the diary
 
@@ -148,16 +147,16 @@ There are no passwords. A `MagicLink` is a one-time token emailed to the user, v
 
 Rights come from the roles on the active membership.
 
-| Who              | Entries                                                                 | Assignments                                                                      | Members                                                         |
-| ---------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| Patient          | Create, read, edit and delete their own, in the active clinic           | See their own; turn `sharesEntries` on or off                                    | See themselves and their doctors                                |
-| Doctor           | Read entries of patients assigned to them **and** sharing. Never write. | See their own, except those of removed patients, and whether each patient shares | See themselves and their assigned patients, except removed ones |
-| Admin            | None. Admins never read clinical content.                               | See all; create and end them                                                     | See all; add, change and remove them                            |
-| Doctor and admin | The doctor rights, nothing more                                         | Both sets of rights                                                              | Both sets of rights                                             |
+| Who              | Diary                                                         | Assignments                                     | Members                                                         |
+| ---------------- | ------------------------------------------------------------- | ----------------------------------------------- | --------------------------------------------------------------- |
+| Patient          | Create, read, edit and delete their own, in the active clinic | See their own                                   | See themselves and their doctors                                |
+| Doctor           | None                                                          | See their own, except those of removed patients | See themselves and their assigned patients, except removed ones |
+| Admin            | None. Admins never read clinical content.                     | See all; create and end them                    | See all; add, change and remove them                            |
+| Doctor and admin | None                                                          | Both sets of rights                             | Both sets of rights                                             |
 
-Symptoms, medications, doses and sleep are private to the patient: create, read, edit and delete their own in the active clinic, and nobody else sees them. Library symptoms are read-only for everyone. Doctors are meant to see only reports the patient shares. The doctor's access to entries through `sharesEntries` predates that decision, and is removed before the diary is built.
+The diary is entries, symptoms, medications, doses and sleep. Library symptoms are read-only for everyone. Doctors will see only the reports a patient shares with them.
 
-The scoped client enforces all of this. Today's routes only read: a patient's or doctor's entries, and a doctor's patient list. Nobody can change a row's clinic or owner (the user of a membership, the doctor and patient of an assignment, the patient of an entry).
+The scoped client enforces all of this. Today's routes only read: a patient's entries, and a doctor's patient list. Nobody can change a row's clinic or owner (the user of a membership, the doctor and patient of an assignment, the patient of an entry).
 
 Anything the caller cannot see should answer 404, the same as something that does not exist.
 
@@ -182,7 +181,7 @@ Removing someone from a clinic is a **soft delete**: set `removedAt` on their me
 
 | Removed member | Their assignments | Their entries |
 | --- | --- | --- |
-| Doctor | Deleted, so patients stop sharing with someone who has left **(not enforced yet)** | Not affected |
+| Doctor | Deleted, so patients cannot share a report with someone who has left **(not enforced yet)** | Not affected |
 | Patient | Kept, but hidden from doctors | Kept, hidden from everyone |
 | Last active admin | Refused: a clinic keeps at least one active admin **(not enforced yet)** | Not applicable |
 
@@ -220,6 +219,7 @@ Prisma cannot express these, so they are written by hand in the migration SQL, l
 | Clinic stored in the session or token                  | Needs a new one on every clinic switch                                                                    |
 | Doctors see every patient in their clinic              | Patient data is private by default                                                                        |
 | A merged view for doctors at several clinics           | It is a query across tenants                                                                              |
+| A switch that shares the diary with a doctor           | All or nothing, and it covers entries written later. The patient shares reports instead.                  |
 | Cascade deletes from `Membership`                      | One mistaken delete would wipe a diary                                                                    |
 | One daily log row with mood, sleep, symptoms and doses | Several episodes in a day each need their own time, and the patient picks entries one by one for a report |
 | Matching medication versions by name                   | Breaks on a corrected spelling, or on two medications with the same name                                  |

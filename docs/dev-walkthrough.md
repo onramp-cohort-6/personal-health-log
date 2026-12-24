@@ -75,10 +75,10 @@ ORDER BY clinic, person;
 
 Dr Saab appears twice (one row per clinic), Dr Haddad has two roles in one row, and Maya is a patient at both clinics.
 
-**Which doctor looks after which patient, and who shares:**
+**Which doctor looks after which patient:**
 
 ```sql
-SELECT c.name AS clinic, du.name AS doctor, pu.name AS patient, a.shares_entries
+SELECT c.name AS clinic, du.name AS doctor, pu.name AS patient
 FROM care_assignments a
 JOIN clinics c      ON c.id = a.clinic_id
 JOIN memberships dm ON dm.id = a.doctor_id  JOIN users du ON du.id = dm.user_id
@@ -86,7 +86,7 @@ JOIN memberships pm ON pm.id = a.patient_id JOIN users pu ON pu.id = pm.user_id
 ORDER BY clinic, doctor, patient;
 ```
 
-`doctor_id` and `patient_id` hold membership IDs, so the query goes through `memberships` twice to reach the names. Dr Saab is the only doctor with patients: Cedar has Maya (sharing) and Rana (not sharing); Harbour has Karim and Maya (both sharing).
+`doctor_id` and `patient_id` hold membership IDs, so the query goes through `memberships` twice to reach the names. Dr Saab is the only doctor with patients: Maya and Rana at Cedar, Karim and Maya at Harbour.
 
 **Every entry, with its owner:**
 
@@ -99,28 +99,18 @@ JOIN users u       ON u.id = m.user_id
 ORDER BY clinic, patient;
 ```
 
-**What Dr Saab sees at Harbour** (the doctor rule, written in SQL):
+**What Rana sees at Cedar** (the patient rule, written in SQL):
 
 ```sql
-SELECT u.name AS patient, e.note
+SELECT e.occurred_at, e.note
 FROM entries e
-JOIN memberships pm      ON pm.id = e.patient_id AND pm.removed_at IS NULL
-JOIN users u             ON u.id = pm.user_id
-JOIN care_assignments a  ON a.patient_id = e.patient_id AND a.shares_entries
-JOIN memberships dm      ON dm.id = a.doctor_id
-JOIN users du            ON du.id = dm.user_id
-JOIN clinics c           ON c.id = e.clinic_id
-WHERE du.name = 'Dr Saab' AND c.name = 'Harbour Clinic';
+JOIN memberships m ON m.id = e.patient_id
+JOIN users u       ON u.id = m.user_id
+JOIN clinics c     ON c.id = e.clinic_id
+WHERE u.name = 'Rana' AND c.name = 'Cedar Clinic';
 ```
 
-Result: Karim's and Maya's Harbour entries. Change the clinic to `'Cedar Clinic'` and you get only Maya's Cedar entry, because Rana has not shared.
-
-**Rana turns sharing on, then the Cedar query above shows her entry too:**
-
-```sql
-UPDATE care_assignments SET shares_entries = true
-WHERE patient_id = (SELECT m.id FROM memberships m JOIN users u ON u.id = m.user_id WHERE u.name = 'Rana');
-```
+There is no such query for a doctor or an admin: neither can read the diary.
 
 **The database refusing to link two clinics:**
 
@@ -150,7 +140,7 @@ Changed the data and want it back? `npm run db:reset` drops the dev database, re
 Before the first test, `test/global-setup.ts` applies the migrations to `phl_test`. Each test then starts from the same state: `resetAndSeed()` empties every table and loads the demo data into `phl_test`. Tests then act as a person with the `as()` helper:
 
 ```ts
-const rows = await as('saab', 'harbour', () => db.entry.findMany());
+const rows = await as('rana', 'cedar', () => db.entry.findMany());
 ```
 
 `as()` does what the API does on each request (in `ClinicScopeGuard`): it calls `findActiveMembership(prisma, user, clinic)` (no membership, or a removed one, means refused) and runs the code inside `runWithScope({ clinicId, membershipId, roles })`. Inside that scope, queries through `db` are filtered by the clinic and by the person's role. Note that `db.entry.findMany()` has no `where`: the filter adds it.
@@ -163,9 +153,8 @@ const rows = await as('saab', 'harbour', () => db.entry.findMany());
 | Patients create entries owned by themselves | `clinicId` and `patientId` come from the scope, not the caller |
 | Patients cannot read another patient's entry by ID | Even a known ID returns nothing (a route that reads one entry should answer 404) |
 | A patient at two clinics keeps two diaries | Maya's Cedar and Harbour entries never mix |
-| Doctors cannot read until the patient shares | Both gates: assignment **and** `sharesEntries` |
-| Unassigned doctors see nothing | Same clinic is not enough |
-| A doctor at two clinics sees one clinic at a time | Maya's Cedar entry is invisible to Dr Saab acting at Harbour |
+| Doctors cannot read entries | Being assigned to a patient does not open their diary |
+| A doctor at two clinics sees one clinic at a time | Dr Saab's Cedar patients do not appear when acting at Harbour |
 | Doctors cannot change entries | Write attempts match no row (Prisma error `P2025`, which the API does not map to 404 yet) |
 | Admins never read entries | Nour sees an empty list |
 | Removed members lose that clinic only | Dr Saab removed at Cedar still works at Harbour |
@@ -184,10 +173,10 @@ npx vitest                                  # watch mode: re-runs on every file 
 
 ### Prove the tests catch mistakes
 
-In `scopeFilter()` in `packages/database/src/tenancy/scoped-client.ts`, find the line that adds the owner rule to entries:
+In `scopeFilter()` in `packages/database/src/tenancy/scoped-client.ts`, find the line that adds the owner rule to the diary:
 
 ```ts
-return { AND: [base, entryOwnerFilter(scope, operation)] };
+return { AND: [base, patientOnlyFilter(scope)] };
 ```
 
 Change it to `return base;` (clinic filter only, no owner rule) and run the database tests:
@@ -197,7 +186,7 @@ cd packages/database
 npx vitest run
 ```
 
-The tests for who can read and change entries fail, for patients, doctors and admins. Undo the change and they pass again. This is the check that matters: a test suite that cannot fail proves nothing.
+The tests for who can read and change the diary fail, for patients, doctors and admins. Undo the change and they pass again. This is the check that matters: a test suite that cannot fail proves nothing.
 
 ### One lesson already learned
 

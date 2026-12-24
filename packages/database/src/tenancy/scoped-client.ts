@@ -3,14 +3,9 @@ import { requireScope, ScopeError, type Scope } from './scope';
 
 /**
  * The central filter. Every query on a clinic model gets the active
- * clinicId; Entry queries also get the owner rule:
- *
- *   patient -> only their own entries
- *   doctor  -> entries of patients assigned to them who share, and are not removed
- *   anyone else (admin only) -> nothing
- *
- * The rest of the diary (symptoms, medications, doses, sleep) is for the
- * patient who owns it only. Everyone can also read the symptom library.
+ * clinicId. The diary (entries, symptoms, medications, doses, sleep) also gets
+ * the owner rule: patients reach only their own rows, and doctors and admins
+ * reach none. Everyone can read the symptom library.
  *
  * Anything not on the operation lists below throws, so a new Prisma
  * operation is never silently unfiltered.
@@ -100,28 +95,6 @@ const PROTECTED_FIELDS: Record<string, string[]> = {
 /** Matches no row: used when the caller has no right to any of them. */
 const NOTHING = { id: { in: [] as string[] } };
 
-function entryOwnerFilter(
-  scope: Scope,
-  operation: string,
-): Prisma.EntryWhereInput {
-  if (scope.roles.includes('PATIENT')) {
-    return { patientId: scope.membershipId };
-  }
-  // Doctors and admins never write entries.
-  if (WRITE_OPS.has(operation)) return NOTHING;
-  if (scope.roles.includes('DOCTOR')) {
-    return {
-      patient: {
-        removedAt: null,
-        patientAssignments: {
-          some: { doctorId: scope.membershipId, sharesEntries: true },
-        },
-      },
-    };
-  }
-  return NOTHING;
-}
-
 /** The patient's own rows, and nothing for anyone else. */
 function patientOnlyFilter(scope: Scope) {
   return scope.roles.includes('PATIENT')
@@ -148,12 +121,10 @@ function careAssignmentWriteFilter(
 ): Prisma.CareAssignmentWhereInput {
   // Ending an assignment is the clinic's decision: admins only.
   if (DELETE_OPS.has(operation)) {
-    return scope.roles.includes('ADMIN') ? {} : { id: { in: [] } };
+    return scope.roles.includes('ADMIN') ? {} : NOTHING;
   }
-  // Updates change sharesEntries, which is the patient's consent: that patient only.
-  return scope.roles.includes('PATIENT')
-    ? { patientId: scope.membershipId }
-    : { id: { in: [] } };
+  // Nothing on an assignment can change: end it and create another.
+  return NOTHING;
 }
 
 function membershipFilter(scope: Scope): Prisma.MembershipWhereInput {
@@ -201,18 +172,10 @@ export function scopeFilter(
   scope: Scope,
 ): Record<string, unknown> {
   const base = { clinicId: scope.clinicId };
-  if (model === 'Entry') {
-    return { AND: [base, entryOwnerFilter(scope, operation)] };
-  }
   if (model === 'Symptom') {
     return symptomFilter(scope, operation) as Record<string, unknown>;
   }
-  if (
-    model === 'EntrySymptom' ||
-    model === 'Medication' ||
-    model === 'Dose' ||
-    model === 'SleepRecord'
-  ) {
+  if (PATIENT_MODELS.has(model)) {
     return { AND: [base, patientOnlyFilter(scope)] };
   }
   if (model === 'CareAssignment' && WRITE_OPS.has(operation)) {
@@ -256,11 +219,6 @@ function scopeData(model: string, data: Record<string, unknown>, scope: Scope) {
   if (model === 'CareAssignment') {
     if (!scope.roles.includes('ADMIN')) {
       throw new ScopeError('Only clinic admins create care assignments.');
-    }
-    if (data.sharesEntries === true) {
-      throw new ScopeError(
-        'A new assignment starts unshared: only the patient turns sharing on.',
-      );
     }
   }
   if (model === 'Membership' && !scope.roles.includes('ADMIN')) {

@@ -9,7 +9,7 @@ Onramp Cohort 6 — Group 8
 
 ## About
 
-A multi-tenant health diary for the OnRamp AI-enhanced software engineering course. Each clinic is a tenant. Patients log entries; doctors read them only when assigned to the patient **and** the patient shares; nothing crosses between clinics.
+A multi-tenant health diary for the OnRamp AI-enhanced software engineering course. Each clinic is a tenant. Patients keep a diary that only they can read. Doctors see only the reports a patient shares with them (not built yet). Nothing crosses between clinics.
 
 The app is built on the bootcamp starter: its sign-in, API and web scaffolding, with our own schema and clinic isolation in place of the starter's organization model. The schema design is in [`docs/schema.md`](docs/schema.md) and the diagram in [`docs/schema-erd.md`](docs/schema-erd.md). New to the repo? Read [`docs/dev-walkthrough.md`](docs/dev-walkthrough.md): what the setup does, how to query the database, and what the tests prove.
 
@@ -64,8 +64,8 @@ Query each clinic model directly (for example `db.entry`), not through `include`
 | Route | Scope | Returns |
 | --- | --- | --- |
 | `GET /clinics` | Signed-in user | The user's active memberships, for the clinic picker |
-| `GET /entries` | Clinic, any role | The entries the caller may see |
-| `GET /patients` | Clinic, `DOCTOR` | The doctor's assigned patients, and whether each shares |
+| `GET /entries` | Clinic, `PATIENT` | The patient's own entries |
+| `GET /patients` | Clinic, `DOCTOR` | The doctor's assigned patients |
 
 The scope code lives in `packages/database/src/tenancy/`; the API side in `apps/api/src/clinics/`.
 
@@ -153,7 +153,7 @@ Run `npm run setup` again first; it fixes most problems.
 ## Not built yet
 
 - **Entries:** creating, editing and deleting (the API has only `GET /entries`).
-- **Sharing:** the patient's share switch, and a doctor's view of a patient's entries. The data model and filter support both.
+- **Reports:** building a report from the diary, sharing it with a doctor, and the doctor's view of it.
 - **Clinic admin:** creating clinics, inviting members and assigning doctors. The seed does all three for now.
 - **API hardening:** mapping `ScopeError` to 403, and rate limiting beyond sign-in link requests.
 - **Membership and assignment rules:** those marked **(not enforced yet)** in [`docs/schema.md`](docs/schema.md).

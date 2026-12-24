@@ -15,7 +15,7 @@ const entrySelect = {
 export class EntriesService {
   constructor(@Inject(SCOPED_DB) private readonly db: ScopedClient) {}
 
-  /** Entries the caller may see in the active clinic; the scoped client applies the rules. */
+  /** The calling patient's entries in the active clinic; the scoped client applies the rules. */
   async list(): Promise<EntryListResponse> {
     const entries = await this.db.entry.findMany({
       select: entrySelect,

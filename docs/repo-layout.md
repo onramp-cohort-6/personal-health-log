@@ -19,7 +19,7 @@ personal-health-log/
 │   │   │   │   ├── clinic-scope.interceptor.ts # Runs the route handler inside that scope
 │   │   │   │   └── clinics.service.ts          # The user's active memberships, for the clinic picker
 │   │   │   ├── entries/                 # GET /entries: the pattern for a clinic-scoped feature
-│   │   │   ├── patients/                # GET /patients: a doctor's assigned patients and their sharing status
+│   │   │   ├── patients/                # GET /patients: a doctor's assigned patients
 │   │   │   ├── database/
 │   │   │   │   ├── prisma.service.ts    # The plain Prisma client: users, sessions, pre-clinic lookups
 │   │   │   │   └── scoped-db.ts         # SCOPED_DB: the scoped client, for all clinic data

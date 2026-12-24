@@ -8,9 +8,8 @@ import type { SeedResult } from '../prisma/seed-data';
 
 /**
  * The diary tables: who can reach them, and the rules the database enforces.
- * Rana (Cedar) owns one row in each. Dr Saab is her doctor, and she shares her
- * entries with him here, so the tests prove that sharing entries does not open
- * the rest of the diary. Dr Haddad is an admin at Cedar.
+ * Rana (Cedar) owns one row in each. Dr Saab is her doctor, and Dr Haddad is an
+ * admin at Cedar.
  */
 
 const db = scopedClient(basePrisma);
@@ -58,11 +57,6 @@ beforeEach(async () => {
   s = await resetAndSeed();
   rana = { clinicId: s.clinics.cedar, patientId: s.m['rana@cedar']! };
   maya = { clinicId: s.clinics.cedar, patientId: s.m['maya@cedar']! };
-
-  await basePrisma.careAssignment.updateMany({
-    where: { patientId: rana.patientId },
-    data: { sharesEntries: true },
-  });
 
   const symptom = await basePrisma.symptom.create({
     data: { ...rana, name: 'Tingling hands' },

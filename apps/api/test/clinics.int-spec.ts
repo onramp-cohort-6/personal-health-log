@@ -95,24 +95,18 @@ describe('Clinic scope (integration)', () => {
     expect(entries.every((e) => e.patientId === rana.id)).toBe(true);
   });
 
-  it('a doctor sees shared entries of assigned patients, one clinic at a time', async () => {
-    const notes = (await entriesAs('saab@clinics.test', 'harbour')).map(
-      (e) => e.note,
-    );
-    expect(notes).toEqual(
-      expect.arrayContaining([
-        'Knee pain after the stairs.',
-        'Physio exercises done, shoulder better.',
-      ]),
-    );
-    expect(notes).not.toContain('Migraine follow-up: two attacks this week.');
+  it.each([
+    ['a doctor', 'saab@clinics.test'],
+    ['an admin', 'nour@harbour.test'],
+  ])('GET /entries refuses %s', async (_label, email) => {
+    await request(app.getHttpServer())
+      .get('/entries')
+      .set('Cookie', await cookieFor(email))
+      .set('X-Clinic-Id', clinics.harbour!)
+      .expect(403);
   });
 
-  it('an admin sees no entries', async () => {
-    expect(await entriesAs('nour@harbour.test', 'harbour')).toEqual([]);
-  });
-
-  it("GET /patients lists the doctor's own patients, with sharing", async () => {
+  it("GET /patients lists the doctor's own patients, without diary data", async () => {
     const res = await request(app.getHttpServer())
       .get('/patients')
       .set('Cookie', await cookieFor('saab@clinics.test'))
@@ -121,14 +115,11 @@ describe('Clinic scope (integration)', () => {
     const { patients } = res.body as PatientListResponse;
 
     expect(patients.map((p) => p.name)).toEqual(['Maya', 'Rana']);
-    const [maya, rana] = patients;
-    expect(maya).toMatchObject({ sharesEntries: true });
-    expect(maya!.latestSharedEntryAt).not.toBeNull();
-    // Rana is assigned but does not share, so no entry date leaks
-    expect(rana).toMatchObject({
-      sharesEntries: false,
-      latestSharedEntryAt: null,
-    });
+    expect(Object.keys(patients[0]!).sort()).toEqual([
+      'assignedAt',
+      'id',
+      'name',
+    ]);
   });
 
   it('GET /patients is empty for a doctor with no assignments', async () => {

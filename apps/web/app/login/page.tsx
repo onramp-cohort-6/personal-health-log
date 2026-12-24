@@ -109,7 +109,7 @@ export default function LoginPage() {
 
           {/* Subtext */}
           <p className="text-lg leading-normal text-white">
-            A health diary you share with your clinic.
+            A private health diary. You choose what to share with your doctor.
           </p>
         </div>
       </div>

@@ -97,46 +97,30 @@ describe('patients', () => {
 });
 
 describe('doctors', () => {
-  it("cannot read an assigned patient's entries until the patient shares", async () => {
-    const before = await as('saab', 'cedar', () =>
-      db.entry.findMany({ where: { patientId: s.m['rana@cedar'] } }),
-    );
-    expect(before).toEqual([]);
+  it('cannot read entries, even of patients assigned to them', async () => {
+    const list = await as('saab', 'cedar', () => db.entry.findMany());
+    expect(list).toEqual([]);
 
-    // Rana turns sharing on for Dr Saab.
-    await as('rana', 'cedar', () =>
-      db.careAssignment.updateMany({
-        where: { patientId: s.m['rana@cedar'], doctorId: s.m['saab@cedar'] },
-        data: { sharesEntries: true },
-      }),
+    const byId = await as('saab', 'cedar', () =>
+      db.entry.findUnique({ where: { id: s.entries['maya-cedar-1']! } }),
     );
-
-    const after = await as('saab', 'cedar', () =>
-      db.entry.findMany({ where: { patientId: s.m['rana@cedar'] } }),
-    );
-    expect(notes(after)).toEqual(['Slept badly, headache since lunch.']);
-  });
-
-  it('who are not assigned see nothing, even in the same clinic', async () => {
-    const rows = await as('haddad', 'cedar', () => db.entry.findMany());
-    expect(rows).toEqual([]);
+    expect(byId).toBeNull();
   });
 
   it('at two clinics see one clinic at a time', async () => {
-    const atHarbour = await as('saab', 'harbour', () => db.entry.findMany());
-    expect(notes(atHarbour)).toEqual([
-      'Knee pain after the stairs.',
-      'Physio exercises done, shoulder better.',
-    ]);
-
-    // Maya's Cedar entry is shared with Dr Saab at Cedar, but not visible from Harbour.
-    const crossClinic = await as('saab', 'harbour', () =>
-      db.entry.findUnique({ where: { id: s.entries['maya-cedar-1']! } }),
+    const patients = async (clinic: ClinicKey) =>
+      (await as('saab', clinic, () => db.careAssignment.findMany()))
+        .map((r) => r.patientId)
+        .sort();
+    expect(await patients('cedar')).toEqual(
+      [s.m['rana@cedar'], s.m['maya@cedar']].sort(),
     );
-    expect(crossClinic).toBeNull();
+    expect(await patients('harbour')).toEqual(
+      [s.m['karim@harbour'], s.m['maya@harbour']].sort(),
+    );
   });
 
-  it('cannot change entries, even shared ones (not found, so the API answers 404)', async () => {
+  it('cannot change entries (not found, so the API answers 404)', async () => {
     const attempt = as('saab', 'harbour', () =>
       db.entry.update({
         where: { id: s.entries['karim-1']! },
@@ -259,19 +243,13 @@ describe('updates through the scoped client', () => {
     expect(row.note).toBe('edited');
   });
 
-  it('does not let a doctor turn on sharing', async () => {
-    const result = await as('saab', 'cedar', () =>
-      db.careAssignment.updateMany({
-        where: { patientId: s.m['rana@cedar'] },
-        data: { sharesEntries: true },
-      }),
-    );
-    expect(result.count).toBe(0);
-
-    const rows = await as('saab', 'cedar', () =>
-      db.entry.findMany({ where: { patientId: s.m['rana@cedar'] } }),
-    );
-    expect(rows).toEqual([]);
+  it('lets nobody change an assignment', async () => {
+    for (const person of ['rana', 'saab', 'haddad'] as const) {
+      const result = await as(person, 'cedar', () =>
+        db.careAssignment.updateMany({ data: { createdAt: new Date(0) } }),
+      );
+      expect(result.count).toBe(0);
+    }
   });
 });
 
@@ -314,25 +292,13 @@ describe('creating and ending care assignments', () => {
         data: {
           doctorId: s.m['saab@cedar']!,
           patientId: s.m['maya@cedar']!,
-          sharesEntries: true,
         } as any,
       }),
     );
     await expect(attempt).rejects.toBeInstanceOf(ScopeError);
   });
 
-  it('lets an admin create an assignment, unshared only', async () => {
-    const shared = as('haddad', 'cedar', () =>
-      db.careAssignment.create({
-        data: {
-          doctorId: s.m['haddad@cedar']!,
-          patientId: s.m['rana@cedar']!,
-          sharesEntries: true,
-        } as any,
-      }),
-    );
-    await expect(shared).rejects.toBeInstanceOf(ScopeError);
-
+  it('lets an admin create an assignment', async () => {
     const row = await as('haddad', 'cedar', () =>
       db.careAssignment.create({
         data: {
@@ -341,7 +307,7 @@ describe('creating and ending care assignments', () => {
         } as any,
       }),
     );
-    expect(row.sharesEntries).toBe(false);
+    expect(row.clinicId).toBe(s.clinics.cedar);
   });
 });
 

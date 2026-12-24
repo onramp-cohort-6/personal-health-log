@@ -13,7 +13,7 @@ Every route of the API (`apps/api`, <http://localhost:3001> in development). Upd
 | [`POST /auth/logout`](#post-authlogout) | Signed in |
 | [`GET /clinics`](#get-clinics) | Signed in |
 | [`GET /patients`](#get-patients) | `DOCTOR` |
-| [`GET /entries`](#get-entries) | Any member |
+| [`GET /entries`](#get-entries) | `PATIENT` |
 
 ## Rules for every route
 
@@ -134,25 +134,17 @@ The clinics the caller can act in, with their roles at each. No clinic header.
     {
       "id": "c93e…",
       "name": "Rana",
-      "assignedAt": "2026-12-20T08:00:00.000Z",
-      "sharesEntries": true,
-      "latestSharedEntryAt": "2026-12-21T19:10:00.000Z"
+      "assignedAt": "2026-12-20T08:00:00.000Z"
     }
   ]
 }
 ```
 
-`latestSharedEntryAt` is `null` when the patient shares nothing or has no entries.
+Nothing here comes from the diary: doctors cannot read it.
 
 ### `GET /entries`
 
-*Clinic, any role.* What comes back depends on the role:
-
-| Role | Entries |
-| --- | --- |
-| `PATIENT` | Their own |
-| `DOCTOR` | Those of assigned patients who share |
-| `ADMIN` only | None |
+*Clinic, `PATIENT`.* The caller's own entries. Doctors and admins get a 403: nobody but the patient reads the diary.
 
 ```json
 {

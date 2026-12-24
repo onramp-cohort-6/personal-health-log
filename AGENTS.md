@@ -4,7 +4,7 @@ Instructions for AI coding assistants (Claude Code, Cursor, Codex, Aider, etc.) 
 
 ## What this repo is
 
-Personal Health Log: a multi-tenant health diary. Each clinic is a tenant. Patients log entries; doctors read them only when assigned to the patient **and** the patient shares; nothing crosses between clinics. Built on the bootcamp starter (Turborepo, NestJS, Next.js, Prisma); the schema design is in `docs/schema.md` and the diagram in `docs/schema-erd.md`.
+Personal Health Log: a multi-tenant health diary. Each clinic is a tenant. Patients keep a diary that only they can read. Doctors see only the reports a patient shares with them (not built yet). Nothing crosses between clinics. Built on the bootcamp starter (Turborepo, NestJS, Next.js, Prisma); the schema design is in `docs/schema.md` and the diagram in `docs/schema-erd.md`.
 
 ## Stack
 
@@ -37,7 +37,7 @@ A `User` has no role and no clinic. A `Membership` links a user to one clinic an
 
 Clinic isolation is enforced in **one place**, the scoped client (`packages/database/src/tenancy/scoped-client.ts`):
 
-- It adds the active `clinicId` to queries on every clinic model, and the owner rule to `Entry` (patient: own entries; doctor: entries of assigned patients who share; admin only: none). The rest of the diary (`Symptom`, `EntrySymptom`, `Medication`, `Dose`, `SleepRecord`) is for its patient only, except the symptom library, which everyone can read.
+- It adds the active `clinicId` to queries on every clinic model, and the owner rule to the diary (`Entry`, `Symptom`, `EntrySymptom`, `Medication`, `Dose`, `SleepRecord`): patients reach only their own rows, doctors and admins none. Everyone can read the symptom library.
 - The active clinic comes from `runWithScope` / `enterScope`. Queries on clinic models without a scope throw `ScopeError`. Operations the filter does not know throw.
 - **Feature code reads and writes clinic data only through the scoped client.** Never query a clinic model on `PrismaService` / `prisma` directly. The exceptions are the functions in `packages/database/src/tenancy/` that run before a clinic is known, the seed and test helpers.
 - **Relations to diary rows, memberships, assignments, sessions and sign-in links are refused** anywhere in a query on the scoped client. Query the model itself, for example `db.entry`.
