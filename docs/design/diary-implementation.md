@@ -71,18 +71,19 @@ In `packages/contracts/src/`:
 - `+ common/local-date.schema.ts`, `+ common/local-time.schema.ts`, `+ common/time-zone.schema.ts`: `YYYY-MM-DD`, `HH:mm` and zone names
 - `~ common/index.ts`: export them
 - `+ entries/mood.schema.ts`: moods 1 to 5 and their names, shared by the screen and search
-- `+ entries/entry-create.request.ts`: a new entry, with its date and zone. Each limit has a message written for the patient, here and in every later request the patient fills in
+- `+ entries/entry-create.request.ts`: a new entry, with its date and zone. Each symptom is `{ symptomId, severity }` for a chip or `{ name, severity }` for a typed name. Each limit has a message written for the patient, here and in every later request the patient fills in
 - `+ entries/entry-update.request.ts`: the same without date or zone, because those can't change
 - `~ entries/entry.response.ts`: adds local date, zone, mood and symptoms
 - `~ entries/index.ts`: export them
 - `+ symptoms/symptom.response.ts`, `+ symptoms/symptom-list.response.ts`, `+ symptoms/index.ts`: names for the chips
+- `+ diary/diary-day.request.ts`: the browser's time zone, required, so the server knows which day is today
 - `+ diary/diary-day.response.ts`, `+ diary/index.ts`: one day, with entries only for now
 - `~ index.ts`: export the new folders
 
 In `apps/api/`:
 - `~ package.json`, `~ test/jest-int.json`: add `@repo/time`, and let Jest load `temporal-polyfill`. Jest fails without this
 - `~ src/entries/entries.controller.ts`: `POST`, `PUT` and `DELETE`
-- `~ src/entries/entries.service.ts`: the rules, and saving an entry with its symptoms in one transaction
+- `~ src/entries/entries.service.ts`: the rules, and saving an entry with its symptoms in one transaction. After a delete or an edit, it deletes the patient's own symptom names that no entry uses any more. Refuses the same symptom twice with 400, after typed names are looked up, so a chip and a typed "headache" count as the same
 - `~ src/entries/entries.module.ts`: uses the symptoms module
 - `+ src/symptoms/symptoms.controller.ts`, `+ symptoms.service.ts`, `+ symptoms.module.ts`: `GET /symptoms`, and find-or-create by name, with special characters escaped
 - `+ src/diary/diary.controller.ts`, `+ diary.service.ts`, `+ diary.module.ts`: `GET /diary/days/:date`
@@ -90,13 +91,13 @@ In `apps/api/`:
 - `+ src/common/escape-like.ts`, `+ src/common/escape-like.spec.ts`: makes `%`, `_` and `\` plain text in a case-insensitive match. Used for symptom names here, and for search in PR 13
 - `~ src/common/index.ts`: export both
 - `- src/common/filters/prisma-not-found.filter.ts`, `- prisma-not-found.filter.spec.ts`: replaced by the next line
-- `+ src/common/filters/prisma-error.filter.ts`, `+ prisma-error.filter.spec.ts`: answers 404 for a missing row and 409 when a unique or overlap constraint refuses a save, both with a message for the patient. Logs every other Prisma error without its message or details, which can hold a patient's note
+- `+ src/common/filters/prisma-error.filter.ts`, `+ prisma-error.filter.spec.ts`: answers 404 for a missing row and 409 when a unique or overlap constraint refuses a save, both with a message for the patient. 409 is for `P2002`, `P2003`, and `P2039` only when the Postgres code inside it is `23P01` (overlap). Prisma also uses `P2039` for a failed `CHECK`, which is a bug of ours and stays 500. Logs every other Prisma error without its message or details, which can hold a patient's note
 - `~ src/common/filters/index.ts`, `~ src/app.setup.ts`: use it
 - `~ src/common/pipes/zod-validation.pipe.ts`, `+ zod-validation.pipe.spec.ts`: a message the patient can read instead of "Validation failed"
 - `~ src/app.module.ts`: register both modules
 - `+ test/helpers.ts`: starting the app and signing in, moved out of the clinics test so every test can use it
 - `~ test/clinics.int-spec.ts`: uses those helpers
-- `+ test/entries.int-spec.ts`: each route's success, an entry after midnight, each broken rule, a new symptom called "h%", 403 for doctors and admins, 404 for another patient's entry, 404 when adding or editing an entry with another patient's symptom, and a note that stays out of the log when the database refuses it
+- `+ test/entries.int-spec.ts`: each route's success, an entry after midnight, each broken rule, the same symptom as a chip and as a typed name, a new symptom called "h%", a patient's own symptom name that goes with its last entry but stays while another entry uses it, a library name that always stays, 403 for doctors and admins, 404 for another patient's entry, 404 when adding or editing an entry with another patient's symptom, and a note that stays out of the log when the database refuses it
 
 Elsewhere:
 - `~ package-lock.json`: the link to `@repo/time`
@@ -166,7 +167,7 @@ In `apps/web/`:
 - `~ lib/format.ts`: day titles, and times in the zone they were saved in
 - `+ lib/moods.ts`: an icon for each mood
 - `~ lib/navigation.ts`: the Diary link
-- `+ hooks/use-diary-day.ts`: loads one day
+- `+ hooks/use-diary-day.ts`: loads one day with the browser's time zone, and loads it again when the patient comes back to the page, which is turned off for the rest of the app
 - `+ hooks/use-today.ts`: today's diary day, updated when the patient comes back to the page
 - `+ hooks/use-symptoms.ts`: loads the chips
 - `~ hooks/use-entries.ts`: saves an entry, then reloads the day
@@ -174,13 +175,13 @@ In `apps/web/`:
 - `+ components/diary/diary-page.tsx`: the header, and the day taken from the address
 - `+ components/diary/day-view.tsx`: puts the day's cards in order
 - `+ components/diary/date-navigator.tsx`: previous, next and back to today
-- `+ components/diary/entry-form.tsx`: adding an entry
+- `+ components/diary/entry-form.tsx`: adding an entry. When the time is "now", the day and the time both come from the clock at the moment of saving
 - `+ components/diary/entry-fields.tsx`: the fields, shared with editing
 - `+ components/diary/mood-picker.tsx`, `+ components/diary/symptom-picker.tsx`: moods, and symptoms with severity
 - `+ components/diary/entry-list.tsx`: the day's entries
 - `+ components/ui/badge.tsx`, `+ components/ui/empty.tsx`, `+ components/ui/textarea.tsx`: added by shadcn, not hand-written
 - `~ test/fixtures.ts`: sample diary days
-- `+ test/diary-day.test.tsx`: the four page states, adding, and a failed save and one with no answer, which both keep the text. The second also reloads the day
+- `+ test/diary-day.test.tsx`: the four page states, adding, saving at 04:02 from a page opened before 4 am, and a failed save and one with no answer, which both keep the text. The second also reloads the day
 - `~ docs/repo-layout.md` (root): the diary folder
 
 ## PR 7. Edit and delete entries, and remove the dashboard
@@ -224,7 +225,7 @@ In `apps/api/`:
 
 In `apps/web/`:
 - `+ hooks/use-sleep.ts`: the three writes
-- `+ components/diary/sleep-card.tsx`, `+ components/diary/sleep-dialog.tsx`: the list with its total, and the form with its "Sat 23:30 to Sun 07:00" line
+- `+ components/diary/sleep-card.tsx`, `+ components/diary/sleep-dialog.tsx`: the list with its total, and the form with its "Sat 23:30 to Sun 07:00" line. Between midnight and 4 am, today's form says that tonight's sleep can be added from 4 am
 - `~ components/diary/day-view.tsx`, `~ lib/format.ts`: show the card, and write "7 h 30 min"
 - `~ test/fixtures.ts`, `+ test/sleep-card.test.tsx`: the card's behaviour
 
@@ -237,11 +238,13 @@ Done when: medications can be added, changed, stopped and deleted over HTTP, fol
 - `+ packages/contracts/src/medications/`: `medication-create.request.ts`, `medication-update.request.ts`, `medication-stop.request.ts`, `medication.response.ts`, `index.ts`
 - `~ packages/contracts/src/index.ts`: export them
 
+A change sends `{ timeZone, updatedAt, name, dose, times, reason }`, always complete. A stop sends `{ timeZone }` and answers 204. The server works out today from the zone.
+
 In `apps/api/`:
-- `+ src/medications/medications.controller.ts`, `+ medications.service.ts`, `+ medications.module.ts`: add, change, stop and delete
-- `+ src/medications/medication-versions.ts`, `+ medication-versions.spec.ts`: decides between correcting in place, a clean change and a crossover day, also for a second change on the same day. Refuses a version that is not current. Takes effect today, or on the start date or last recorded dose if that is later
+- `+ src/medications/medications.controller.ts`, `+ medications.service.ts`, `+ medications.module.ts`: add, change, stop and delete. The name and reason are written to every version. Delete accepts the ID of any version and removes them all, or answers 409 if any has a recorded dose
+- `+ src/medications/medication-versions.ts`, `+ medication-versions.spec.ts`: decides between correcting in place, a clean change and a crossover day, also for a second or third change on the same day. Times are compared sorted, and an unchanged dose and times start no new version. Refuses a version that is not current, or an edit based on an older `updatedAt`. The check is part of the update itself, so two requests at once cannot both pass. Takes effect today, or on the start date or last recorded dose if that is later
 - `~ src/app.module.ts`: register it
-- `+ test/medications.int-spec.ts`: each branch of that decision, stopping on the first day, 409 for changing or stopping an old or stopped version, two changes at once, stopping one that started "tomorrow" after a flight west, deleting with and without doses, and access
+- `+ test/medications.int-spec.ts`: each branch of that decision, changing only the name or the order of the times, the same time twice, stopping on the first day, 409 for changing or stopping an old or stopped version, 409 for an edit from an out-of-date page, two changes at once, a change and a stop at once, stopping one that started "tomorrow" after a flight west, deleting with and without doses, and access
 
 Docs: `~ docs/schema.md` (remove "not enforced yet", add the last-day rule), `~ docs/api.md`, `~ README.md`, `~ docs/repo-layout.md`, `~ apps/api/README.md`, `~ packages/contracts/README.md`
 
@@ -249,15 +252,39 @@ Docs: `~ docs/schema.md` (remove "not enforced yet", add the last-day rule), `~ 
 
 Done when: doses can be recorded, corrected and undone over HTTP, and a day lists what is due.
 
-- `+ packages/time/src/dose-time.ts`, `+ packages/time/test/dose-time.test.ts`, `~ packages/time/src/index.ts`: the nearest new time when a medication's times change (several doses can share one, and a tie goes to the earlier), and whether a dose is more than 12 hours early
+- `+ packages/time/src/dose-time.ts`, `+ packages/time/test/dose-time.test.ts`, `~ packages/time/src/index.ts`: the nearest new time when a medication's times change (several doses can share one, a tie goes to the earlier, a skipped dose counts only for the same time, and an old dose not taken that is nearer keeps the new time due), and whether a dose is more than 4 hours early
 - `+ packages/contracts/src/doses/`: `dose-due.request.ts`, `dose-when-needed.request.ts`, `dose-update.request.ts`, `dose.response.ts`, `index.ts`
-- `~ packages/contracts/src/diary/diary-day.response.ts`, `~ packages/contracts/src/index.ts`: due and when-needed doses join the day. Each carries the current version of its medication, if there is one, for the menu, and says whether the dose or times changed that day, for the question before Undo
+- `~ packages/contracts/src/diary/diary-day.response.ts`, `~ packages/contracts/src/index.ts`: due and when-needed doses join the day, with the fields below
+
+```ts
+due: {
+  medicationId, name, dose, reason, scheduledTime,
+  record: { id, status, takenAt, timeZone } | null,
+  replacedBy, current, canDelete,
+}[]
+whenNeeded: {
+  medicationId, name, dose, reason,
+  canRecord, // false for a version that no longer applies
+  records: { id, takenAt, timeZone }[],
+  replacedBy, current, canDelete,
+}[]
+
+// Each row is one version, and medicationId is that version's ID.
+// The last version that started that day, if undoing a dose of this row would lose its dose or its time.
+replacedBy: { dose, times } | null
+// The version the menu edits and stops. Null once the medication is stopped.
+current: { id, name, dose, times, reason, updatedAt } | null
+// False if any version has a recorded dose on any day.
+canDelete: boolean
+```
+
+Recording and correcting a scheduled dose both take `nextMorning`, which says that a time from 04:00 on is on the morning after: Sunday's 20:00 dose, taken on Monday at 08:30. Without it, 08:30 would mean Sunday.
 
 In `apps/api/`:
-- `+ src/doses/doses.controller.ts`, `+ doses.service.ts`, `+ doses.module.ts`: record, correct and undo
-- `+ src/diary/due-doses.ts`, `+ src/diary/due-doses.spec.ts`: works out what's due on a day, including crossover days, switching to or from when needed, and a stopped medication's last day, both on the day and afterwards
-- `~ src/diary/diary.service.ts`, `~ src/app.module.ts`: include doses
-- `+ test/doses.int-spec.ts`: repeats, after midnight, last night's dose after 4 am, when needed, a past day that uses its own schedule, 409 for a dose that is no longer on the list, and access
+- `+ src/doses/doses.controller.ts`, `+ doses.service.ts`, `+ doses.module.ts`: record, correct and undo. A correction changes the time or switches between taken and skipped, and keeps the medication version. Recording the other answer for a recorded dose gets 409
+- `+ src/diary/due-doses.ts`, `+ src/diary/due-doses.spec.ts`: works out what's due on a day, including crossover days, three versions in one day, switching to or from when needed, and a stopped medication's last day, both on the day and afterwards
+- `~ src/diary/diary.service.ts`, `~ src/app.module.ts`: include doses, with one more query for `canDelete`
+- `+ test/doses.int-spec.ts`: repeats, 409 for the other answer to a recorded dose, switching between taken and skipped after the medication changed, 400 for skipping a when-needed dose, after midnight, last night's dose after 4 am, a dose taken the next morning and then corrected, `canDelete` with a dose on another day, when needed, a past day that uses its own schedule, 409 for a scheduled or when-needed dose that is no longer on the list, and access
 
 In `apps/web/`:
 - `~ test/fixtures.ts`: the sample days get the new fields, or the type check fails. Only if PR 6 is merged first
@@ -269,15 +296,15 @@ Docs: `~ docs/api.md`, `~ README.md`, `~ docs/repo-layout.md`, `~ apps/api/READM
 Done when: a patient can do everything in PRs 9 and 10 from the Day view.
 
 In `apps/web/`:
-- `+ hooks/use-medications.ts`, `+ hooks/use-doses.ts`: the writes. When no answer arrives, they reload the day
+- `+ hooks/use-medications.ts`, `+ hooks/use-doses.ts`: the writes. When no answer arrives, they reload the day. A dose taken "now" uses the clock at the moment of saving, so after 4 am a when-needed dose goes under the new day and a scheduled one keeps its own
 - `+ components/diary/medications-card.tsx`: "Due this day" and "When needed"
-- `+ components/diary/dose-row.tsx`: Taken, Skipped and Undo, which asks first on the day the dose or times changed
-- `+ components/diary/dose-time-dialog.tsx`: correcting the time a dose was taken
-- `+ components/diary/early-dose-dialog.tsx`: asks whether a very early dose was last night's
+- `+ components/diary/dose-row.tsx`: Taken and Skipped, then Edit and Undo once recorded. Undo asks first when `replacedBy` is set
+- `+ components/diary/dose-dialog.tsx`: asks for the time on a past day, and corrects a recorded dose: its time, or Taken and Skipped (only the time for a when-needed dose). It starts `nextMorning` from the saved moment, so correcting 08:30 to 08:45 stays on the morning after
+- `+ components/diary/early-dose-dialog.tsx`: asks whether a dose ticked more than 4 hours early was last night's, and then for its time. It loads the day before with `use-diary-day.ts`, finds the row with the same `current.id` and `scheduledTime`, and saves to that row's `medicationId`, so the dose gets the version that applied then
 - `+ components/diary/medication-dialog.tsx`: add and edit, with the note about today's doses that are not recorded yet
-- `+ components/diary/medication-menu.tsx`: the "⋯" menu, which offers only Delete on a past day or for a stopped medication
+- `+ components/diary/medication-menu.tsx`: the "⋯" menu, which offers only Delete on a past day or for a stopped medication. Delete is greyed out with "Has recorded doses" underneath when `canDelete` is false. Stop warns about today's doses that are not recorded yet, and when the medication would be removed
 - `~ components/diary/day-view.tsx`: show the card
-- `~ test/fixtures.ts`, `+ test/medications-card.test.tsx`, `+ test/medication-dialog.test.tsx`: the behaviour above
+- `~ test/fixtures.ts`, `+ test/medications-card.test.tsx`, `+ test/medication-dialog.test.tsx`, `+ test/medication-menu.test.tsx`: the behaviour above
 - `~ docs/repo-layout.md` (root): the new hooks
 
 ## PR 12. Calendar
