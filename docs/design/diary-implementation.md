@@ -1,0 +1,254 @@
+# Diary implementation plan: every file, step by step
+
+Builds what [`diary-design.md`](diary-design.md) describes. The schema step is done, apart from merging its two PRs.
+
+The design says what we build and why. This says in what order, and in which files.
+
+**It is kept for good, and treated like source code.** The plan changes first, then the code follows it:
+- I read it before starting each PR, and build what it says.
+- If the work needs something different, I propose the change to the plan, you agree, and only then do I write the code. Both go in the same PR.
+- Each PR marks its own section as done.
+- Once the diary is built, it stays as the record of how. Later changes to the diary get a new section here, and finished sections aren't rewritten.
+
+**How I work:** one PR at a time. I leave the work uncommitted with test commands, you review and commit, then I start the next.
+
+**Key:** `+` new, `~` changed, `-` deleted. Paths start at the repo root unless a heading names a folder.
+
+**Order:** 1 and 2 can start now. 3 needs the schema, doctors and time helper PRs merged. 4 needs only the schema.
+
+## PR 1. Web test setup
+
+Goal: `npm test` can render a page with a fake API. Sam writes this one.
+
+- `~ apps/web/package.json`: the `test` script, and Vitest, React Testing Library, `user-event`, `jest-dom`, jsdom and the React plugin
+- `~ package-lock.json`: those packages
+- `+ apps/web/vitest.config.ts`: jsdom, the `@/` paths and a test API address
+- `+ apps/web/test/setup.ts`: extra matchers, clean-up after each test, and stand-ins for browser features jsdom lacks
+- `+ apps/web/test/render.tsx`: `renderPage`, which fakes the API at `fetch` as `AGENTS.md` describes
+- `+ apps/web/test/fixtures.ts`: a sample user, clinics and roles
+- `+ apps/web/test/patients-page.test.tsx`: proves the setup on a page we already have: loading, empty, error and wrong role
+- `~ apps/web/README.md`, `~ docs/repo-layout.md`: the new test folder
+
+## PR 2. Time helper
+
+Goal: one tested place that turns a local date, time and zone into an exact moment.
+
+In `packages/time/`:
+- `+ package.json`: the package `@repo/time`, with `temporal-polyfill` and Vitest
+- `+ tsconfig.json`, `+ tsconfig.build.json`: check source and tests, but build only the source
+- `+ .prettierrc`: same formatting as the other packages
+- `+ src/index.ts`: what the package exports
+- `+ src/local-time.ts`: local time to moment and back, today in a zone, next and previous day, and "is this in the future?" with the two-minute allowance
+- `+ test/local-time.test.ts`: zones, both Beirut clock changes, and future times
+
+Elsewhere:
+- `~ package-lock.json`: the new package
+- `~ AGENTS.md`, `~ README.md`, `~ docs/repo-layout.md`: list the package
+
+## PR 3. Entries API
+
+Goal: add, edit, delete and read entries by day over HTTP. `GET /entries` stays until PR 7, because the dashboard still uses it.
+
+In `packages/contracts/src/`:
+- `+ common/local-date.schema.ts`, `+ common/local-time.schema.ts`, `+ common/time-zone.schema.ts`: `YYYY-MM-DD`, `HH:mm` and zone names
+- `~ common/index.ts`: export them
+- `+ entries/mood.schema.ts`: moods 1 to 5 and their names, shared by the screen and search
+- `+ entries/entry-create.request.ts`: a new entry, with its date and zone
+- `+ entries/entry-update.request.ts`: the same without date or zone, because those can't change
+- `~ entries/entry.response.ts`: adds local date, zone, mood and symptoms
+- `~ entries/index.ts`: export them
+- `+ symptoms/symptom.response.ts`, `+ symptoms/symptom-list.response.ts`, `+ symptoms/index.ts`: names for the chips
+- `+ diary/diary-day.response.ts`, `+ diary/index.ts`: one day, with entries only for now
+- `~ index.ts`: export the new folders
+
+In `apps/api/`:
+- `~ package.json`, `~ test/jest-int.json`: add `@repo/time`, and let Jest load `temporal-polyfill`. I tested this: Jest fails without it
+- `~ src/entries/entries.controller.ts`: `POST`, `PUT` and `DELETE`
+- `~ src/entries/entries.service.ts`: the rules, and saving an entry with its symptoms in one transaction
+- `~ src/entries/entries.module.ts`: uses the symptoms module
+- `+ src/symptoms/symptoms.controller.ts`, `+ symptoms.service.ts`, `+ symptoms.module.ts`: `GET /symptoms`, and find-or-create by name
+- `+ src/diary/diary.controller.ts`, `+ diary.service.ts`, `+ diary.module.ts`: `GET /diary/days/:date`
+- `+ src/common/local-time.ts`, `+ src/common/local-time.spec.ts`: answer 400 for a future time, and convert database dates
+- `~ src/common/index.ts`: export it
+- `~ src/app.module.ts`: register both modules
+- `+ test/helpers.ts`: starting the app and signing in, moved out of the clinics test so every test can use it
+- `~ test/clinics.int-spec.ts`: uses those helpers
+- `+ test/entries.int-spec.ts`: each route's success, each broken rule, 403 for doctors and admins, and 404 for another patient's entry
+
+Elsewhere:
+- `~ package-lock.json`: the link to `@repo/time`
+- `~ docs/api.md`, `~ README.md`, `~ docs/repo-layout.md`, `~ apps/api/README.md`, `~ packages/contracts/README.md`: new routes and folders
+
+## PR 4. Demo data
+
+Goal: about 30 days of entries, sleep and doses for Rana, so the screens have something to show.
+
+- `+ packages/database/prisma/seed-history.ts`: the 30 days. Kept apart because the tests rely on the small seed
+- `~ packages/database/prisma/seed-data.ts`: export its date helper and time zone
+- `~ packages/database/prisma/seed.ts`: load the history after the small seed
+- `~ docs/dev-walkthrough.md`, `~ docs/repo-layout.md`: what the seed now creates
+
+## PR 5. Sidebar
+
+Goal: one sidebar at every width, opened and closed by a burger button.
+
+In `apps/web/`:
+- `+ components/app-shell/app-shell.tsx`: puts the sidebar, top bar and page together
+- `+ components/app-shell/app-sidebar.tsx`: the links. On phones it closes when one is chosen
+- `+ components/app-shell/top-bar.tsx`: the burger, clinic selector and account menu
+- `+ components/app-shell/clinic-selector.tsx`, `+ components/app-shell/account-menu.tsx`: moved out of the old navbar
+- `+ lib/navigation.ts`: which links each role sees. Settings gets none, because it's a placeholder
+- `- components/top-navbar.tsx`: replaced
+- `~ app/(authenticated)/layout.tsx`: uses the new shell
+- `+ test/app-shell.test.tsx`: links per role, opening and closing, changing clinic
+- `~ README.md` (the web one), `~ docs/repo-layout.md`: the new files
+
+## PR 6. Day view: read and add entries
+
+In `apps/web/`:
+- `~ package.json`, `~ package-lock.json` (root): add `@repo/time`
+- `~ lib/api.ts`: send the clinic with writes, add `PUT` and `DELETE`, accept empty replies
+- `~ lib/format.ts`: day titles, and times in the zone they were saved in
+- `+ lib/moods.ts`: an icon for each mood
+- `~ lib/navigation.ts`: the Diary link
+- `+ hooks/use-diary-day.ts`: loads one day
+- `+ hooks/use-symptoms.ts`: loads the chips
+- `~ hooks/use-entries.ts`: saves an entry, then reloads the day. Also fixes its outdated comment
+- `+ app/(authenticated)/clinics/[clinicId]/diary/page.tsx`: the page and its role check
+- `+ components/diary/diary-page.tsx`: the header, and the day taken from the address
+- `+ components/diary/day-view.tsx`: puts the day's cards in order
+- `+ components/diary/date-navigator.tsx`: previous, next and back to today
+- `+ components/diary/entry-form.tsx`: adding an entry
+- `+ components/diary/entry-fields.tsx`: the fields, shared with editing
+- `+ components/diary/mood-picker.tsx`, `+ components/diary/symptom-picker.tsx`: moods, and symptoms with severity
+- `+ components/diary/entry-list.tsx`: the day's entries
+- `+ components/ui/badge.tsx`, `+ components/ui/empty.tsx`, `+ components/ui/textarea.tsx`: added by shadcn, not hand-written
+- `~ test/fixtures.ts`: sample diary days
+- `+ test/diary-day.test.tsx`: the four page states, adding, and a failed save that keeps the text
+- `~ docs/repo-layout.md` (root): the diary folder
+
+## PR 7. Edit and delete entries, and remove the dashboard
+
+In `apps/web/`:
+- `+ components/diary/entry-panel.tsx`: the side panel for editing
+- `~ components/diary/entry-list.tsx`: edit, and delete with confirmation
+- `~ components/diary/day-view.tsx`: opens the panel
+- `~ hooks/use-entries.ts`: edit and delete. The old list request goes
+- `~ app/(authenticated)/clinics/[clinicId]/page.tsx`: the dashboard goes. Patients are sent to the diary, doctors to their patients, and admins see a short message
+- `~ app/(authenticated)/dashboard/page.tsx`: "My dashboard" becomes "My diary"
+- `~ lib/active-clinic.ts`: a patient's home is the diary
+- `~ lib/navigation.ts`: the Dashboard link goes
+- `~ lib/format.ts`: remove what only the dashboard used
+- `+ test/diary-edit.test.tsx`, `+ test/clinic-home.test.tsx`: editing and deleting, and where each role lands
+
+Removing `GET /entries`:
+- `~ apps/api/src/entries/entries.controller.ts`, `~ apps/api/src/entries/entries.service.ts`: the route
+- `- packages/contracts/src/entries/entry-list.response.ts`, `~ packages/contracts/src/entries/index.ts`: its shape
+- `~ apps/api/test/clinics.int-spec.ts`: isolation checks use `GET /diary/days/:date` instead
+- `~ docs/api.md`, `~ README.md`, `~ docs/repo-layout.md`, `~ apps/api/README.md`: no longer mention it
+
+## PR 8. Sleep
+
+- `+ packages/time/src/sleep-period.ts`, `+ packages/time/test/sleep-period.test.ts`, `~ packages/time/src/index.ts`: two times and a wake day become a period and its length
+
+In `packages/contracts/src/`:
+- `+ sleep/sleep-create.request.ts`, `+ sleep/sleep-update.request.ts`, `+ sleep/sleep.response.ts`, `+ sleep/index.ts`: the shapes
+- `~ diary/diary-day.response.ts`, `~ index.ts`: sleep joins the day
+
+In `apps/api/`:
+- `+ src/sleep/sleep.controller.ts`, `+ sleep.service.ts`, `+ sleep.module.ts`: add, edit and delete, with 409 for an overlap
+- `~ src/diary/diary.service.ts`, `~ src/app.module.ts`: include sleep
+- `+ test/sleep.int-spec.ts`: midnight, naps, overlaps, a clock-change night, and access
+
+In `apps/web/`:
+- `+ hooks/use-sleep.ts`: the three writes
+- `+ components/diary/sleep-card.tsx`, `+ components/diary/sleep-dialog.tsx`: the list with its total, and the form with its "Sat 23:30 to Sun 07:00" line
+- `~ components/diary/day-view.tsx`, `~ lib/format.ts`: show the card, and write "7 h 30 min"
+- `~ test/fixtures.ts`, `+ test/sleep-card.test.tsx`: the card's behaviour
+
+Docs: `~ docs/api.md`, `~ README.md`, `~ docs/repo-layout.md`, `~ apps/api/README.md`, `~ packages/contracts/README.md`
+
+## PR 9. Medications API
+
+- `+ packages/contracts/src/medications/`: `medication-create.request.ts`, `medication-update.request.ts`, `medication-stop.request.ts`, `medication.response.ts`, `index.ts`
+- `~ packages/contracts/src/index.ts`: export them
+
+In `apps/api/`:
+- `+ src/medications/medications.controller.ts`, `+ medications.service.ts`, `+ medications.module.ts`: add, change, stop and delete
+- `+ src/medications/medication-versions.ts`, `+ medication-versions.spec.ts`: decides between correcting in place, a clean change and a crossover day
+- `~ src/app.module.ts`: register it
+- `+ test/medications.int-spec.ts`: each branch of that decision, stopping on the first day, and access
+
+Docs: `~ docs/schema.md` (remove "not enforced yet", add the last-day rule), `~ docs/api.md`, `~ README.md`, `~ docs/repo-layout.md`, `~ apps/api/README.md`, `~ packages/contracts/README.md`
+
+## PR 10. Doses API
+
+- `+ packages/time/src/dose-time.ts`, `+ packages/time/test/dose-time.test.ts`, `~ packages/time/src/index.ts`: the 12-hour "next day" rule, and the nearest new time
+- `+ packages/contracts/src/doses/`: `dose-due.request.ts`, `dose-when-needed.request.ts`, `dose-update.request.ts`, `dose.response.ts`, `index.ts`
+- `~ packages/contracts/src/diary/diary-day.response.ts`, `~ packages/contracts/src/index.ts`: due and when-needed doses join the day
+
+In `apps/api/`:
+- `+ src/doses/doses.controller.ts`, `+ doses.service.ts`, `+ doses.module.ts`: record, correct and undo
+- `+ src/diary/due-doses.ts`, `+ src/diary/due-doses.spec.ts`: works out what's due on a day, crossover days included
+- `~ src/diary/diary.service.ts`, `~ src/app.module.ts`: include doses
+- `+ test/doses.int-spec.ts`: repeats, after midnight, when needed, and access
+
+Docs: `~ docs/api.md`, `~ README.md`, `~ docs/repo-layout.md`, `~ apps/api/README.md`, `~ packages/contracts/README.md`
+
+## PR 11. Medications on the Day view
+
+In `apps/web/`:
+- `+ hooks/use-medications.ts`, `+ hooks/use-doses.ts`: the writes
+- `+ components/diary/medications-card.tsx`: "Due this day" and "When needed"
+- `+ components/diary/dose-row.tsx`: Taken, Skipped and Undo
+- `+ components/diary/dose-time-dialog.tsx`: the time, with the "Taken the next day" box that ticks itself
+- `+ components/diary/medication-dialog.tsx`: add and edit
+- `~ components/diary/day-view.tsx`: show the card
+- `~ test/fixtures.ts`, `+ test/medications-card.test.tsx`, `+ test/medication-dialog.test.tsx`: the behaviour above
+- `~ docs/repo-layout.md` (root): the new hooks
+
+## PR 12. Calendar
+
+- `+ packages/contracts/src/diary/diary-calendar.request.ts`, `+ diary-calendar.response.ts`, `~ diary/index.ts`: a month and its counts
+- `~ apps/api/src/diary/diary.controller.ts`, `~ apps/api/src/diary/diary.service.ts`: `GET /diary/calendar`
+- `+ apps/api/test/diary-calendar.int-spec.ts`: counts, month edges and access
+
+In `apps/web/`:
+- `+ hooks/use-diary-calendar.ts`: loads a month
+- `+ components/diary/calendar-view.tsx`, `+ components/diary/month-grid.tsx`: the view and its grid
+- `+ components/diary/day-summary.tsx`: the sleep and medication lines
+- `~ components/diary/diary-page.tsx`: the Day/Calendar button
+- `~ components/diary/entry-list.tsx`: a title and the "Open day" button
+- `~ hooks/use-entries.ts`: deleting also reloads the counts
+- `~ test/fixtures.ts`, `+ test/calendar-view.test.tsx`: the behaviour above
+
+Docs: `~ docs/api.md`, `~ README.md`, `~ docs/repo-layout.md`
+
+## PR 13. Search
+
+- `+ packages/contracts/src/diary/diary-search.request.ts`, `+ diary-search.response.ts`, `~ diary/index.ts`: words in, a page of entries out
+- `+ apps/api/src/diary/diary-search.service.ts`: every word must match a note, symptom or mood name
+- `~ apps/api/src/diary/diary.controller.ts`, `~ apps/api/src/diary/diary.module.ts`: `POST /diary/search`
+- `+ apps/api/test/diary-search.int-spec.ts`: matching, pages, and no other patient's entries
+
+In `apps/web/`:
+- `+ hooks/use-diary-search.ts`, `+ hooks/use-debounced-value.ts`: ask after a pause in typing, and ignore late answers
+- `+ components/diary/search-results.tsx`: results by day, and "Go to entry"
+- `~ components/diary/diary-page.tsx`: the search field, and back to results
+- `~ components/diary/day-view.tsx`, `~ components/diary/entry-list.tsx`: highlight the chosen entry
+- `~ test/fixtures.ts`, `+ test/diary-search.test.tsx`: the behaviour above
+
+Docs: `~ docs/api.md`, `~ README.md`, `~ docs/repo-layout.md`
+
+## Checks after every PR
+
+- Lint, types, unit tests, format, build and integration tests, with the commands in the handover
+- Screens also in a real browser at phone and desktop width, because jsdom can't check layout
+- Size: PRs 3, 6 and 11 are the likeliest to pass 1000 lines. If one does, I stop and propose a split
+
+## Not touched
+
+- `schema.prisma`, the migrations and the scoped client: the diary needs no change to them. If I find it does, I stop and ask
+- Existing files in `components/ui/`
+
+If a file outside this list turns out to be needed, the rule at the top applies: the plan changes first.
