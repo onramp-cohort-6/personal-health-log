@@ -79,6 +79,16 @@ This is the part most likely to go wrong, so it has one rule: **the browser says
 
 Every write sends a local date, a local time and the device's time zone. The server turns them into a moment and stores all of it: the moment for ordering and durations, the date for "which day is this on", and the zone so the screen can show the time the patient saw. One shared helper does the conversion for entries, sleep and doses. It has its own small package, `packages/time`, because the API needs it to save times and the browser needs it for the line under the sleep form, while `packages/contracts` holds data shapes only. It uses the `temporal-polyfill` library, which supplies JavaScript's built-in `Temporal` feature until the project moves from Node 24 to Node 26. The library can then be removed without rewriting the helper.
 
+**A diary day runs from 4 am to 4 am, not from midnight.** Someone still awake at 00:20 on Monday is, to them, still having Sunday. The diary opens on Sunday as "Today" and moves on at 4 am. The app cannot know when a patient goes to sleep, so it uses a fixed hour.
+
+- **On a diary day, a time before 04:00 means the night after it.** 00:20 on Sunday's page is saved as Monday 00:20, stored under Sunday, and shown as "Mon 00:20". The browser and the server use the same helper, so they always agree.
+- **Everywhere in this design, "day" and "today" mean the diary day,** including when a medication changes or stops, and in the calendar's counts.
+- **Sleep is the one exception.** It belongs to the calendar date the patient woke up. Otherwise someone who wakes at 03:00 and goes back to sleep would have one night split over two days.
+- **A page left open past 4 am** moves to the new day when the patient comes back to it, so a morning entry is not saved under the day before.
+- **Limits:** an early riser still sees the day before until 4 am, so a 05:00 dose taken at 03:50 can only be recorded from 4 am, a few minutes off. For someone who works nights, 4 am may be the middle of the day. A personal setting could come later.
+
+Other rules for times:
+
 - **Travel:** an entry stays on the day it was written for, wherever the patient is later. Editing it uses the zone it was saved with, not the current one.
 - **Clock changes:** some local times do not exist. In Beirut the clocks go forward at midnight, so on 29 March 2026 there was no 00:30. The helper moves such a time forward by the missing hour. When the clocks go back and a time happens twice, it takes the first.
 - **The future:** a date or time that has not happened yet in the patient's zone is refused by the server, not only by the form. A minute or two is allowed, because device clocks differ.
@@ -130,7 +140,7 @@ If the save fails, the form keeps what the patient wrote and shows the reason.
 
 The prototype's single number of hours is replaced by a list of periods, because a day can hold a night, a nap, or a night in two parts. The card shows each period with its length, and the total for the day.
 
-Adding one asks for two times, "Fell asleep" and "Woke up", and no dates. The period belongs to the day the patient woke up, which is the day on screen. If the first time is later than the second, the patient fell asleep the evening before. A line under the form shows how the times were read, so a mistake is visible before saving:
+Adding one asks for two times, "Fell asleep" and "Woke up", and no dates. The period belongs to the calendar date the patient woke up, which is the date on screen. The 4 am rule does not apply here, so waking at 03:00 on Sunday's page means Sunday 03:00. If the first time is later than the second, the patient fell asleep the evening before. A line under the form shows how the times were read, so a mistake is visible before saving:
 
 ```
 Fell asleep 23:30, woke up 07:00   ->   Sat 23:30 to Sun 07:00 · 7 h 30 min
@@ -147,7 +157,16 @@ The due list is never stored. The server works it out each time from the medicat
 
 **The time a dose was taken** can be corrected afterwards. On today, **Taken** uses the current time. On a past day the patient is asked for the time first, starting from the scheduled time.
 
-**A dose taken after midnight** belongs to the day it was due, but was taken on the next: a 23:00 dose taken at 00:20. The time field therefore has a "Taken the next day" tick box, which ticks itself when the time entered is more than 12 hours before the scheduled time. So 00:20 for a 23:00 dose ticks it, and 07:30 for an 08:00 dose does not, because that is only half an hour early. The patient can change the tick. When-needed doses have no scheduled time and no tick box: they belong to the day they were taken.
+**A dose around midnight** needs no special handling, because the diary day runs to 4 am. At 00:20 the diary is still on Sunday, so Sunday's 23:00 dose is there to tick, and is saved as taken on Monday at 00:20. A 00:30 dose is the last one on Sunday's list, so taking it at 23:50 is just 40 minutes early. A when-needed dose belongs to the diary day it was taken.
+
+**A dose ticked more than 12 hours early is checked first.** At 04:30 on Monday the diary has moved on, and Monday's own 23:00 dose is on the list. A patient who has just taken Sunday's could tick Monday's by mistake, and then skip a real dose that night. So the app asks:
+
+```
+This dose is due tonight at 23:00.
+[ It was last night's ]   [ I took tonight's early ]   [ Cancel ]
+```
+
+"It was last night's" records the dose under Sunday with the real time, Monday 04:30. That choice is left out when last night's dose is already recorded, or was never due. The same check runs when the patient types a time on a past day: 04:30 for Sunday's 23:00 dose could mean either morning, so the app asks which one. The request to the API then says that the time is on the morning after, because on Sunday's diary day 04:30 would otherwise mean Sunday morning.
 
 **Managing medications** goes beyond the prototype, which can only add them. Each medication has a menu:
 
@@ -278,49 +297,23 @@ All are `@ClinicScoped('PATIENT')`. The full reference goes into [`api.md`](../a
 
 ## What the tests must prove
 
-- **The time helper (unit):** time zones, both kinds of clock change, falling asleep before or after midnight, and refusing the future.
-- **Due doses (unit):** medications that start, stop or change on the day, crossover days, and when-needed ones.
+- **The time helper (unit):** time zones, the change of day at 4 am, both kinds of clock change, falling asleep before or after midnight, and refusing the future.
+- **Due doses (unit):** medications that start, stop or change on the day, crossover days, when-needed ones, and the check for a dose more than 12 hours early.
 - **Each route (integration):** it works for the patient. It answers 403 to a doctor and an admin, and 404 for another patient's row. Each rule in this document has a refused case.
 - **Each view (web):** loading, empty, error and wrong role, as `AGENTS.md` requires, plus a failed save that keeps what was typed.
 
-## Build order
+## How it is built
 
-Each step is one or more pull requests that leave the app working. CI fails above 1000 changed lines and warns above 400. The groundwork comes first, so that every screen starts with its data and its tests in place.
-
-```mermaid
-flowchart TB
-    subgraph ground["Groundwork"]
-        schema["1. Schema"] --> entries["4. Entries API"]
-        tests["2. Web test setup"]
-        time["3. Time helper"] --> entries
-    end
-    subgraph screens["Screens"]
-        shell["5. Base UI, then the shared layout"] --> day["6. Entries screen"]
-        day --> sleep["7. Sleep"] --> meds["8. Medications and doses"]
-        meds --> cal["9. Calendar"] --> search["10. Search"]
-    end
-    tests --> shell
-    entries --> day
-```
-
-| Step                  | Done when                                                                                              |
-| --------------------- | ------------------------------------------------------------------------------------------------------ |
-| 1. Schema             | The diary tables, their rules and their isolation tests are on `main`, and doctors cannot read entries |
-| 2. Web test setup     | `npm test` runs a web test that renders a page through `renderPage`                                    |
-| 3. Time helper        | Its unit tests pass for time zones, clock changes and future times                                     |
-| 4. Entries API        | Entries can be added, edited, deleted and read by day over HTTP, by their patient only                 |
-| 5. Shared layout      | Existing pages work on Base UI, and the burger opens and closes the sidebar at every width             |
-| 6. Entries screen     | A patient can manage entries on any day up to today, and the diary replaces the dashboard              |
-| 7. Sleep              | Several periods a day can be added, edited and deleted, and overlaps are refused                       |
-| 8. Medications, doses | Doses can be recorded, corrected and undone, and medications changed, stopped and deleted              |
-| 9. Calendar           | A month shows its counts, and a chosen day shows its summary and entries, which can be edited there    |
-| 10. Search            | A word, symptom or mood finds the entry, and opens it on its day                                       |
+In small pull requests, each leaving the app working. The groundwork comes first, so that every screen starts with its data and its tests in place. [`diary-implementation.md`](diary-implementation.md) has the order, the files, and when each one counts as done.
 
 ## Alternatives considered and rejected
 
 | Alternative                                                               | Why we rejected it                                                                                                               |
 | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | A switch that lets a doctor read a patient's whole diary                  | It is all or nothing, and covers future entries too. Reports let the patient choose what to share, and with whom                 |
+| A diary day that changes at midnight                                      | After midnight the diary would open on the next day, so a late dose or note would easily be saved under the wrong one            |
+| Asking after midnight whether it is still yesterday                       | It is one more question for a tired person, every time                                                                           |
+| A "Taken the next day" tick box for late doses                            | It helps only a patient who first goes back a day, and cannot record a 00:30 dose taken at 23:50                                 |
 | One number of hours for a day's sleep, as in the prototype                | It cannot hold a nap or a broken night, or show when the patient slept                                                           |
 | Overwriting a medication when its dose or times change                    | Past doses would appear to have been taken under the new details                                                                 |
 | Starting a medication change tomorrow if a dose is already recorded today | The patient may follow the new schedule today. A crossover day, left out of the figures, records what happened                   |

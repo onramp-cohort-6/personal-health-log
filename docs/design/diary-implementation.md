@@ -5,20 +5,34 @@ Builds what [`diary-design.md`](diary-design.md) describes. The schema step is d
 The design says what we build and why. This says in what order, and in which files.
 
 **It is kept for good, and treated like source code.** The plan changes first, then the code follows it:
-- I read it before starting each PR, and build what it says.
-- If the work needs something different, I propose the change to the plan, you agree, and only then do I write the code. Both go in the same PR.
+- Read it before starting a PR, and build what it says.
+- If the work needs something different, agree the change to the plan first, then write the code. Both go in the same PR.
 - Each PR marks its own section as done.
 - Once the diary is built, it stays as the record of how. Later changes to the diary get a new section here, and finished sections aren't rewritten.
 
-**Who builds what:** Sam writes PR 1. Mohammad builds PRs 5a and 5b, and Sam reviews them. The AI assistant builds the rest with Sam, one PR at a time: it leaves the work uncommitted with test commands, Sam reviews and commits, then it starts the next. "I" in this plan is the assistant.
+**How we work:** each PR is reviewed before the next one that depends on it is merged. Tickets and PRs say who is working on what. An AI assistant leaves its work uncommitted, with the commands to test it, for a person to review and commit.
 
 **Key:** `+` new, `~` changed, `-` deleted. Paths start at the repo root unless a heading names a folder.
 
-**Order:** 1, 2 and 4 can start now. 3 needs 2. 5a needs 1, 5b needs 5a, and 6 needs 3 and 5b. From 6 on, each needs the one before, except that the two APIs (9 and 10) need no screens.
+**Order:** an arrow means "must be merged first", or be the branch below it in a stack. PRs 1, 2 and 4 can start now. PR 4 blocks nothing, but the screens are easier to check with it in place.
+
+```mermaid
+flowchart TB
+    p1["1. Web test setup"] --> p5a["5a. Base UI"] --> p5b["5b. Shared layout"] --> p6["6. Read and add entries"]
+    p2["2. Time helper"] --> p3["3. Entries API"] --> p6
+    p6 --> p7["7. Edit and delete entries"] --> p8["8. Sleep"] --> p11["11. Medications screen"]
+    p3 --> p9["9. Medications API"] --> p10["10. Doses API"] --> p11
+    p11 --> p12["12. Calendar"] --> p13["13. Search"]
+    p4["4. Demo data"]
+```
+
+**Size:** CI fails a pull request above 1000 changed lines and warns above 400.
 
 ## PR 1. Web test setup
 
-Goal: `npm test` can render a page with a fake API. Sam writes this one.
+Goal: `npm test` can render a page with a fake API.
+
+Done when: `npm test` runs a web test that renders a page through `renderPage`.
 
 - `~ apps/web/package.json`: the `test` script, and Vitest, React Testing Library, `user-event`, `jest-dom`, jsdom and the React plugin
 - `~ package-lock.json`: those packages
@@ -33,13 +47,15 @@ Goal: `npm test` can render a page with a fake API. Sam writes this one.
 
 Goal: one tested place that turns a local date, time and zone into an exact moment.
 
+Done when: its unit tests pass for time zones, the change of day at 4 am, both kinds of clock change, and future times.
+
 In `packages/time/`:
 - `+ package.json`: the package `@repo/time`, with `temporal-polyfill` and Vitest
 - `+ tsconfig.json`, `+ tsconfig.build.json`: check source and tests, but build only the source
 - `+ .prettierrc`: same formatting as the other packages
 - `+ src/index.ts`: what the package exports
-- `+ src/local-time.ts`: local time to moment and back, today in a zone, next and previous day, and "is this in the future?" with the two-minute allowance
-- `+ test/local-time.test.ts`: zones, both Beirut clock changes, and future times
+- `+ src/local-time.ts`: local time to moment and back, the diary day and its 4 am start, next and previous day, and "is this in the future?" with the two-minute allowance
+- `+ test/local-time.test.ts`: zones, either side of 4 am, both Beirut clock changes, and future times
 
 Elsewhere:
 - `~ package-lock.json`: the new package
@@ -48,6 +64,8 @@ Elsewhere:
 ## PR 3. Entries API
 
 Goal: add, edit, delete and read entries by day over HTTP. `GET /entries` stays until PR 7, because the dashboard still uses it.
+
+Done when: entries can be added, edited, deleted and read by day over HTTP, by their patient only.
 
 In `packages/contracts/src/`:
 - `+ common/local-date.schema.ts`, `+ common/local-time.schema.ts`, `+ common/time-zone.schema.ts`: `YYYY-MM-DD`, `HH:mm` and zone names
@@ -62,7 +80,7 @@ In `packages/contracts/src/`:
 - `~ index.ts`: export the new folders
 
 In `apps/api/`:
-- `~ package.json`, `~ test/jest-int.json`: add `@repo/time`, and let Jest load `temporal-polyfill`. I tested this: Jest fails without it
+- `~ package.json`, `~ test/jest-int.json`: add `@repo/time`, and let Jest load `temporal-polyfill`. Jest fails without this
 - `~ src/entries/entries.controller.ts`: `POST`, `PUT` and `DELETE`
 - `~ src/entries/entries.service.ts`: the rules, and saving an entry with its symptoms in one transaction
 - `~ src/entries/entries.module.ts`: uses the symptoms module
@@ -73,24 +91,29 @@ In `apps/api/`:
 - `~ src/app.module.ts`: register both modules
 - `+ test/helpers.ts`: starting the app and signing in, moved out of the clinics test so every test can use it
 - `~ test/clinics.int-spec.ts`: uses those helpers
-- `+ test/entries.int-spec.ts`: each route's success, each broken rule, 403 for doctors and admins, and 404 for another patient's entry
+- `+ test/entries.int-spec.ts`: each route's success, an entry after midnight, each broken rule, 403 for doctors and admins, and 404 for another patient's entry
 
 Elsewhere:
 - `~ package-lock.json`: the link to `@repo/time`
+- `~ packages/database/prisma/schema.prisma`: its comment on `localDate` says a day starts at 4 am. No migration
 - `~ docs/api.md`, `~ README.md`, `~ docs/repo-layout.md`, `~ apps/api/README.md`, `~ packages/contracts/README.md`: new routes and folders
 
 ## PR 4. Demo data
 
 Goal: about 30 days of entries, sleep and doses for Rana, so the screens have something to show.
 
+Done when: after `npm run db:reset`, Rana has about 30 days of entries, sleep and doses, and the existing tests still pass.
+
 - `+ packages/database/prisma/seed-history.ts`: the 30 days. Kept apart because the tests rely on the small seed
-- `~ packages/database/prisma/seed-data.ts`: export its date helper and time zone
+- `~ packages/database/prisma/seed-data.ts`: export its date helper and time zone, and make the helper follow the 4 am rule
 - `~ packages/database/prisma/seed.ts`: load the history after the small seed
 - `~ docs/dev-walkthrough.md`, `~ docs/repo-layout.md`: what the seed now creates
 
 ## PR 5a. Move from Radix to Base UI
 
-Goal: the same pages on the component library the prototype uses, before any new screen is built. Mohammad builds this one.
+Goal: the same pages on the component library the prototype uses, before any new screen is built.
+
+Done when: every existing page works on Base UI, and no Radix package is left.
 
 In `apps/web/`:
 - `~ components.json`: `"style"` changes from `new-york` to `base-nova`, as in the prototype
@@ -107,7 +130,9 @@ Check every existing page in a real browser, because the new style changes sizes
 
 ## PR 5b. Shared layout
 
-Goal: one sidebar at every width, opened and closed by a burger button. Mohammad builds this one, following "The app shell" in the design. The diary and the members pages both use it.
+Goal: one sidebar at every width, opened and closed by a burger button. It follows "The app shell" in the design. The diary and the members pages both use it.
+
+Done when: the burger opens and closes the sidebar at every width, and every link leads to a page that exists.
 
 In `apps/web/`:
 - `+ components/app-shell/app-shell.tsx`: puts the sidebar, top bar and page together
@@ -124,6 +149,8 @@ In `apps/web/`:
 
 Goal: a patient opens the diary, sees a day and adds an entry.
 
+Done when: a patient can open any day up to today, read its entries, and add one with their own symptoms.
+
 In `apps/web/`:
 - `~ package.json`, `~ package-lock.json` (root): add `@repo/time`
 - `~ lib/api.ts`: send the clinic with writes, add `PUT` and `DELETE`, accept empty replies
@@ -131,6 +158,7 @@ In `apps/web/`:
 - `+ lib/moods.ts`: an icon for each mood
 - `~ lib/navigation.ts`: the Diary link
 - `+ hooks/use-diary-day.ts`: loads one day
+- `+ hooks/use-today.ts`: today's diary day, updated when the patient comes back to the page
 - `+ hooks/use-symptoms.ts`: loads the chips
 - `~ hooks/use-entries.ts`: saves an entry, then reloads the day
 - `+ app/(authenticated)/clinics/[clinicId]/diary/page.tsx`: the page and its role check
@@ -147,6 +175,8 @@ In `apps/web/`:
 - `~ docs/repo-layout.md` (root): the diary folder
 
 ## PR 7. Edit and delete entries, and remove the dashboard
+
+Done when: a patient can edit and delete entries and lands on the diary, and the dashboard and `GET /entries` are gone.
 
 In `apps/web/`:
 - `+ components/diary/entry-panel.tsx`: the side panel for editing
@@ -168,7 +198,9 @@ Removing `GET /entries`:
 
 ## PR 8. Sleep
 
-- `+ packages/time/src/sleep-period.ts`, `+ packages/time/test/sleep-period.test.ts`, `~ packages/time/src/index.ts`: two times and a wake day become a period and its length
+Done when: several sleep periods a day can be added, edited and deleted, and overlaps are refused.
+
+- `+ packages/time/src/sleep-period.ts`, `+ packages/time/test/sleep-period.test.ts`, `~ packages/time/src/index.ts`: two times and a wake date become a period and its length, without the 4 am rule
 
 In `packages/contracts/src/`:
 - `+ sleep/sleep-create.request.ts`, `+ sleep/sleep-update.request.ts`, `+ sleep/sleep.response.ts`, `+ sleep/index.ts`: the shapes
@@ -189,6 +221,8 @@ Docs: `~ docs/api.md`, `~ README.md`, `~ docs/repo-layout.md`, `~ apps/api/READM
 
 ## PR 9. Medications API
 
+Done when: medications can be added, changed, stopped and deleted over HTTP, following the design's rules for versions.
+
 - `+ packages/contracts/src/medications/`: `medication-create.request.ts`, `medication-update.request.ts`, `medication-stop.request.ts`, `medication.response.ts`, `index.ts`
 - `~ packages/contracts/src/index.ts`: export them
 
@@ -202,7 +236,9 @@ Docs: `~ docs/schema.md` (remove "not enforced yet", add the last-day rule), `~ 
 
 ## PR 10. Doses API
 
-- `+ packages/time/src/dose-time.ts`, `+ packages/time/test/dose-time.test.ts`, `~ packages/time/src/index.ts`: the 12-hour "next day" rule, and the nearest new time
+Done when: doses can be recorded, corrected and undone over HTTP, and a day lists what is due.
+
+- `+ packages/time/src/dose-time.ts`, `+ packages/time/test/dose-time.test.ts`, `~ packages/time/src/index.ts`: the nearest new time when a medication's times change, and whether a dose is more than 12 hours early
 - `+ packages/contracts/src/doses/`: `dose-due.request.ts`, `dose-when-needed.request.ts`, `dose-update.request.ts`, `dose.response.ts`, `index.ts`
 - `~ packages/contracts/src/diary/diary-day.response.ts`, `~ packages/contracts/src/index.ts`: due and when-needed doses join the day
 
@@ -210,23 +246,28 @@ In `apps/api/`:
 - `+ src/doses/doses.controller.ts`, `+ doses.service.ts`, `+ doses.module.ts`: record, correct and undo
 - `+ src/diary/due-doses.ts`, `+ src/diary/due-doses.spec.ts`: works out what's due on a day, crossover days included
 - `~ src/diary/diary.service.ts`, `~ src/app.module.ts`: include doses
-- `+ test/doses.int-spec.ts`: repeats, after midnight, when needed, and access
+- `+ test/doses.int-spec.ts`: repeats, after midnight, last night's dose after 4 am, when needed, and access
 
 Docs: `~ docs/api.md`, `~ README.md`, `~ docs/repo-layout.md`, `~ apps/api/README.md`, `~ packages/contracts/README.md`
 
 ## PR 11. Medications on the Day view
 
+Done when: a patient can do everything in PRs 9 and 10 from the Day view.
+
 In `apps/web/`:
 - `+ hooks/use-medications.ts`, `+ hooks/use-doses.ts`: the writes
 - `+ components/diary/medications-card.tsx`: "Due this day" and "When needed"
 - `+ components/diary/dose-row.tsx`: Taken, Skipped and Undo
-- `+ components/diary/dose-time-dialog.tsx`: the time, with the "Taken the next day" box that ticks itself
+- `+ components/diary/dose-time-dialog.tsx`: correcting the time a dose was taken
+- `+ components/diary/early-dose-dialog.tsx`: asks whether a very early dose was last night's
 - `+ components/diary/medication-dialog.tsx`: add and edit
 - `~ components/diary/day-view.tsx`: show the card
 - `~ test/fixtures.ts`, `+ test/medications-card.test.tsx`, `+ test/medication-dialog.test.tsx`: the behaviour above
 - `~ docs/repo-layout.md` (root): the new hooks
 
 ## PR 12. Calendar
+
+Done when: a month shows its entry counts, and a chosen day shows its summary and its entries, which can be edited there.
 
 - `+ packages/contracts/src/diary/diary-calendar.request.ts`, `+ diary-calendar.response.ts`, `~ diary/index.ts`: a month and its counts
 - `~ apps/api/src/diary/diary.controller.ts`, `~ apps/api/src/diary/diary.service.ts`: `GET /diary/calendar`
@@ -244,6 +285,8 @@ In `apps/web/`:
 Docs: `~ docs/api.md`, `~ README.md`, `~ docs/repo-layout.md`
 
 ## PR 13. Search
+
+Done when: a word, symptom or mood finds the entry, and opens it on its day.
 
 - `+ packages/contracts/src/diary/diary-search.request.ts`, `+ diary-search.response.ts`, `~ diary/index.ts`: words in, a page of entries out
 - `+ apps/api/src/diary/diary-search.service.ts`: every word must match a note, symptom or mood name
@@ -263,11 +306,11 @@ Docs: `~ docs/api.md`, `~ README.md`, `~ docs/repo-layout.md`
 
 - Lint, types, unit tests, format, build and integration tests, with the commands in the handover
 - Screens also in a real browser at phone and desktop width, because jsdom can't check layout
-- Size: PRs 3, 6 and 11 are the likeliest to pass 1000 lines. If one does, I stop and propose a split
+- Size: PRs 3, 6 and 11 are the likeliest to pass 1000 lines. If one does, split it
 
 ## Not touched
 
-- `schema.prisma`, the migrations and the scoped client: the diary needs no change to them. If I find it does, I stop and ask
+- `schema.prisma`, the migrations and the scoped client: the diary needs no change to them, apart from one comment in PR 3. If that turns out wrong, stop and agree the change first
 - Existing files in `components/ui/`, except in PR 5a
 
 If a file outside this list turns out to be needed, the rule at the top applies: the plan changes first.

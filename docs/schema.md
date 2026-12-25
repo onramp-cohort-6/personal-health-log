@@ -72,7 +72,7 @@ Links a doctor's membership to a patient's membership in the same clinic. A pati
 | ------------------------ | --------------------------------------------------- |
 | `clinicId`, `patientId`  | The tenant, and the owner: the patient's membership |
 | `occurredAt`             | The exact moment                                    |
-| `localDate`              | The calendar day the patient means                  |
+| `localDate`              | The diary day, which runs from 4 am to 4 am         |
 | `timeZone`               | The IANA zone they were in, such as `Asia/Beirut`   |
 | `mood`                   | 1 Rough to 5 Great. Optional                        |
 | `note`                   | Free text. Optional                                 |
@@ -83,6 +83,8 @@ A patient can have any number of entries per day. A patient at two clinics keeps
 An entry needs at least one of a mood, a note or a symptom. The service checks this **(not enforced yet)**: symptoms are in another table, so a `CHECK` cannot see them.
 
 **Why a day is stored as well as a moment.** An entry saved at 23:30 in Beirut is already the next day in Melbourne. If the day were worked out from `occurredAt`, entries would jump between days when the patient travels. `localDate` fixes the day when the entry is saved, and `timeZone` lets the screen show the time the patient saw. `Dose` works the same way.
+
+**A diary day runs from 4 am to 4 am** **(not enforced yet)**. An entry or dose at 00:20 on Monday belongs to Sunday, so `localDate` can be the day before the date in `occurredAt` or `takenAt`. Sleep is the exception: its `localDate` is the calendar date the patient woke up. [`diary-design.md`](design/diary-design.md) explains why.
 
 ### Symptom and EntrySymptom: what the patient felt
 
