@@ -90,7 +90,7 @@ An entry needs at least one of a mood, a note or a symptom. The service checks t
 `Symptom` is a list of names. `EntrySymptom` links one to an entry, with a `severity` from 1 (very mild) to 5 (very severe).
 
 - A symptom with no `clinicId` and no `patientId` is in the **library**, which every patient can pick from. With both, it is **one patient's own**. The database refuses a row with only one of them.
-- Names are unique per owner, ignoring case, so "Headache" and "headache" cannot split a count in two.
+- Names are unique per owner, ignoring case. The database does not compare a patient's own names with the library's, so the service must look in the library first. Otherwise a patient could add "headache" next to the library's "Headache" and split a count in two **(not enforced yet)**.
 - A symptom appears once per entry. Deleting the entry deletes its `EntrySymptom` rows.
 - An entry may use only library symptoms and the patient's own. The database does not check this, so the service must look the symptom up through the scoped client first **(not enforced yet)**.
 

@@ -37,7 +37,7 @@ npm run db:generate                    # Regenerate Prisma client
 
 ## Tests
 
-`npm run test:e2e` (from the repo root, services running) runs [`test/isolation.test.ts`](./test/isolation.test.ts) and [`test/diary.test.ts`](./test/diary.test.ts) against `phl_test`: they apply migrations, wipe and re-seed before each test, and prove the isolation rules and the diary's database rules.
+`npm run test:int` (from the repo root, services running) runs [`test/isolation.test.ts`](./test/isolation.test.ts) and [`test/diary.test.ts`](./test/diary.test.ts) against `phl_test`: they apply migrations, wipe and re-seed before each test, and prove the isolation rules and the diary's database rules.
 
 ## Conventions
 
