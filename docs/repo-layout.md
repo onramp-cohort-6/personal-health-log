@@ -77,6 +77,10 @@ personal-health-log/
 │   ├── setup.mjs                        # npm run setup: .env files, install, services, migrations, seed
 │   └── init-test-db.sql                 # Creates phl_test when the Postgres volume is new
 ├── docs/                                # Design docs and developer guides
+│   ├── design/                          # What we build and why, and the plan for it, written before the code
+│   ├── api.md                           # API reference
+│   ├── repo-layout.md                   # This file
+│   └── schema.md                        # The data model, its rules and the reasons
 ├── .github/
 │   ├── workflows/ci.yml                 # CI: lint, types, unit tests, format, build; then setup, dev and
 │   │                                    # e2e tests
