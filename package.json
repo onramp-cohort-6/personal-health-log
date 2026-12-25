@@ -9,7 +9,7 @@
     "lint:fix": "npm run lint:fix --workspace=api",
     "check-types": "turbo run check-types",
     "test": "turbo run test",
-    "test:e2e": "turbo run test:e2e",
+    "test:int": "turbo run test:int",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,md}\"",
     "services:init": "docker compose up -d --wait",

@@ -39,9 +39,10 @@ Clinic isolation is enforced in **one place**, the scoped client (`packages/data
 
 - It adds the active `clinicId` to queries on `Membership`, `CareAssignment` and `Entry`, and the owner rule to `Entry` (patient: own entries; doctor: entries of assigned patients who share; admin only: none).
 - The active clinic comes from `runWithScope` / `enterScope`. Queries on clinic models without a scope throw `ScopeError`. Operations the filter does not know throw.
-- **Feature code reads and writes clinic data only through the scoped client.** Never query a clinic model on `PrismaService` / `prisma` directly. The exceptions are the lookups that run before a clinic is known (`tenancy/auth-lookups.ts`), the seed and test helpers.
-- **The filter covers only the model a query starts from.** Models reached through `include`, a nested `select` or nested writes are not filtered. Never load entries that way; query `db.entry`.
-- A new clinic-owned model needs a `clinicId`, an entry in `CLINIC_MODELS` in the scoped client, and an isolation test.
+- **Feature code reads and writes clinic data only through the scoped client.** Never query a clinic model on `PrismaService` / `prisma` directly. The exceptions are the functions in `packages/database/src/tenancy/` that run before a clinic is known, the seed and test helpers.
+- **Relations to entries, memberships, assignments, sessions and sign-in links are refused** anywhere in a query on the scoped client. Query the model itself, for example `db.entry`.
+- **Raw SQL is refused on the scoped client**, because it would skip the clinic filter.
+- A new clinic-owned model needs a `clinicId`, an entry in `CLINIC_MODELS`, its own rule in `scopeFilter` (a model without one is refused), its owner fields in `PROTECTED_FIELDS`, any list relation to it in `GUARDED_RELATIONS`, and an isolation test.
 
 ### NestJS (`apps/api`)
 
@@ -54,7 +55,7 @@ Clinic isolation is enforced in **one place**, the scoped client (`packages/data
 - Async work goes through BullMQ. See `src/mail/` for the canonical pattern: constants → module → service → processor.
 - Errors: throw NestJS exceptions (`NotFoundException`, `UnauthorizedException`, `BadRequestException`). Don't return error envelopes.
 - Environment variables are validated at startup in `src/config/env.ts`. Add new ones there, in `env.d.ts`, in `.env.example`, and in `turbo.json`.
-- Tests: `*.spec.ts` next to the code (mock `PrismaService`), `test/*.e2e-spec.ts` for e2e against the seeded dev database. CI runs both.
+- Tests: `*.spec.ts` next to the code (mock `PrismaService`), `test/*.int-spec.ts` for integration tests over HTTP. They run against their own database (`phl_api_test`, re-seeded per run) and Redis database number, never against dev data. CI runs both.
 - Logging: every service uses NestJS's `Logger` (`private readonly logger = new Logger(MyService.name)`). **Never `console.log` in `apps/api/src/`.** `console.*` is fine in the seed script (`packages/database/prisma/seed.ts`) because it's a one-shot script, not the running server.
 
 ### Next.js (`apps/web`)
@@ -64,6 +65,7 @@ Clinic isolation is enforced in **one place**, the scoped client (`packages/data
 - Data fetching = SWR hooks under `hooks/`, one per resource. Type with `@repo/contracts` types. See `hooks/use-clinics.ts` for the pattern. Clinic-scoped requests send the `X-Clinic-Id` header.
 - API calls go through `lib/api.ts`. Errors become `ApiError` instances — catch in submit handlers and toast.
 - Forms = `react-hook-form` + `zodResolver(<schema from contracts>)`. See `app/login/page.tsx`.
+- Tests: `*.test.tsx` in `apps/web/test/`, with Vitest and React Testing Library. Render through `renderPage` from `test/render.tsx`, which fakes the API at `fetch`, so the real hooks run. Every screen needs its loading, empty, error and wrong-role states covered.
 - UI primitives live in `components/ui/` and come from shadcn. **Don't hand-edit them.** Use `npx shadcn@latest add <component>` or the shadcn MCP server (configured in `.mcp.json`).
 - Tailwind v4. Use the design tokens (`primary-base`, `primary-100`, `gray-*`, `error`) defined in `globals.css`.
 - Error / loading UX: `app/loading.tsx`, `app/error.tsx`, `app/not-found.tsx` provide global defaults. Add route-scoped versions under any segment (e.g., `app/(authenticated)/projects/error.tsx`) when a specific area needs different treatment.
@@ -77,9 +79,9 @@ Clinic isolation is enforced in **one place**, the scoped client (`packages/data
 - Rows that link two memberships use composite foreign keys on `(clinicId, id)`, so the database itself refuses a link across clinics.
 - A schema change updates `docs/schema.md` and `docs/schema-erd.md` in the same pull request.
 - Index every FK with `@@index([fkField])`, unless the field is already `@unique` or leads a composite index.
-- Never hand-edit migration SQL. Edit the schema, then run `npm run db:migrate -- --name <change>` (also regenerates the client).
+- Edit the schema, then run `npm run db:migrate -- --name <change>` (also regenerates the client). Add SQL by hand only for what Prisma cannot express, such as a `CHECK`: create the migration with `--create-only`, add the SQL, then apply it. Never edit a merged migration; CI refuses it.
 - Migrations and `prisma generate` are interactive — when scripting, always pass `--name <name>` explicitly to avoid hangs.
-- Isolation tests: `packages/database/test/isolation.test.ts`, run by `npm run test:e2e` against `phl_test` (wiped and re-seeded per test; migrations applied automatically). Every access rule needs one.
+- Isolation tests: `packages/database/test/isolation.test.ts`, run by `npm run test:int` against `phl_test` (wiped and re-seeded per test; migrations applied automatically). Every access rule needs one.
 
 ### Contracts (`packages/contracts`)
 
@@ -102,7 +104,7 @@ npm run check-types
 npm test
 npm run format:check
 npm run build
-npm run test:e2e     # needs npm run services:init
+npm run test:int     # needs npm run services:init
 ```
 
 Run those commands locally before pushing if you want a pre-flight check.
@@ -115,5 +117,5 @@ Run those commands locally before pushing if you want a pre-flight check.
 - Don't access Prisma directly from controllers — go through a service that uses `PrismaService`.
 - Don't query clinic models outside the scoped client.
 - Don't hand-edit files under `apps/web/components/ui/`.
-- Don't hand-edit migration SQL.
+- Don't edit a migration that is already merged.
 - Don't run `prisma migrate dev` without `--name` in scripts — it prompts and will hang.

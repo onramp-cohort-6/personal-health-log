@@ -13,8 +13,50 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Fast rules about the pull request itself, not the code
+  pr-hygiene:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      BASE: origin/${{ github.base_ref }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Merged migrations are unchanged
+        run: |
+          changed=$(git diff --name-only --diff-filter=MDR "$BASE...HEAD" -- packages/database/prisma/migrations)
+          if [ -n "$changed" ]; then
+            echo "::error::These migrations are already merged. Add a new one instead: $changed"
+            exit 1
+          fi
+
+      # Fails while fixup! commits are waiting to be squashed: that is intended.
+      # --no-merges skips the merge commit GitHub creates for the check.
+      - name: Conventional Commits
+        run: |
+          bad=$(git log --no-merges --format=%s "$BASE..HEAD" \
+            | grep -vE '^(feat|fix|perf|refactor|test|docs|ci|build|chore|revert)(\([a-z0-9-]+\))?!?: .+' || true)
+          if [ -n "$bad" ]; then
+            echo "::error::Rewrite these commit messages before merging"
+            echo "$bad"
+            exit 1
+          fi
+
+      - name: Pull request size
+        run: |
+          lines=$(git diff --numstat "$BASE...HEAD" -- . \
+            ':!package-lock.json' ':!*.md' ':!**/migrations/**' ':!apps/web/components/ui/**' \
+            | awk '{ s += $1 + $2 } END { print s + 0 }')
+          echo "Changed lines: $lines"
+          if [ "$lines" -gt 1000 ]; then echo "::error::Over 1,000 changed lines: split this pull request"; exit 1; fi
+          if [ "$lines" -gt 400 ]; then echo "::warning::Over 400 changed lines: say why in the description"; fi
+
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
 
@@ -40,6 +82,7 @@ jobs:
   # Follows the README quick start, so a broken first-run experience fails CI
   quick-start:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
 
@@ -59,5 +102,23 @@ jobs:
             echo "$url is up"
           done
 
-      - name: API e2e tests
-        run: npm run test:e2e
+      - name: Every schema change has a migration
+        run: npm run db:check-migrations --workspace=@repo/db
+
+      - name: Database and API integration tests
+        run: npm run test:int
+
+  # The only check branch protection needs to require, so jobs can be added or
+  # renamed without changing the repository settings
+  ci-passed:
+    if: always()
+    needs: [pr-hygiene, check, quick-start]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed or was skipped
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "$RESULTS"
+          echo "$RESULTS" | jq -e 'all(. == "success" or . == "skipped")'
