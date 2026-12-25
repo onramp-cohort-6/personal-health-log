@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { Prisma, type Role } from '../src/generated/prisma/client';
 import { prisma as basePrisma } from '../src/client';
-import { scopedClient } from '../src/tenancy/scoped-client';
+import { scopeFilter, scopedClient } from '../src/tenancy/scoped-client';
 import { runWithScope, ScopeError } from '../src/tenancy/scope';
 import { findActiveMembership } from '../src/tenancy/auth-lookups';
 import { resetAndSeed } from './reset';
@@ -528,5 +528,40 @@ describe('member lists', () => {
   it('patients see only their own assignments', async () => {
     const rows = await as('maya', 'cedar', () => db.careAssignment.findMany());
     expect(rows.every((r) => r.patientId === s.m['maya@cedar'])).toBe(true);
+  });
+});
+
+describe('raw SQL and models without a rule', () => {
+  it('refuses every raw query method, with or without a scope', async () => {
+    const attempts = [
+      () => db.$queryRaw`SELECT count(*) FROM entries`,
+      () => db.$queryRawUnsafe('SELECT count(*) FROM entries'),
+      () => db.$executeRaw`UPDATE entries SET note = 'x'`,
+      () => db.$executeRawUnsafe("UPDATE entries SET note = 'x'"),
+    ];
+    for (const attempt of attempts) {
+      await expect(attempt()).rejects.toBeInstanceOf(ScopeError);
+      await expect(as('nour', 'harbour', attempt)).rejects.toBeInstanceOf(
+        ScopeError,
+      );
+    }
+  });
+
+  it('refuses raw SQL inside a transaction', async () => {
+    const attempt = as('nour', 'harbour', () =>
+      db.$transaction((tx) => tx.$queryRaw`SELECT count(*) FROM memberships`),
+    );
+    await expect(attempt).rejects.toBeInstanceOf(ScopeError);
+  });
+
+  it('refuses a clinic model that has no access rule', () => {
+    const scope = {
+      clinicId: s.clinics.cedar,
+      membershipId: s.m['haddad@cedar']!,
+      roles: ['ADMIN' as const],
+    };
+    expect(() => scopeFilter('Medication', 'findMany', scope)).toThrow(
+      /no access rule/,
+    );
   });
 });
