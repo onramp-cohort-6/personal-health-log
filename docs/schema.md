@@ -46,6 +46,7 @@ One row per (user, clinic) pair. It answers two questions on every request: *is 
 - One membership per person per clinic. All of a person's roles at a clinic sit in that one row.
 - A user may belong to several clinics.
 - `PATIENT` cannot be combined with `DOCTOR` or `ADMIN` in the same clinic. The **database** refuses any other role set, through a `CHECK` constraint written in the migration because Prisma cannot express it. Across clinics there is no restriction.
+- Nobody moves between patient and staff at the same clinic later either **(not enforced yet)**. A patient who became a doctor or an admin would leave a diary behind that nobody can open. Someone who needs both uses a second account.
 
 **Why other tables point to the membership, not the user.** The membership row carries the clinic. Dr Saab's Cedar patients hang off his Cedar membership and his Harbour patients off his Harbour one, so they cannot mix.
 
@@ -106,7 +107,7 @@ An entry needs at least one of a mood, a note or a symptom. The service checks t
 | `replacesId`           | The version this one took over from. Empty for the first version   |
 
 - The patient creates and edits their own medications. Doctors and admins never see them.
-- Changing the dose or the times ends the row and adds a new version, linked by `replacesId` **(not enforced yet)**. Old doses then still point to the dose and times they were taken under. Correcting a spelling mistake edits the row.
+- Changing the dose or the times ends the row and adds a new version, linked by `replacesId` **(not enforced yet)**. Old doses then still point to the dose and times they were taken under. Correcting the name or the reason edits the row.
 - The new version starts on the day of the change, and the old one ends the day before. If a dose was already recorded that day, the old version ends on that day too, so both apply to it: a **crossover day** **(not enforced yet)**.
 - A version that started today and has no recorded doses is edited in place, because it cannot end before it starts.
 - The link is what lets a report group the versions of one medication. Matching by name would break on a corrected spelling, or on two medications with the same name.
@@ -131,15 +132,15 @@ An entry needs at least one of a mood, a note or a symptom. The service checks t
 
 ### SleepRecord: one period of sleep
 
-| Field             | Meaning                                  |
-| ----------------- | ---------------------------------------- |
-| `bedAt`, `wokeAt` | Bed time and wake time, as exact moments |
-| `localDate`       | The day the patient woke up              |
-| `timeZone`        | The IANA zone they were in               |
+| Field             | Meaning                                             |
+| ----------------- | --------------------------------------------------- |
+| `bedAt`, `wokeAt` | When they fell asleep and woke up, as exact moments |
+| `localDate`       | The day the patient woke up                         |
+| `timeZone`        | The IANA zone they were in                          |
 
 - A day can have several: a night, a nap, or a night in two parts. The times tell them apart, so there is no "nap" type.
 - A patient's periods cannot overlap. That also stops a double tap saving the same night twice.
-- Time slept is not stored: it is `wokeAt` minus `bedAt`, and a day's total is the sum of its periods. It counts time in bed, so it includes lying awake.
+- Time slept is not stored: it is `wokeAt` minus `bedAt`, and a day's total is the sum of its periods.
 
 ### Session and MagicLink: sign-in
 
