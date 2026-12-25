@@ -65,7 +65,9 @@ The top navigation bar is replaced by one sidebar, the same on desktop and phone
 
 The top bar keeps the clinic selector and the account menu. The sidebar shows only pages that exist: **Diary** for patients and **My patients** for doctors, who also keep **Clinics**. Reports joins when that feature is built.
 
-The repository already has the shadcn sidebar component, which supports this behaviour, so no new dependency is needed.
+It is built from shadcn's sidebar component, which supports this behaviour. The clinic's members pages will use the same layout.
+
+**Component library.** Before any new screen, the web app moves from Radix to Base UI, the library under shadcn's components. The prototype is built on it, so its code can be reused with fewer changes, and it is now shadcn's default.
 
 **Start page.** The diary is where a patient lands after choosing a clinic. The current patient dashboard is removed, along with `GET /entries`, until we build a real one: it is mostly placeholders, and its one real part, the entries list, moves to the diary.
 
@@ -293,7 +295,7 @@ flowchart TB
         time["3. Time helper"] --> entries
     end
     subgraph screens["Screens"]
-        shell["5. Sidebar"] --> day["6. Entries screen"]
+        shell["5. Base UI, then the shared layout"] --> day["6. Entries screen"]
         day --> sleep["7. Sleep"] --> meds["8. Medications and doses"]
         meds --> cal["9. Calendar"] --> search["10. Search"]
     end
@@ -307,7 +309,7 @@ flowchart TB
 | 2. Web test setup     | `npm test` runs a web test that renders a page through `renderPage`                                    |
 | 3. Time helper        | Its unit tests pass for time zones, clock changes and future times                                     |
 | 4. Entries API        | Entries can be added, edited, deleted and read by day over HTTP, by their patient only                 |
-| 5. Sidebar            | The burger opens and closes the sidebar at every width                                                 |
+| 5. Shared layout      | Existing pages work on Base UI, and the burger opens and closes the sidebar at every width             |
 | 6. Entries screen     | A patient can manage entries on any day up to today, and the diary replaces the dashboard              |
 | 7. Sleep              | Several periods a day can be added, edited and deleted, and overlaps are refused                       |
 | 8. Medications, doses | Doses can be recorded, corrected and undone, and medications changed, stopped and deleted              |
@@ -316,20 +318,22 @@ flowchart TB
 
 ## Alternatives considered and rejected
 
-| Alternative                                                               | Why we rejected it                                                                                                        |
-| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| A switch that lets a doctor read a patient's whole diary                  | It is all or nothing, and covers future entries too. Reports let the patient choose what to share, and with whom          |
-| One number of hours for a day's sleep, as in the prototype                | It cannot hold a nap or a broken night, or show when the patient slept                                                    |
-| Overwriting a medication when its dose or times change                    | Past doses would appear to have been taken under the new details                                                          |
-| Starting a medication change tomorrow if a dose is already recorded today | The patient may follow the new schedule today. A crossover day, left out of the figures, records what happened            |
-| A column for the moment a medication was stopped                          | It needs a migration and upkeep, to save at most one day of figures                                                       |
-| A bottom tab bar on phones, as in the prototype                           | It is a second navigation to build and keep in step. One sidebar works at every width                                     |
-| Adding entries in the side panel as well as on the page                   | It gives two ways to do the same thing on one screen. The panel is only for editing                                       |
-| Opening the Day view as soon as a day is chosen in the calendar           | Looking through several days would mean going back and forth                                                              |
-| Sleep icons or hours in the calendar grid                                 | They crowd the grid, most of all on a phone. Sleep is shown for the chosen day instead                                    |
-| Postgres text search for the first version                                | It needs raw SQL, which the scoped client refuses, and handles one language at a time, for a modest gain                  |
-| Writing our own time zone conversion                                      | Clock changes are easy to get wrong, and a tested library already handles them                                            |
-| `luxon`, `@date-fns/tz` or `@js-temporal/polyfill` for time zones         | They work, but the first two would stay in the code for good, and the third is over twice the size of `temporal-polyfill` |
-| Putting the time helper in `packages/contracts`                           | That package holds data shapes only                                                                                       |
+| Alternative                                                               | Why we rejected it                                                                                                               |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| A switch that lets a doctor read a patient's whole diary                  | It is all or nothing, and covers future entries too. Reports let the patient choose what to share, and with whom                 |
+| One number of hours for a day's sleep, as in the prototype                | It cannot hold a nap or a broken night, or show when the patient slept                                                           |
+| Overwriting a medication when its dose or times change                    | Past doses would appear to have been taken under the new details                                                                 |
+| Starting a medication change tomorrow if a dose is already recorded today | The patient may follow the new schedule today. A crossover day, left out of the figures, records what happened                   |
+| A column for the moment a medication was stopped                          | It needs a migration and upkeep, to save at most one day of figures                                                              |
+| A bottom tab bar on phones, as in the prototype                           | It is a second navigation to build and keep in step. One sidebar works at every width                                            |
+| Staying on Radix                                                          | It is still supported, but the prototype's code would need more rewriting, and moving later would mean changing every new screen |
+| Short page addresses such as `/diary`, as in the prototype                | A link would not say which clinic it belongs to, and could open the wrong one                                                    |
+| Adding entries in the side panel as well as on the page                   | It gives two ways to do the same thing on one screen. The panel is only for editing                                              |
+| Opening the Day view as soon as a day is chosen in the calendar           | Looking through several days would mean going back and forth                                                                     |
+| Sleep icons or hours in the calendar grid                                 | They crowd the grid, most of all on a phone. Sleep is shown for the chosen day instead                                           |
+| Postgres text search for the first version                                | It needs raw SQL, which the scoped client refuses, and handles one language at a time, for a modest gain                         |
+| Writing our own time zone conversion                                      | Clock changes are easy to get wrong, and a tested library already handles them                                                   |
+| `luxon`, `@date-fns/tz` or `@js-temporal/polyfill` for time zones         | They work, but the first two would stay in the code for good, and the third is over twice the size of `temporal-polyfill`        |
+| Putting the time helper in `packages/contracts`                           | That package holds data shapes only                                                                                              |
 
 Postponed ideas are not listed here, because we may still build them. [Making search better later](#making-search-better-later) covers search.

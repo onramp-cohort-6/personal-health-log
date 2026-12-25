@@ -1,6 +1,6 @@
 # Diary implementation plan: every file, step by step
 
-Builds what [`diary-design.md`](diary-design.md) describes. The schema step is done, apart from merging its two PRs.
+Builds what [`diary-design.md`](diary-design.md) describes. The schema step is done and merged.
 
 The design says what we build and why. This says in what order, and in which files.
 
@@ -10,11 +10,11 @@ The design says what we build and why. This says in what order, and in which fil
 - Each PR marks its own section as done.
 - Once the diary is built, it stays as the record of how. Later changes to the diary get a new section here, and finished sections aren't rewritten.
 
-**How I work:** one PR at a time. I leave the work uncommitted with test commands, you review and commit, then I start the next.
+**Who builds what:** Sam writes PR 1. Mohammad builds PRs 5a and 5b, and Sam reviews them. The AI assistant builds the rest with Sam, one PR at a time: it leaves the work uncommitted with test commands, Sam reviews and commits, then it starts the next. "I" in this plan is the assistant.
 
 **Key:** `+` new, `~` changed, `-` deleted. Paths start at the repo root unless a heading names a folder.
 
-**Order:** 1 and 2 can start now. 3 needs the schema, doctors and time helper PRs merged. 4 needs only the schema.
+**Order:** 1, 2 and 4 can start now. 3 needs 2. 5a needs 1, 5b needs 5a, and 6 needs 3 and 5b. From 6 on, each needs the one before, except that the two APIs (9 and 10) need no screens.
 
 ## PR 1. Web test setup
 
@@ -88,9 +88,26 @@ Goal: about 30 days of entries, sleep and doses for Rana, so the screens have so
 - `~ packages/database/prisma/seed.ts`: load the history after the small seed
 - `~ docs/dev-walkthrough.md`, `~ docs/repo-layout.md`: what the seed now creates
 
-## PR 5. Sidebar
+## PR 5a. Move from Radix to Base UI
 
-Goal: one sidebar at every width, opened and closed by a burger button.
+Goal: the same pages on the component library the prototype uses, before any new screen is built. Mohammad builds this one.
+
+In `apps/web/`:
+- `~ components.json`: `"style"` changes from `new-york` to `base-nova`, as in the prototype
+- `~ components/ui/`: `avatar`, `button`, `checkbox`, `dialog`, `dropdown-menu`, `label`, `menubar`, `select`, `separator`, `sheet`, `sidebar` and `tooltip`, the 12 files that use Radix. The shadcn command regenerates them, nobody edits them by hand
+- `~ components/ui/`: `card`, `input`, `skeleton`, `sonner` and `table`, regenerated too so the style matches
+- `~ package.json`, `~ package-lock.json` (root): add `@base-ui/react`, remove the 10 Radix packages
+- `~ app/not-found.tsx`, `~ components/no-access.tsx`: buttons that are links use `render` instead of `asChild`
+- `~ components/top-navbar.tsx`: only what's needed to keep it working, because 5b replaces it
+- `~ app/globals.css`: only if the new style needs it. Our colours stay
+- `~ test/setup.ts`: different browser stand-ins, if Base UI needs them
+- `~ README.md` (the web one): says Base UI instead of Radix
+
+Check every existing page in a real browser, because the new style changes sizes and spacing.
+
+## PR 5b. Shared layout
+
+Goal: one sidebar at every width, opened and closed by a burger button. Mohammad builds this one, following "The app shell" in the design. The diary and the members pages both use it.
 
 In `apps/web/`:
 - `+ components/app-shell/app-shell.tsx`: puts the sidebar, top bar and page together
@@ -105,6 +122,8 @@ In `apps/web/`:
 
 ## PR 6. Day view: read and add entries
 
+Goal: a patient opens the diary, sees a day and adds an entry.
+
 In `apps/web/`:
 - `~ package.json`, `~ package-lock.json` (root): add `@repo/time`
 - `~ lib/api.ts`: send the clinic with writes, add `PUT` and `DELETE`, accept empty replies
@@ -113,7 +132,7 @@ In `apps/web/`:
 - `~ lib/navigation.ts`: the Diary link
 - `+ hooks/use-diary-day.ts`: loads one day
 - `+ hooks/use-symptoms.ts`: loads the chips
-- `~ hooks/use-entries.ts`: saves an entry, then reloads the day. Also fixes its outdated comment
+- `~ hooks/use-entries.ts`: saves an entry, then reloads the day
 - `+ app/(authenticated)/clinics/[clinicId]/diary/page.tsx`: the page and its role check
 - `+ components/diary/diary-page.tsx`: the header, and the day taken from the address
 - `+ components/diary/day-view.tsx`: puts the day's cards in order
@@ -249,6 +268,6 @@ Docs: `~ docs/api.md`, `~ README.md`, `~ docs/repo-layout.md`
 ## Not touched
 
 - `schema.prisma`, the migrations and the scoped client: the diary needs no change to them. If I find it does, I stop and ask
-- Existing files in `components/ui/`
+- Existing files in `components/ui/`, except in PR 5a
 
 If a file outside this list turns out to be needed, the rule at the top applies: the plan changes first.
