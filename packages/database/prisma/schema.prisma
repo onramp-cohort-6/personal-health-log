@@ -92,12 +92,11 @@ model Membership {
 }
 
 model CareAssignment {
-  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  clinicId      String   @map("clinic_id") @db.Uuid
-  doctorId      String   @map("doctor_id") @db.Uuid
-  patientId     String   @map("patient_id") @db.Uuid
-  sharesEntries Boolean  @default(false) @map("shares_entries")
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  clinicId  String   @map("clinic_id") @db.Uuid
+  doctorId  String   @map("doctor_id") @db.Uuid
+  patientId String   @map("patient_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   clinic  Clinic     @relation(fields: [clinicId], references: [id])
   doctor  Membership @relation("AssignmentDoctor", fields: [clinicId, doctorId], references: [clinicId, id])

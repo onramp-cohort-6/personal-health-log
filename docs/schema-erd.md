@@ -51,7 +51,6 @@ erDiagram
         uuid clinicId FK
         uuid doctorId FK "Membership.id"
         uuid patientId FK "Membership.id"
-        boolean sharesEntries "default false"
         timestamptz createdAt
     }
     Entry {

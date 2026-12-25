@@ -2,6 +2,9 @@ name: CI
 
 on:
   pull_request:
+    # ready_for_review is not a default. It runs CI again on a stacked PR that
+    # was a draft until its target branch changed to main.
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
 

@@ -69,19 +69,18 @@ export async function seedDemoData(prisma: PrismaClient): Promise<SeedResult> {
     m[`${person}@${clinic}`] = row.id;
   }
 
-  const assignments: [string, string, keyof typeof clinics, boolean][] = [
-    ['saab@cedar', 'rana@cedar', 'cedar', false],
-    ['saab@harbour', 'karim@harbour', 'harbour', true],
-    ['saab@cedar', 'maya@cedar', 'cedar', true],
-    ['saab@harbour', 'maya@harbour', 'harbour', true],
+  const assignments: [string, string, keyof typeof clinics][] = [
+    ['saab@cedar', 'rana@cedar', 'cedar'],
+    ['saab@harbour', 'karim@harbour', 'harbour'],
+    ['saab@cedar', 'maya@cedar', 'cedar'],
+    ['saab@harbour', 'maya@harbour', 'harbour'],
   ];
-  for (const [doctor, patient, clinic, sharesEntries] of assignments) {
+  for (const [doctor, patient, clinic] of assignments) {
     await prisma.careAssignment.create({
       data: {
         clinicId: clinics[clinic],
         doctorId: m[doctor]!,
         patientId: m[patient]!,
-        sharesEntries,
       },
     });
   }

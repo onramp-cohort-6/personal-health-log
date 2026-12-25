@@ -2,11 +2,9 @@
 
 import { useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
-import type { PatientResponse } from '@repo/contracts';
 import { useClinics } from '@/hooks/use-clinics';
 import { usePatients } from '@/hooks/use-patients';
 import { formatDayMonth } from '@/lib/format';
-import { cn } from '@/lib/utils';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -20,26 +18,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-
-function SharingBadge({ patient }: { patient: PatientResponse }) {
-  const label = !patient.sharesEntries
-    ? 'Not sharing'
-    : patient.latestSharedEntryAt
-      ? 'Sharing'
-      : 'No entries';
-  return (
-    <span
-      className={cn(
-        'inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium',
-        patient.sharesEntries
-          ? 'bg-primary-100 text-primary-base'
-          : 'bg-secondary-200 text-gray-700',
-      )}
-    >
-      {label}
-    </span>
-  );
-}
 
 export default function PatientsPage() {
   const { clinicId } = useParams<{ clinicId: string }>();
@@ -76,7 +54,7 @@ export default function PatientsPage() {
       <div>
         <h1 className="text-3xl font-bold text-gray-900">My patients</h1>
         <p className="mt-1 text-sm text-gray-600">
-          {clinicName ?? 'Clinic'} · you see only what each patient has shared
+          {clinicName ?? 'Clinic'} · patients assigned to you
         </p>
       </div>
 
@@ -112,12 +90,6 @@ export default function PatientsPage() {
                   <TableHead className="text-xs font-normal text-gray-600">
                     Assigned
                   </TableHead>
-                  <TableHead className="text-xs font-normal text-gray-600">
-                    Latest shared entry
-                  </TableHead>
-                  <TableHead className="text-xs font-normal text-gray-600">
-                    Status
-                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -129,19 +101,11 @@ export default function PatientsPage() {
                     <TableCell className="text-gray-700">
                       Assigned {formatDayMonth(patient.assignedAt)}
                     </TableCell>
-                    <TableCell className="text-gray-700">
-                      {patient.latestSharedEntryAt
-                        ? formatDayMonth(patient.latestSharedEntryAt)
-                        : 'Nothing shared yet'}
-                    </TableCell>
-                    <TableCell>
-                      <SharingBadge patient={patient} />
-                    </TableCell>
                   </TableRow>
                 ))}
                 {shown?.length === 0 && (
                   <TableRow className="hover:bg-transparent">
-                    <TableCell colSpan={4} className="text-gray-600">
+                    <TableCell colSpan={2} className="text-gray-600">
                       No patients match “{search}”.
                     </TableCell>
                   </TableRow>

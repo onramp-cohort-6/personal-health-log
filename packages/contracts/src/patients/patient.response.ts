@@ -7,8 +7,5 @@ export const patientResponseSchema = z.object({
   id: z.uuid(),
   name: z.string(),
   assignedAt: dateSchema,
-  sharesEntries: z.boolean(),
-  /** When the newest entry the doctor can see happened; null if none is shared */
-  latestSharedEntryAt: dateSchema.nullable(),
 });
 export type PatientResponse = z.infer<typeof patientResponseSchema>;

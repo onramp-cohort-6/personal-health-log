@@ -4,7 +4,7 @@ import { ClinicScoped } from '../clinics';
 import { EntriesService } from './entries.service';
 
 @Controller('entries')
-@ClinicScoped()
+@ClinicScoped('PATIENT')
 export class EntriesController {
   constructor(private readonly entriesService: EntriesService) {}
 

@@ -12,7 +12,8 @@ const manrope = Manrope({
 
 export const metadata: Metadata = {
   title: 'Personal Health Log',
-  description: 'A health diary you share with your clinic',
+  description:
+    'A private health diary. You choose what to share with your doctor.',
 };
 
 export default function RootLayout({

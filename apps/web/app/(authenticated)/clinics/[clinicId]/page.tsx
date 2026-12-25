@@ -41,7 +41,7 @@ export default function ClinicDashboardPage() {
   const { memberships, isLoading: clinicsLoading } = useClinics();
   const membership = memberships?.find((m) => m.clinic.id === clinicId);
   const isPatient = membership?.roles.includes('PATIENT') ?? false;
-  // Fetch only for patients: for a doctor /entries returns patients' entries
+  // Ask the API only for patients: anyone else would get a 403
   const { entries, isLoading, error } = useEntries(isPatient ? clinicId : null);
 
   if (clinicsLoading || !user) {
