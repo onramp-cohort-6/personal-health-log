@@ -5,9 +5,8 @@ import type { EntryListResponse } from '@repo/contracts';
 import { clinicFetcher } from '@/lib/api';
 
 /**
- * The diary entries the signed-in user may see at one clinic: a patient's own
- * entries, or a doctor's assigned patients' shared entries. Pass null to skip
- * the request.
+ * The signed-in patient's own diary entries at one clinic. Pass null to skip
+ * the request: the API refuses anyone who is not a patient there.
  */
 export function useEntries(clinicId: string | null) {
   const { data, error, isLoading, mutate } = useSWR<
