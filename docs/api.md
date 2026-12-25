@@ -169,6 +169,8 @@ The clinics the caller can act in, with their roles at each. No clinic header.
 }
 ```
 
+`note` is `null` when the patient logged only a mood or symptoms.
+
 Newest first, without pages. Add pages before patients can create entries in the app.
 
 ## Adding a route

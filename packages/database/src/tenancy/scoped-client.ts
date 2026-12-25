@@ -9,6 +9,9 @@ import { requireScope, ScopeError, type Scope } from './scope';
  *   doctor  -> entries of patients assigned to them who share, and are not removed
  *   anyone else (admin only) -> nothing
  *
+ * The rest of the diary (symptoms, medications, doses, sleep) is for the
+ * patient who owns it only. Everyone can also read the symptom library.
+ *
  * Anything not on the operation lists below throws, so a new Prisma
  * operation is never silently unfiltered.
  */
@@ -17,6 +20,21 @@ const CLINIC_MODELS = new Set<string>([
   'Membership',
   'CareAssignment',
   'Entry',
+  'Symptom',
+  'EntrySymptom',
+  'Medication',
+  'Dose',
+  'SleepRecord',
+]);
+
+/** Models whose rows belong to one patient: only that patient writes them. */
+const PATIENT_MODELS = new Set<string>([
+  'Entry',
+  'Symptom',
+  'EntrySymptom',
+  'Medication',
+  'Dose',
+  'SleepRecord',
 ]);
 
 const FILTER_OPS = new Set([
@@ -43,7 +61,10 @@ const WRITE_OPS = new Set([
 ]);
 const DELETE_OPS = new Set(['delete', 'deleteMany']);
 
-/** Fields an update may never change: they decide a row's clinic and owner. */
+/**
+ * Fields an update may never change: they decide a row's clinic and owner, or
+ * which row it hangs off.
+ */
 const PROTECTED_FIELDS: Record<string, string[]> = {
   Membership: ['clinicId', 'clinic', 'userId', 'user'],
   CareAssignment: [
@@ -55,10 +76,29 @@ const PROTECTED_FIELDS: Record<string, string[]> = {
     'patient',
   ],
   Entry: ['clinicId', 'clinic', 'patientId', 'patient'],
+  Symptom: ['clinicId', 'clinic', 'patientId', 'patient'],
+  EntrySymptom: [
+    'clinicId',
+    'patientId',
+    'entryId',
+    'entry',
+    'symptomId',
+    'symptom',
+  ],
+  Medication: [
+    'clinicId',
+    'clinic',
+    'patientId',
+    'patient',
+    'replacesId',
+    'replaces',
+  ],
+  Dose: ['clinicId', 'patientId', 'medicationId', 'medication'],
+  SleepRecord: ['clinicId', 'clinic', 'patientId', 'patient'],
 };
 
-/** Matches no row: used when the caller has no right to any entry. */
-const NOTHING: Prisma.EntryWhereInput = { id: { in: [] } };
+/** Matches no row: used when the caller has no right to any of them. */
+const NOTHING = { id: { in: [] as string[] } };
 
 function entryOwnerFilter(
   scope: Scope,
@@ -80,6 +120,26 @@ function entryOwnerFilter(
     };
   }
   return NOTHING;
+}
+
+/** The patient's own rows, and nothing for anyone else. */
+function patientOnlyFilter(scope: Scope) {
+  return scope.roles.includes('PATIENT')
+    ? { patientId: scope.membershipId }
+    : NOTHING;
+}
+
+/**
+ * Reads also cover the library, which belongs to no clinic. That is why this
+ * rule sets clinicId itself instead of using the one added to every model.
+ */
+function symptomFilter(
+  scope: Scope,
+  operation: string,
+): Prisma.SymptomWhereInput {
+  const own = { AND: [{ clinicId: scope.clinicId }, patientOnlyFilter(scope)] };
+  if (WRITE_OPS.has(operation)) return own;
+  return { OR: [{ clinicId: null, patientId: null }, own] };
 }
 
 function careAssignmentWriteFilter(
@@ -144,6 +204,17 @@ export function scopeFilter(
   if (model === 'Entry') {
     return { AND: [base, entryOwnerFilter(scope, operation)] };
   }
+  if (model === 'Symptom') {
+    return symptomFilter(scope, operation) as Record<string, unknown>;
+  }
+  if (
+    model === 'EntrySymptom' ||
+    model === 'Medication' ||
+    model === 'Dose' ||
+    model === 'SleepRecord'
+  ) {
+    return { AND: [base, patientOnlyFilter(scope)] };
+  }
   if (model === 'CareAssignment' && WRITE_OPS.has(operation)) {
     return { AND: [base, careAssignmentWriteFilter(scope, operation)] };
   }
@@ -165,7 +236,7 @@ export function scopeFilter(
   );
 }
 
-/** Set clinicId (and patientId for entries) on a new row; refuse conflicting values. */
+/** Set clinicId (and patientId for a patient's rows) on a new row; refuse conflicting values. */
 function scopeData(model: string, data: Record<string, unknown>, scope: Scope) {
   if (data.clinicId !== undefined && data.clinicId !== scope.clinicId) {
     throw new ScopeError(
@@ -173,12 +244,12 @@ function scopeData(model: string, data: Record<string, unknown>, scope: Scope) {
     );
   }
   const scoped: Record<string, unknown> = { ...data, clinicId: scope.clinicId };
-  if (model === 'Entry') {
+  if (PATIENT_MODELS.has(model)) {
     if (!scope.roles.includes('PATIENT')) {
-      throw new ScopeError('Only patients can create entries.');
+      throw new ScopeError(`${model}: only patients can create one.`);
     }
     if (data.patientId !== undefined && data.patientId !== scope.membershipId) {
-      throw new ScopeError('Entry: patientId must be the acting patient.');
+      throw new ScopeError(`${model}: patientId must be the acting patient.`);
     }
     scoped.patientId = scope.membershipId;
   }
@@ -232,6 +303,9 @@ const UNIQUE_OPS = new Set([
  * does not filter nested relations, so these rows are only reachable through
  * their own model (db.entry, db.membership, db.careAssignment), where the
  * rules apply. Sessions and sign-in links are never reachable.
+ *
+ * replacedBy leads to a single row, but naming it when creating a medication
+ * could attach, and so take over, another patient's medication.
  */
 const GUARDED_RELATIONS = new Set([
   'entries',
@@ -239,6 +313,12 @@ const GUARDED_RELATIONS = new Set([
   'careAssignments',
   'doctorAssignments',
   'patientAssignments',
+  'symptoms',
+  'customSymptoms',
+  'medications',
+  'replacedBy',
+  'doses',
+  'sleepRecords',
   'sessions',
   'magicLinks',
 ]);

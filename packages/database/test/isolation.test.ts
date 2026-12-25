@@ -48,7 +48,14 @@ async function as<T>(
   );
 }
 
-const notes = (rows: { note: string }[]) => rows.map((r) => r.note).sort();
+const notes = (rows: { note: string | null }[]) =>
+  rows.map((r) => r.note).sort();
+
+/** The day and zone every diary row needs. */
+const TODAY = {
+  localDate: new Date('2026-12-25T00:00:00Z'),
+  timeZone: 'Asia/Beirut',
+};
 
 describe('patients', () => {
   it('see only their own entries', async () => {
@@ -59,7 +66,11 @@ describe('patients', () => {
   it('create entries owned by themselves in the active clinic', async () => {
     const created = await as('rana', 'cedar', () =>
       db.entry.create({
-        data: { note: 'Better today.', occurredAt: new Date() } as any,
+        data: {
+          note: 'Better today.',
+          occurredAt: new Date(),
+          ...TODAY,
+        } as any,
       }),
     );
     expect(created.patientId).toBe(s.m['rana@cedar']);
@@ -185,6 +196,7 @@ describe('the scoped client', () => {
           clinicId: s.clinics.harbour,
           note: 'x',
           occurredAt: new Date(),
+          ...TODAY,
         } as any,
       }),
     );
@@ -560,7 +572,7 @@ describe('raw SQL and models without a rule', () => {
       membershipId: s.m['haddad@cedar']!,
       roles: ['ADMIN' as const],
     };
-    expect(() => scopeFilter('Medication', 'findMany', scope)).toThrow(
+    expect(() => scopeFilter('Unlisted', 'findMany', scope)).toThrow(
       /no access rule/,
     );
   });

@@ -17,6 +17,16 @@ const PEOPLE = {
 
 type Person = keyof typeof PEOPLE;
 
+/** The time zone every demo patient lives in. */
+const TIME_ZONE = 'Asia/Beirut';
+
+/** The calendar day of a moment in a time zone, as Prisma expects a date column. */
+function localDateOf(moment: Date, timeZone: string): Date {
+  // en-CA writes dates as YYYY-MM-DD
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone }).format(moment);
+  return new Date(`${day}T00:00:00Z`);
+}
+
 export interface SeedResult {
   clinics: { cedar: string; harbour: string };
   users: Record<Person, string>;
@@ -93,12 +103,15 @@ export async function seedDemoData(prisma: PrismaClient): Promise<SeedResult> {
     ],
   ];
   const entries: Record<string, string> = {};
+  const now = new Date();
   for (const [key, patient, clinic, note] of entryRows) {
     const e = await prisma.entry.create({
       data: {
         clinicId: clinics[clinic],
         patientId: m[patient]!,
-        occurredAt: new Date(),
+        occurredAt: now,
+        localDate: localDateOf(now, TIME_ZONE),
+        timeZone: TIME_ZONE,
         note,
       },
     });

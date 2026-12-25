@@ -153,7 +153,7 @@ Before the first test, `test/global-setup.ts` applies the migrations to `phl_tes
 const rows = await as('saab', 'harbour', () => db.entry.findMany());
 ```
 
-`as()` does what the API does on each request (in `ClinicScopeGuard`): it calls `findActiveMembership(prisma, user, clinic)` (no membership, or a removed one, means refused) and runs the code inside `runWithScope({ clinicId, membershipId, roles })`. Inside that scope, queries through `db` are filtered by the clinic, and entry queries also by the owner rule. Note that `db.entry.findMany()` has no `where`: the filter adds it.
+`as()` does what the API does on each request (in `ClinicScopeGuard`): it calls `findActiveMembership(prisma, user, clinic)` (no membership, or a removed one, means refused) and runs the code inside `runWithScope({ clinicId, membershipId, roles })`. Inside that scope, queries through `db` are filtered by the clinic and by the person's role. Note that `db.entry.findMany()` has no `where`: the filter adds it.
 
 ### What each test proves
 
@@ -184,15 +184,20 @@ npx vitest                                  # watch mode: re-runs on every file 
 
 ### Prove the tests catch mistakes
 
-In `packages/database/src/tenancy/scoped-client.ts`, find:
+In `scopeFilter()` in `packages/database/src/tenancy/scoped-client.ts`, find the line that adds the owner rule to entries:
 
 ```ts
-return model === 'Entry'
-  ? { AND: [base, entryOwnerFilter(scope, operation)] }
-  : base;
+return { AND: [base, entryOwnerFilter(scope, operation)] };
 ```
 
-Change it to `return base;` (clinic filter only, no owner rule) and run `npm run test:e2e`. Seven tests fail: every patient, doctor and admin rule. Undo the change and they pass again. This is the check that matters: a test suite that cannot fail proves nothing.
+Change it to `return base;` (clinic filter only, no owner rule) and run the database tests:
+
+```bash
+cd packages/database
+npx vitest run
+```
+
+The tests for who can read and change entries fail, for patients, doctors and admins. Undo the change and they pass again. This is the check that matters: a test suite that cannot fail proves nothing.
 
 ### One lesson already learned
 

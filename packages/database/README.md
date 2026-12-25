@@ -28,15 +28,16 @@ npm run db:generate                    # Regenerate Prisma client
 
 - **Identity and clinics:** `User`, `Clinic`, `Membership` (a user's roles at one clinic)
 - **Clinic data:** `CareAssignment` (doctor ↔ patient, with the patient's share switch), `Entry` (diary entries)
+- **The rest of the diary:** `Symptom`, `EntrySymptom`, `Medication`, `Dose`, `SleepRecord`
 - **Sign-in:** `Session`, `MagicLink`
 
 ## Clinic scope
 
-[`src/tenancy/`](./src/tenancy/) is the central filter. `scopedClient(prisma)` wraps a client so queries on `Membership`, `CareAssignment` and `Entry` are limited to the clinic set by `runWithScope` / `enterScope`, and `Entry` also to the caller's owner rule. Models loaded through `include` or a nested `select` are not filtered. `auth-lookups.ts` holds the lookups that run before a clinic is known.
+[`src/tenancy/`](./src/tenancy/) is the central filter. `scopedClient(prisma)` wraps a client so every query is limited to the clinic set by `runWithScope` / `enterScope` and to what the caller's role allows (rules: [`docs/schema.md`](../../docs/schema.md#who-can-see-what)). Query each clinic model directly, not through `include` or a nested `select` on another model. `auth-lookups.ts` holds the lookups that run before a clinic is known.
 
 ## Tests
 
-`npm run test:e2e` (from the repo root, services running) runs [`test/isolation.test.ts`](./test/isolation.test.ts) against `phl_test`: it applies migrations, wipes and re-seeds before each test, and proves the isolation rules.
+`npm run test:int` (from the repo root, services running) runs [`test/isolation.test.ts`](./test/isolation.test.ts) and [`test/diary.test.ts`](./test/diary.test.ts) against `phl_test`: they apply migrations, wipe and re-seed before each test, and prove the isolation rules and the diary's database rules.
 
 ## Conventions
 

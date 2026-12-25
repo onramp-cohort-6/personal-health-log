@@ -48,8 +48,8 @@ personal-health-log/
 ├── packages/
 │   ├── database/                        # @repo/db: schema, migrations, seed, clinic scope, isolation tests
 │   │   ├── prisma/
-│   │   │   ├── schema.prisma            # The schema: User, Clinic, Membership, CareAssignment, Entry,
-│   │   │   │                            # Session, MagicLink
+│   │   │   ├── schema.prisma            # The schema: clinics and members, the patient's diary,
+│   │   │   │                            # sign-in
 │   │   │   ├── migrations/              # SQL migrations, applied in order, never edited after merge
 │   │   │   ├── seed.ts                  # npm run db:seed: loads the demo data unless clinics exist
 │   │   │   └── seed-data.ts             # Demo data: two clinics, six people, assignments and entries
@@ -58,10 +58,11 @@ personal-health-log/
 │   │   │   ├── index.ts                 # What @repo/db exports
 │   │   │   └── tenancy/                 # Clinic isolation, enforced in one place
 │   │   │       ├── scope.ts             # The request scope (clinic, membership, roles) in AsyncLocalStorage
-│   │   │       ├── scoped-client.ts     # Prisma extension: clinic filter on queries, owner rule on entries
+│   │   │       ├── scoped-client.ts     # Prisma extension: clinic filter on queries, owner rule on the diary
 │   │   │       └── auth-lookups.ts      # Membership lookups that run before a clinic is known
 │   │   ├── test/
 │   │   │   ├── isolation.test.ts        # Proves the isolation rules against phl_test
+│   │   │   ├── diary.test.ts            # The same for the diary tables, and the rules in the database
 │   │   │   ├── global-setup.ts          # Applies migrations to phl_test before the tests
 │   │   │   ├── env.ts                   # Points Prisma at phl_test
 │   │   │   └── reset.ts                 # Empties the tables and re-seeds before each test

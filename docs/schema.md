@@ -2,7 +2,7 @@
 
 The design behind the database: what each table is for, who can see what, and why it is built this way. [`schema.prisma`](../packages/database/prisma/schema.prisma) is the source of truth for fields and types; the diagram is in [`schema-erd.md`](schema-erd.md).
 
-The schema is small on purpose: five tables that every later feature depends on, plus two for sign-in. Rules marked **(not enforced yet)** are agreed design with no code behind them, because the routes that need them do not exist.
+The schema has three parts: clinics and who belongs to them, the patient's diary, and sign-in. Rules marked **(not enforced yet)** are agreed design with no code behind them, because the routes that need them do not exist.
 
 ## The tables
 
@@ -11,14 +11,17 @@ User ──< Membership >── Clinic
  │            │
  │            ├──< CareAssignment.doctorId
  │            ├──< CareAssignment.patientId
- │            └──< Entry.patientId
+ │            ├──< Entry.patientId ──< EntrySymptom >── Symptom
+ │            ├──< Symptom.patientId (a patient's own symptoms)
+ │            ├──< Medication.patientId ──< Dose
+ │            └──< SleepRecord.patientId
  ├──< Session
  └──< MagicLink
 
 ──<  means "one to many" (one membership, many assignments or entries)
 ```
 
-`CareAssignment` and `Entry` name people by `Membership`, never by `User`. Both also carry `clinicId`.
+Clinic tables name people by `Membership`, never by `User`, and carry `clinicId`. The one exception is a library symptom, which belongs to no clinic.
 
 ### User: who a person is
 
@@ -42,7 +45,7 @@ One row per (user, clinic) pair. It answers two questions on every request: *is 
 
 - One membership per person per clinic. All of a person's roles at a clinic sit in that one row.
 - A user may belong to several clinics.
-- `PATIENT` cannot be combined with `DOCTOR` or `ADMIN` in the same clinic **(not enforced yet)**. Across clinics there is no restriction.
+- `PATIENT` cannot be combined with `DOCTOR` or `ADMIN` in the same clinic. The **database** refuses any other role set, through a `CHECK` constraint written in the migration because Prisma cannot express it. Across clinics there is no restriction.
 
 **Why other tables point to the membership, not the user.** The membership row carries the clinic. Dr Saab's Cedar patients hang off his Cedar membership and his Harbour patients off his Harbour one, so they cannot mix.
 
@@ -59,22 +62,83 @@ Links a doctor's membership to a patient's membership in the same clinic. A pati
 
 - One row per doctor and patient in a clinic.
 - The **database** refuses a row that links two clinics, through composite foreign keys (listed in the ERD).
-- The database cannot check roles. That `doctorId` is a doctor and `patientId` a patient is a service check **(not enforced yet)**.
-- Admins create and end assignments; only the patient changes `sharesEntries` **(not enforced yet)**. There are no routes for either, and the scoped client lets any member of the clinic write assignments.
+- The database does not check the roles of the two members. That `doctorId` is a doctor and `patientId` a patient is a service check **(not enforced yet)**.
+- Admins create and end assignments; only the patient changes `sharesEntries`. A new assignment always starts unshared. The scoped client enforces all of this, but there are no routes for it yet.
 - Sharing is a live view, not a copy: turning it off hides the entries again.
 - Ending an assignment deletes the row, and the share with it. No history is kept.
 
-### Entry: a diary entry
+### Entry: one moment in the diary
 
-| Field | Meaning |
-| --- | --- |
-| `clinicId` | The tenant |
-| `patientId` | The owner: the patient's membership |
-| `occurredAt` | When it happened |
-| `note` | Free text |
-| `createdAt`, `updatedAt` | |
+| Field                    | Meaning                                             |
+| ------------------------ | --------------------------------------------------- |
+| `clinicId`, `patientId`  | The tenant, and the owner: the patient's membership |
+| `occurredAt`             | The exact moment                                    |
+| `localDate`              | The calendar day the patient means                  |
+| `timeZone`               | The IANA zone they were in, such as `Asia/Beirut`   |
+| `mood`                   | 1 Rough to 5 Great. Optional                        |
+| `note`                   | Free text. Optional                                 |
+| `createdAt`, `updatedAt` |                                                     |
 
 A patient can have any number of entries per day. A patient at two clinics keeps two separate diaries.
+
+An entry needs at least one of a mood, a note or a symptom. The service checks this **(not enforced yet)**: symptoms are in another table, so a `CHECK` cannot see them.
+
+**Why a day is stored as well as a moment.** An entry saved at 23:30 in Beirut is already the next day in Melbourne. If the day were worked out from `occurredAt`, entries would jump between days when the patient travels. `localDate` fixes the day when the entry is saved, and `timeZone` lets the screen show the time the patient saw. `Dose` works the same way.
+
+### Symptom and EntrySymptom: what the patient felt
+
+`Symptom` is a list of names. `EntrySymptom` links one to an entry, with a `severity` from 1 (very mild) to 5 (very severe).
+
+- A symptom with no `clinicId` and no `patientId` is in the **library**, which every patient can pick from. With both, it is **one patient's own**. The database refuses a row with only one of them.
+- Names are unique per owner, ignoring case. The database does not compare a patient's own names with the library's, so the service must look in the library first. Otherwise a patient could add "headache" next to the library's "Headache" and split a count in two **(not enforced yet)**.
+- A symptom appears once per entry. Deleting the entry deletes its `EntrySymptom` rows.
+- An entry may use only library symptoms and the patient's own. The database does not check this, so the service must look the symptom up through the scoped client first **(not enforced yet)**.
+
+### Medication: what the patient takes
+
+| Field                  | Meaning                                                            |
+| ---------------------- | ------------------------------------------------------------------ |
+| `name`, `dose`         | As the patient writes them: "Propranolol", "40 mg"                 |
+| `times`                | Local times it is due each day, `HH:mm`. Empty means "when needed" |
+| `reason`               | What a when-needed medication is for                               |
+| `startedOn`, `endedOn` | The first and last day it applies. No `endedOn` means current      |
+| `replacesId`           | The version this one took over from. Empty for the first version   |
+
+- The patient creates and edits their own medications. Doctors and admins never see them.
+- Changing the dose or the times ends the row and adds a new version, linked by `replacesId` **(not enforced yet)**. Old doses then still point to the dose and times they were taken under. Correcting a spelling mistake edits the row.
+- The new version starts on the day of the change, and the old one ends the day before. If a dose was already recorded that day, the old version ends on that day too, so both apply to it: a **crossover day** **(not enforced yet)**.
+- A version that started today and has no recorded doses is edited in place, because it cannot end before it starts.
+- The link is what lets a report group the versions of one medication. Matching by name would break on a corrected spelling, or on two medications with the same name.
+- A medication with recorded doses cannot be deleted, only ended.
+
+### Dose: what happened to one dose
+
+| Field                 | Meaning                                                                |
+| --------------------- | ---------------------------------------------------------------------- |
+| `medicationId`        | Which medication, and so which dose and schedule                       |
+| `localDate`           | The day it was due. For a when-needed dose, the day it was taken       |
+| `scheduledTime`       | Which of the medication's `times`. Empty for a when-needed dose        |
+| `status`              | `TAKEN` or `SKIPPED`                                                   |
+| `takenAt`, `timeZone` | The exact moment it was taken, and the zone. No `takenAt` when skipped |
+
+- **No row means "not recorded".** Due doses are worked out from `Medication.times` for each day, not created in advance. "Undo" deletes the row.
+- Each due dose has at most one row, so a double tap cannot record it twice. When-needed doses have no limit.
+- "Late" is not stored: it is the gap between `scheduledTime` and `takenAt`.
+- Figures are worked out day by day, against the version that applied on that day. A due dose counts as "not recorded" only once its time has passed.
+- A crossover day is left out of that medication's taken, skipped and not recorded figures, and a report says so. Its doses stay in the diary. When-needed doses are only counted, never due, so they always count.
+- Doses are separate from entries. A day's screen shows both by `localDate`.
+
+### SleepRecord: one period of sleep
+
+| Field             | Meaning                                  |
+| ----------------- | ---------------------------------------- |
+| `bedAt`, `wokeAt` | Bed time and wake time, as exact moments |
+| `localDate`       | The day the patient woke up              |
+| `timeZone`        | The IANA zone they were in               |
+
+- A day can have several: a night, a nap, or a night in two parts. The times tell them apart, so there is no "nap" type.
+- A patient's periods cannot overlap. That also stops a double tap saving the same night twice.
+- Time slept is not stored: it is `wokeAt` minus `bedAt`, and a day's total is the sum of its periods. It counts time in bed, so it includes lying awake.
 
 ### Session and MagicLink: sign-in
 
@@ -84,14 +148,16 @@ There are no passwords. A `MagicLink` is a one-time token emailed to the user, v
 
 Rights come from the roles on the active membership.
 
-| Who | Entries | Assignments |
-| --- | --- | --- |
-| Patient | Create, read, edit and delete their own, in the active clinic | See their doctors' names; turn `sharesEntries` on or off |
-| Doctor | Read entries of patients assigned to them **and** sharing. Never write | See their assigned patients and whether each shares |
-| Admin | None. Admins never read clinical content | Create and end assignments |
-| Doctor and admin | The doctor rights, nothing more | Both sets of rights |
+| Who              | Entries                                                                 | Assignments                                                                      | Members                                                         |
+| ---------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Patient          | Create, read, edit and delete their own, in the active clinic           | See their own; turn `sharesEntries` on or off                                    | See themselves and their doctors                                |
+| Doctor           | Read entries of patients assigned to them **and** sharing. Never write. | See their own, except those of removed patients, and whether each patient shares | See themselves and their assigned patients, except removed ones |
+| Admin            | None. Admins never read clinical content.                               | See all; create and end them                                                     | See all; add, change and remove them                            |
+| Doctor and admin | The doctor rights, nothing more                                         | Both sets of rights                                                              | Both sets of rights                                             |
 
-The entries column is enforced by the scoped client. Of the assignments column, only the doctor's patient list exists.
+Symptoms, medications, doses and sleep are private to the patient: create, read, edit and delete their own in the active clinic, and nobody else sees them. Library symptoms are read-only for everyone. Doctors are meant to see only reports the patient shares. The doctor's access to entries through `sharesEntries` predates that decision, and is removed before the diary is built.
+
+The scoped client enforces all of this. Today's routes only read: a patient's or doctor's entries, and a doctor's patient list. Nobody can change a row's clinic or owner (the user of a membership, the doctor and patient of an assignment, the patient of an entry).
 
 Anything the caller cannot see should answer 404, the same as something that does not exist.
 
@@ -100,9 +166,13 @@ Anything the caller cannot see should answer 404, the same as something that doe
 1. **Authentication.** The session cookie gives the user, not a clinic.
 2. **Clinic resolution.** The client sends `X-Clinic-Id`. The server loads the user's active membership there; no membership, or a removed one, is a 403. Roles come from this membership, never from the client.
 3. **Scope.** `{ clinicId, membershipId, roles }` is stored for the request in `AsyncLocalStorage`.
-4. **Central filter.** The scoped client adds `clinicId` to queries on `Membership`, `CareAssignment` and `Entry`, and the owner rule to `Entry`. With no scope, the query throws rather than running unfiltered.
+4. **Central filter.** The scoped client adds `clinicId` to every query on a clinic table, plus the role rules above. Library symptoms, which have no clinic, are the one exception. `Clinic` is read-only and limited to the active clinic. With no scope, the query throws rather than running unfiltered. A clinic model with no rule of its own throws too, so a new table is never readable by default.
 
-**Limit of the filter.** It covers the model a query starts from, not models reached through `include`, a nested `select` or nested writes. `db.membership.findMany({ include: { entries: true } })` returns entries without the owner rule, even to an admin. Always read and write entries through `db.entry`.
+**Relations.** Prisma does not filter nested relations, so the scoped client throws if a query names one that leads to diary rows, memberships, assignments, sessions or sign-in links, anywhere in its arguments. `db.membership.findMany({ include: { entries: true } })` is refused; use `db.entry`. Relations to a single row (`clinic`, `user`, `doctor`, `patient`) are still allowed, and are not filtered.
+
+**Models outside a clinic.** The scoped client refuses any model it does not list as a clinic model, such as `User`, `Session` and `MagicLink`. The API reads those three through the plain client.
+
+**Raw SQL.** `$queryRaw`, `$executeRaw` and their unsafe forms are refused on the scoped client, because the filter cannot reach inside SQL.
 
 The one query without a clinic is "list my memberships", for the clinic picker. A doctor at two clinics sees one clinic at a time.
 
@@ -116,21 +186,49 @@ Removing someone from a clinic is a **soft delete**: set `removedAt` on their me
 | Patient | Kept, but hidden from doctors | Kept, hidden from everyone |
 | Last active admin | Refused: a clinic keeps at least one active admin **(not enforced yet)** | Not applicable |
 
-Foreign keys between clinic tables are `RESTRICT`, so deleting a membership that still has data fails instead of wiping a diary. Sessions and magic links are deleted with their user.
+Foreign keys between clinic tables are `RESTRICT`, so deleting a membership that still has data fails instead of wiping a diary. The one exception is `EntrySymptom`, which is part of its entry and is deleted with it. Sessions and magic links are deleted with their user.
+
+A patient who deletes an entry deletes it for good, with its symptoms. There is no hidden copy to restore: an entry is quick to add again. A report will keep its own copy of what it shows, so deleting an entry will not change a report already shared.
 
 ## Extending the schema
 
-Every new table with patient data follows the `Entry` pattern: it carries `clinicId` and `patientId`, with a composite foreign key to `Membership`. It also needs an entry in `CLINIC_MODELS` in the scoped client, an owner rule there (today only `Entry` has one), and an isolation test.
+Every new table with patient data follows the `Entry` pattern: it carries `clinicId` and `patientId`, with a composite foreign key to `Membership`. A table that hangs off another patient table points to that parent on `(clinicId, patientId, id)` instead, as `EntrySymptom` and `Dose` do. The parent already points to the membership, and the database then refuses a child whose owner differs from its parent's. It also needs an entry in `CLINIC_MODELS` in the scoped client, its own rule in `scopeFilter` (a model without one is refused), its clinic and owner fields in `PROTECTED_FIELDS`, any list relation to it in `GUARDED_RELATIONS`, and an isolation test.
+
+### Rules the migration adds
+
+Prisma cannot express these, so they are written by hand in the migration SQL, like the role check on `memberships`:
+
+| Table            | Rule                                                                                                    |
+| ---------------- | ------------------------------------------------------------------------------------------------------- |
+| `entries`        | `mood` is 1 to 5                                                                                        |
+| `entry_symptoms` | `severity` is 1 to 5                                                                                    |
+| `sleep_records`  | `woke_at` is after `bed_at`, by 24 hours at most                                                        |
+| `sleep_records`  | No overlapping periods for one patient: an exclusion constraint, which needs the `btree_gist` extension |
+| `medications`    | `times` is not null; `ended_on` is not before `started_on`                                              |
+| `doses`          | Taken has a `taken_at`. Skipped has none, and has a `scheduled_time`.                                   |
+| `symptoms`       | `clinic_id` and `patient_id` are both set or both empty                                                 |
+| `symptoms`       | Unique on `(clinic_id, patient_id, lower(name))`, with `NULLS NOT DISTINCT` so it covers the library    |
 
 ## Decisions and why
 
-| Rejected | Reason |
-| --- | --- |
-| One membership per user | The project guide asks for users linked to one or more tenants |
-| Separate patient and staff accounts | Needs its own registration logic for no gain over roles on a membership |
-| Diary rows owned by the user ID | Does not keep a person's data apart per clinic |
-| One diary shared out to several clinics | Entries would not belong to a tenant |
-| Clinic stored in the session or token | Needs a new one on every clinic switch |
-| Doctors see every patient in their clinic | Patient data is private by default |
-| A merged view for doctors at several clinics | It is a query across tenants |
-| Cascade deletes from `Membership` | One mistaken delete would wipe a diary |
+| Rejected                                               | Reason                                                                                                    |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| One membership per user                                | The project guide asks for users linked to one or more tenants                                            |
+| Separate patient and staff accounts                    | Needs its own registration logic for no gain over roles on a membership                                   |
+| Diary rows owned by the user ID                        | Does not keep a person's data apart per clinic                                                            |
+| One diary shared out to several clinics                | Entries would not belong to a tenant                                                                      |
+| Clinic stored in the session or token                  | Needs a new one on every clinic switch                                                                    |
+| Doctors see every patient in their clinic              | Patient data is private by default                                                                        |
+| A merged view for doctors at several clinics           | It is a query across tenants                                                                              |
+| Cascade deletes from `Membership`                      | One mistaken delete would wipe a diary                                                                    |
+| One daily log row with mood, sleep, symptoms and doses | Several episodes in a day each need their own time, and the patient picks entries one by one for a report |
+| Matching medication versions by name                   | Breaks on a corrected spelling, or on two medications with the same name                                  |
+| A separate mood table                                  | Mood is part of an entry. An entry with only a mood covers a quick check-in.                              |
+| Doses attached to an entry                             | A dose is recorded when it is taken, with or without an entry. Adherence counts doses, not entries.       |
+| A "not recorded" row for every due dose                | Needs a job to create rows for days that may never be opened. A missing row says the same.                |
+| The day worked out from the timestamp                  | Moves entries to another day when the patient travels                                                     |
+| Symptom names typed into each entry                    | Spelling variants would split the counts behind charts and reports                                        |
+| Stored averages and adherence rates                    | They can be worked out from the rows, and would go stale after an edit                                    |
+| One sleep total per day                                | Cannot hold naps or broken sleep, or show when the patient went to bed                                    |
+| Severity from 1 to 10                                  | Five steps match the mood scale and are quick to pick on a phone                                          |
+| Keeping a hidden copy of a deleted entry               | Health data the patient deletes should be gone. An entry is quick to add again.                           |

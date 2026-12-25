@@ -37,10 +37,10 @@ A `User` has no role and no clinic. A `Membership` links a user to one clinic an
 
 Clinic isolation is enforced in **one place**, the scoped client (`packages/database/src/tenancy/scoped-client.ts`):
 
-- It adds the active `clinicId` to queries on `Membership`, `CareAssignment` and `Entry`, and the owner rule to `Entry` (patient: own entries; doctor: entries of assigned patients who share; admin only: none).
+- It adds the active `clinicId` to queries on every clinic model, and the owner rule to `Entry` (patient: own entries; doctor: entries of assigned patients who share; admin only: none). The rest of the diary (`Symptom`, `EntrySymptom`, `Medication`, `Dose`, `SleepRecord`) is for its patient only, except the symptom library, which everyone can read.
 - The active clinic comes from `runWithScope` / `enterScope`. Queries on clinic models without a scope throw `ScopeError`. Operations the filter does not know throw.
 - **Feature code reads and writes clinic data only through the scoped client.** Never query a clinic model on `PrismaService` / `prisma` directly. The exceptions are the functions in `packages/database/src/tenancy/` that run before a clinic is known, the seed and test helpers.
-- **Relations to entries, memberships, assignments, sessions and sign-in links are refused** anywhere in a query on the scoped client. Query the model itself, for example `db.entry`.
+- **Relations to diary rows, memberships, assignments, sessions and sign-in links are refused** anywhere in a query on the scoped client. Query the model itself, for example `db.entry`.
 - **Raw SQL is refused on the scoped client**, because it would skip the clinic filter.
 - A new clinic-owned model needs a `clinicId`, an entry in `CLINIC_MODELS`, its own rule in `scopeFilter` (a model without one is refused), its owner fields in `PROTECTED_FIELDS`, any list relation to it in `GUARDED_RELATIONS`, and an isolation test.
 

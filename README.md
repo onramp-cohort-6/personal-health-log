@@ -56,13 +56,10 @@ There are no passwords. Request a link at <http://localhost:3000/login> with one
 2. A request that acts in a clinic sends the `X-Clinic-Id` header. Routes opt in with `@ClinicScoped()`, optionally naming roles: `@ClinicScoped('DOCTOR')`.
 3. `ClinicScopeGuard` loads the user's membership at that clinic with `findActiveMembership`. No header means 400; no membership, a removed one, or a missing role means 403.
 4. `ClinicScopeInterceptor` runs the handler inside the scope `{ clinicId, membershipId, roles }`, built from the membership.
-5. Feature code uses the scoped client (`SCOPED_DB`). It adds the clinic to queries that start from `Membership`, `CareAssignment` and `Entry`, and the owner rule to `Entry`:
-   - patient: own entries only
-   - doctor: entries of assigned patients who share, and are not removed; never writes
-   - admin only: no entries
-6. Queries on clinic models without a scope throw. Operations the filter does not know throw.
+5. Feature code uses the scoped client (`SCOPED_DB`). It limits every query to the active clinic and to what the caller's role allows; the rules are in [`docs/schema.md`](docs/schema.md#who-can-see-what).
+6. Queries without a scope throw, and so does anything the scoped client does not recognise.
 
-The filter does not reach models loaded through `include` or a nested `select`, so read entries only through `db.entry`.
+Query each clinic model directly (for example `db.entry`), not through `include` or a nested `select` on another model.
 
 | Route | Scope | Returns |
 | --- | --- | --- |
@@ -158,6 +155,6 @@ Run `npm run setup` again first; it fixes most problems.
 - **Entries:** creating, editing and deleting (the API has only `GET /entries`).
 - **Sharing:** the patient's share switch, and a doctor's view of a patient's entries. The data model and filter support both.
 - **Clinic admin:** creating clinics, inviting members and assigning doctors. The seed does all three for now.
-- **API hardening:** mapping Prisma `P2025` to 404 and `ScopeError` to 403, and rate limiting.
-- **Scoped client gaps:** it does not filter nested `include` / `select` / writes, and lets any member of a clinic write assignments. Details in [`docs/schema.md`](docs/schema.md).
+- **API hardening:** mapping `ScopeError` to 403, and rate limiting beyond sign-in link requests.
+- **Membership and assignment rules:** those marked **(not enforced yet)** in [`docs/schema.md`](docs/schema.md).
 - **AI:** no provider, embeddings or AI features. The Postgres image has pgvector available, but no migration enables it.
