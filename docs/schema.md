@@ -46,6 +46,7 @@ One row per (user, clinic) pair. It answers two questions on every request: *is 
 - One membership per person per clinic. All of a person's roles at a clinic sit in that one row.
 - A user may belong to several clinics.
 - `PATIENT` cannot be combined with `DOCTOR` or `ADMIN` in the same clinic. The **database** refuses any other role set, through a `CHECK` constraint written in the migration because Prisma cannot express it. Across clinics there is no restriction.
+- Nobody moves between patient and staff at the same clinic later either **(not enforced yet)**. A patient who became a doctor or an admin would leave a diary behind that nobody can open. Someone who needs both uses a second account.
 
 **Why other tables point to the membership, not the user.** The membership row carries the clinic. Dr Saab's Cedar patients hang off his Cedar membership and his Harbour patients off his Harbour one, so they cannot mix.
 
@@ -72,7 +73,7 @@ Links a doctor's membership to a patient's membership in the same clinic. A pati
 | ------------------------ | --------------------------------------------------- |
 | `clinicId`, `patientId`  | The tenant, and the owner: the patient's membership |
 | `occurredAt`             | The exact moment                                    |
-| `localDate`              | The calendar day the patient means                  |
+| `localDate`              | The diary day, which runs from 4 am to 4 am         |
 | `timeZone`               | The IANA zone they were in, such as `Asia/Beirut`   |
 | `mood`                   | 1 Rough to 5 Great. Optional                        |
 | `note`                   | Free text. Optional                                 |
@@ -84,13 +85,15 @@ An entry needs at least one of a mood, a note or a symptom. The service checks t
 
 **Why a day is stored as well as a moment.** An entry saved at 23:30 in Beirut is already the next day in Melbourne. If the day were worked out from `occurredAt`, entries would jump between days when the patient travels. `localDate` fixes the day when the entry is saved, and `timeZone` lets the screen show the time the patient saw. `Dose` works the same way.
 
+**A diary day runs from 4 am to 4 am** **(not enforced yet)**. An entry or dose at 00:20 on Monday belongs to Sunday, so `localDate` can be the day before the date in `occurredAt` or `takenAt`. Sleep is the exception: its `localDate` is the calendar date the patient woke up. [`diary-design.md`](design/diary-design.md) explains why.
+
 ### Symptom and EntrySymptom: what the patient felt
 
 `Symptom` is a list of names. `EntrySymptom` links one to an entry, with a `severity` from 1 (very mild) to 5 (very severe).
 
 - A symptom with no `clinicId` and no `patientId` is in the **library**, which every patient can pick from. With both, it is **one patient's own**. The database refuses a row with only one of them.
 - Names are unique per owner, ignoring case. The database does not compare a patient's own names with the library's, so the service must look in the library first. Otherwise a patient could add "headache" next to the library's "Headache" and split a count in two **(not enforced yet)**.
-- A symptom appears once per entry. Deleting the entry deletes its `EntrySymptom` rows.
+- A symptom appears once per entry. Deleting the entry deletes its `EntrySymptom` rows. A patient's own `Symptom` that no entry uses any more is deleted too, by the service **(not enforced yet)**.
 - An entry may use only library symptoms and the patient's own. The database does not check this, so the service must look the symptom up through the scoped client first **(not enforced yet)**.
 
 ### Medication: what the patient takes
@@ -104,11 +107,11 @@ An entry needs at least one of a mood, a note or a symptom. The service checks t
 | `replacesId`           | The version this one took over from. Empty for the first version   |
 
 - The patient creates and edits their own medications. Doctors and admins never see them.
-- Changing the dose or the times ends the row and adds a new version, linked by `replacesId` **(not enforced yet)**. Old doses then still point to the dose and times they were taken under. Correcting a spelling mistake edits the row.
+- Changing the dose or the times ends the row and adds a new version, linked by `replacesId` **(not enforced yet)**. Old doses then still point to the dose and times they were taken under. Correcting the name or the reason edits every version, and starts no new one.
 - The new version starts on the day of the change, and the old one ends the day before. If a dose was already recorded that day, the old version ends on that day too, so both apply to it: a **crossover day** **(not enforced yet)**.
 - A version that started today and has no recorded doses is edited in place, because it cannot end before it starts.
 - The link is what lets a report group the versions of one medication. Matching by name would break on a corrected spelling, or on two medications with the same name.
-- A medication with recorded doses cannot be deleted, only ended.
+- A medication is deleted with all its versions, and only if none of them has a recorded dose. Otherwise it can only be ended.
 
 ### Dose: what happened to one dose
 
@@ -125,19 +128,20 @@ An entry needs at least one of a mood, a note or a symptom. The service checks t
 - "Late" is not stored: it is the gap between `scheduledTime` and `takenAt`.
 - Figures are worked out day by day, against the version that applied on that day. A due dose counts as "not recorded" only once its time has passed.
 - A crossover day is left out of that medication's taken, skipped and not recorded figures, and a report says so. Its doses stay in the diary. When-needed doses are only counted, never due, so they always count.
+- On a medication's first day, a time that had already passed when the medication was added (`createdAt`) and has no recorded dose is ignored, because it was never due. Everything else that day counts. This does not apply to a new version after a dose change.
 - Doses are separate from entries. A day's screen shows both by `localDate`.
 
 ### SleepRecord: one period of sleep
 
-| Field             | Meaning                                  |
-| ----------------- | ---------------------------------------- |
-| `bedAt`, `wokeAt` | Bed time and wake time, as exact moments |
-| `localDate`       | The day the patient woke up              |
-| `timeZone`        | The IANA zone they were in               |
+| Field             | Meaning                                             |
+| ----------------- | --------------------------------------------------- |
+| `bedAt`, `wokeAt` | When they fell asleep and woke up, as exact moments |
+| `localDate`       | The day the patient woke up                         |
+| `timeZone`        | The IANA zone they were in                          |
 
 - A day can have several: a night, a nap, or a night in two parts. The times tell them apart, so there is no "nap" type.
 - A patient's periods cannot overlap. That also stops a double tap saving the same night twice.
-- Time slept is not stored: it is `wokeAt` minus `bedAt`, and a day's total is the sum of its periods. It counts time in bed, so it includes lying awake.
+- Time slept is not stored: it is `wokeAt` minus `bedAt`, and a day's total is the sum of its periods.
 
 ### Session and MagicLink: sign-in
 
