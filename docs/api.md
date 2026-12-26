@@ -12,6 +12,7 @@ Every route of the API (`apps/api`, <http://localhost:3001> in development). Upd
 | [`GET /auth/me`](#get-authme) | Signed in |
 | [`POST /auth/logout`](#post-authlogout) | Signed in |
 | [`GET /clinics`](#get-clinics) | Signed in |
+| [`GET /members`](#get-members) | `ADMIN` |
 | [`GET /patients`](#get-patients) | `DOCTOR` |
 | [`GET /entries`](#get-entries) | `PATIENT` |
 
@@ -121,6 +122,35 @@ The clinics the caller can act in, with their roles at each. No clinic header.
 ```
 
 `id` is the membership, not the user or the clinic.
+
+## Members
+
+### `GET /members`
+
+*Clinic, `ADMIN`.* The clinic's active members: admins, then doctors, then patients.
+
+| Query | Default | Meaning |
+| --- | --- | --- |
+| `limit` | 50 | 1 to 100 |
+| `cursor` | none | `nextCursor` from the previous page |
+
+```json
+{
+  "members": [
+    {
+      "id": "a41d…",
+      "name": "Dr Haddad",
+      "email": "haddad@cedar.test",
+      "roles": ["DOCTOR", "ADMIN"],
+      "joinedAt": "2026-12-20T08:00:00.000Z"
+    }
+  ],
+  "total": 1,
+  "nextCursor": null
+}
+```
+
+`id` is the membership. `total` counts every active member, not only this page. `nextCursor` is `null` on the last page.
 
 ## Care
 
