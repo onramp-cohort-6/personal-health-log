@@ -7,7 +7,8 @@
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch",
-    "check-types": "tsc --noEmit"
+    "check-types": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "zod": "^4.6.7"
@@ -15,7 +16,8 @@
   "devDependencies": {
     "@repo/typescript-config": "*",
     "prettier": "^3.10.1",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vitest": "^5.1.2"
   },
   "exports": {
     ".": {

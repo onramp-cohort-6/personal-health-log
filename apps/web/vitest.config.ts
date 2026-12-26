@@ -10,6 +10,8 @@ export default defineConfig({
     include: ['test/**/*.test.{ts,tsx}'],
     setupFiles: ['./test/setup.ts'],
     // Not a real address: a request that escapes the fake API can't reach the dev one
-    env: { NEXT_PUBLIC_API_URL: 'http://api.test' },
+    // One time zone, so a time on screen is the same on every computer
+    env: { NEXT_PUBLIC_API_URL: 'http://api.test', TZ: 'UTC' },
+    restoreMocks: true,
   },
 });
