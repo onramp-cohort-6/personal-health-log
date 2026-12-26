@@ -44,6 +44,10 @@ personal-health-log/
 │       ├── lib/
 │       │   ├── api.ts                   # fetch wrapper: sends the session cookie, turns errors into ApiError
 │       │   └── active-clinic.ts         # Remembers the last clinic used; picks each role's home page
+│       ├── test/                        # Page tests, one file per page
+│       │   ├── render.tsx               # renderPage: renders a page with a fake API
+│       │   ├── fixtures.ts              # Sample user, clinics and roles
+│       │   └── setup.ts                 # Matchers, clean-up, and stand-ins for what jsdom lacks
 │       └── proxy.ts                     # Sends signed-out visitors to /login, signed-in ones to /dashboard
 ├── packages/
 │   ├── database/                        # @repo/db: schema, migrations, seed, clinic scope, isolation tests

@@ -30,6 +30,8 @@ flowchart TB
 
 ## PR 1. Web test setup
 
+Status: done
+
 Goal: `npm test` can render a page with a fake API.
 
 Done when: `npm test` runs a web test that renders a page through `renderPage`.
