@@ -51,6 +51,26 @@ describe('PatientsPage', () => {
     expect(skeleton(container)).not.toBeInTheDocument();
   });
 
+  it('finds a patient by name', async () => {
+    const patient = (id: string, name: string) => ({
+      id,
+      name,
+      assignedAt: '2026-09-03T12:00:00.000Z',
+    });
+    const { user } = renderPatients(['DOCTOR'], {
+      patients: [patient(cedar.id, 'Rana'), patient(harbour.id, 'Karim')],
+    });
+    expect(await screen.findByRole('cell', { name: 'Rana' })).toBeVisible();
+
+    const search = screen.getByLabelText('Search patients');
+    await user.type(search, 'kar');
+    expect(screen.queryByText('Rana')).not.toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'Karim' })).toBeVisible();
+
+    await user.type(search, 'x');
+    expect(screen.getByText(/no patients match/i)).toBeVisible();
+  });
+
   it('says so when no patients are assigned', async () => {
     const { requests } = renderPatients(['DOCTOR'], { patients: [] });
 
