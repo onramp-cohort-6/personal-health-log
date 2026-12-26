@@ -25,7 +25,7 @@ Clinic tables name people by `Membership`, never by `User`, and carry `clinicId`
 
 ### User: who a person is
 
-Identity only: email, name, and `isConfirmed`, set on the first sign-in. A user has **no role and no clinic**. Those belong to the membership, because the same person can be a doctor at one clinic and a patient at another.
+Identity only: email (always lowercase; the database refuses anything else), name, and `isConfirmed`, set on the first sign-in. A user has **no role and no clinic**. Those belong to the membership, because the same person can be a doctor at one clinic and a patient at another.
 
 ### Clinic: the tenant
 

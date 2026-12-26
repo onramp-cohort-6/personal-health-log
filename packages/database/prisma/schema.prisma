@@ -42,7 +42,7 @@ enum DoseStatus {
 
 model User {
   id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  email       String       @unique
+  email       String       @unique // lowercase, enforced by a CHECK in the migration
   name        String
   isConfirmed Boolean      @default(false) @map("is_confirmed") // set on first magic-link sign-in
   createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
