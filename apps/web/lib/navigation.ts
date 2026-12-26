@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { Building2, LayoutDashboard, Users } from 'lucide-react';
+import { Building2, LayoutDashboard, Users, UsersRound } from 'lucide-react';
 import type { MembershipResponse } from '@repo/contracts';
 
 export interface NavItem {
@@ -27,6 +27,13 @@ export function navItems(
         title: 'My patients',
         url: `${base}/patients`,
         icon: Users,
+      });
+    }
+    if (active.roles.includes('ADMIN')) {
+      items.push({
+        title: 'Members',
+        url: `${base}/members`,
+        icon: UsersRound,
       });
     }
   }

@@ -40,6 +40,11 @@ describe('Side menu', () => {
   it.each<[Role[], string[]]>([
     [['PATIENT'], ['Dashboard']],
     [['DOCTOR'], ['My patients']],
+    [['ADMIN'], ['Members']],
+    [
+      ['DOCTOR', 'ADMIN'],
+      ['My patients', 'Members'],
+    ],
   ])('shows %j the pages of that role', async (roles, titles) => {
     open([membershipAt(cedar, ...roles)]);
     expect(await navLinks(titles.length)).toEqual(titles);
