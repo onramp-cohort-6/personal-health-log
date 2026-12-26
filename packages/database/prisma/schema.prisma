@@ -63,6 +63,7 @@ model Clinic {
   customSymptoms  Symptom[]
   medications     Medication[]
   sleepRecords    SleepRecord[]
+  invitations     Invitation[]
 
   @@map("clinics")
 }
@@ -84,11 +85,35 @@ model Membership {
   customSymptoms     Symptom[]
   medications        Medication[]
   sleepRecords       SleepRecord[]
+  sentInvitations    Invitation[]
 
   @@unique([clinicId, userId])
   @@unique([clinicId, id]) // target of the composite foreign keys
   @@index([userId])
   @@map("memberships")
+}
+
+// An offer to join a clinic, sent by email. One row per clinic and email:
+// sending it again replaces the token, so older links stop working.
+// Pending, expired and accepted follow from the two dates.
+model Invitation {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  clinicId    String    @map("clinic_id") @db.Uuid
+  email       String // lowercase, enforced by a CHECK in the migration
+  roles       Role[] // a valid role set, enforced by the same CHECK as memberships
+  tokenHash   String    @unique @map("token_hash") // SHA-256 of the emailed token
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(3)
+  acceptedAt  DateTime? @map("accepted_at") @db.Timestamptz(3)
+  invitedById String    @map("invited_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  clinic    Clinic     @relation(fields: [clinicId], references: [id])
+  invitedBy Membership @relation(fields: [clinicId, invitedById], references: [clinicId, id])
+
+  @@unique([clinicId, email])
+  @@index([clinicId, invitedById])
+  @@map("invitations")
 }
 
 model CareAssignment {

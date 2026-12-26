@@ -143,6 +143,20 @@ An entry needs at least one of a mood, a note or a symptom. The service checks t
 - A patient's periods cannot overlap. That also stops a double tap saving the same night twice.
 - Time slept is not stored: it is `wokeAt` minus `bedAt`, and a day's total is the sum of its periods.
 
+### Invitation: an offer to join a clinic
+
+| Field | Meaning |
+| --- | --- |
+| `clinicId`, `email` | Who is invited, and where. One row per pair |
+| `roles` | The roles they get. The same valid sets as a membership |
+| `tokenHash` | SHA-256 of the emailed token |
+| `expiresAt`, `acceptedAt` | Pending, expired and accepted all follow from these |
+| `invitedById` | The admin's membership |
+
+- Sending an invitation again replaces the token on the same row, so the old link stops working. Cancelling deletes the row.
+- Only admins of the clinic can read or write invitations.
+- An invitation may create an account. It never signs anyone in to an account that already exists: the link lasts 7 days, and whoever holds a forwarded email could use it.
+
 ### Session and MagicLink: sign-in
 
 There are no passwords. A `MagicLink` is a one-time token emailed to the user, valid for 15 minutes. Using it creates a `Session`, valid for 7 days. The database stores only SHA-256 hashes of both: `MagicLink.tokenHash` is the hash of the emailed token, and `Session.id` is the hash of the session cookie's value. The raw values exist only in the email and the cookie, so a copy of the database cannot be used to sign in. Sessions are cached in Redis under the same hash. Neither table has a clinic: a session identifies the user only.

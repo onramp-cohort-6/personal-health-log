@@ -15,6 +15,8 @@ erDiagram
     Clinic |o--o{ Symptom : "scopes (none = library)"
     Clinic ||--o{ Medication : "scopes"
     Clinic ||--o{ SleepRecord : "scopes"
+    Clinic ||--o{ Invitation : "scopes"
+    Membership ||--o{ Invitation : "invitedById"
     Membership ||--o{ CareAssignment : "doctorId"
     Membership ||--o{ CareAssignment : "patientId"
     Membership ||--o{ Entry : "patientId (owner)"
@@ -45,6 +47,18 @@ erDiagram
         Role[] roles "PATIENT, DOCTOR, ADMIN"
         timestamptz createdAt
         timestamptz removedAt "null = active"
+    }
+    Invitation {
+        uuid id PK
+        uuid clinicId FK
+        text email "lowercase"
+        Role[] roles
+        text tokenHash UK "SHA-256 of the emailed token"
+        timestamptz expiresAt
+        timestamptz acceptedAt "null = not accepted"
+        uuid invitedById FK "Membership.id"
+        timestamptz createdAt
+        timestamptz updatedAt
     }
     CareAssignment {
         uuid id PK
@@ -136,6 +150,7 @@ erDiagram
 
 Mermaid cannot draw composite foreign keys, so they are listed here. They keep both ends of a link in the same clinic, and a child row under the same patient as its parent:
 
+- `Invitation(clinicId, invitedById)` → `Membership(clinicId, id)`
 - `CareAssignment(clinicId, doctorId)` → `Membership(clinicId, id)`
 - `CareAssignment(clinicId, patientId)` → `Membership(clinicId, id)`
 - `Entry(clinicId, patientId)` → `Membership(clinicId, id)`
@@ -146,6 +161,6 @@ Mermaid cannot draw composite foreign keys, so they are listed here. They keep b
 - `Dose(clinicId, patientId, medicationId)` → `Medication(clinicId, patientId, id)`
 - `Medication(clinicId, patientId, replacesId)` → `Medication(clinicId, patientId, id)`, not checked for a first version
 
-**Unique keys:** `User(email)`, `Membership(clinicId, userId)`, `Membership(clinicId, id)`, `CareAssignment(clinicId, doctorId, patientId)`, `Entry(clinicId, patientId, id)`, `EntrySymptom(entryId, symptomId)`, `Medication(clinicId, patientId, id)`, `Medication(clinicId, patientId, replacesId)`, `Dose(medicationId, localDate, scheduledTime)`, `MagicLink(tokenHash)`.
+**Unique keys:** `User(email)`, `Membership(clinicId, userId)`, `Membership(clinicId, id)`, `CareAssignment(clinicId, doctorId, patientId)`, `Entry(clinicId, patientId, id)`, `EntrySymptom(entryId, symptomId)`, `Medication(clinicId, patientId, id)`, `Medication(clinicId, patientId, replacesId)`, `Dose(medicationId, localDate, scheduledTime)`, `MagicLink(tokenHash)`, `Invitation(clinicId, email)`, `Invitation(tokenHash)`.
 
 **On delete:** `Session` and `MagicLink` are deleted with their user, and `EntrySymptom` with its entry. Every other foreign key is `RESTRICT`.

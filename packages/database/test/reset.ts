@@ -8,7 +8,7 @@ import { seedDemoData, type SeedResult } from '../prisma/seed-data';
  */
 export async function resetAndSeed(): Promise<SeedResult> {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE entry_symptoms, doses, medications, sleep_records, entries, care_assignments, magic_links, sessions',
+    'TRUNCATE entry_symptoms, doses, medications, sleep_records, entries, care_assignments, invitations, magic_links, sessions',
   );
   await prisma.$executeRawUnsafe(
     'DELETE FROM symptoms WHERE clinic_id IS NOT NULL',
