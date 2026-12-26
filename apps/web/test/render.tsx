@@ -8,9 +8,11 @@ import {
 import {
   PathnameContext,
   PathParamsContext,
+  SearchParamsContext,
 } from 'next/dist/shared/lib/hooks-client-context.shared-runtime';
 import { SWRConfig } from 'swr';
 import { expect, onTestFinished, vi } from 'vitest';
+import { Toaster } from '@/components/ui/sonner';
 import { CLINIC_HEADER } from '@/lib/api';
 import { SWRProvider } from '@/lib/swr-provider';
 import { sampleUser } from './fixtures';
@@ -36,6 +38,8 @@ interface RenderPageOptions {
   /** Route params, as `useParams` returns them */
   params?: Record<string, string>;
   pathname?: string;
+  /** The part of the address after the question mark: 'token=abc' */
+  search?: string;
 }
 
 interface RenderedPage extends RenderResult {
@@ -46,6 +50,9 @@ interface RenderedPage extends RenderResult {
   /** Every request so far, oldest first */
   requests: ApiRequest[];
 }
+
+/** A reply that never comes, to look at a loading state */
+export const pending = new Promise<never>(() => undefined);
 
 /** An error reply, in the shape NestJS sends */
 export function apiError(status: number, message: string): Response {
@@ -59,7 +66,7 @@ export function apiError(status: number, message: string): Response {
  */
 export function renderPage(
   page: ReactElement,
-  { api = {}, params = {}, pathname = '/' }: RenderPageOptions = {},
+  { api = {}, params = {}, pathname = '/', search }: RenderPageOptions = {},
 ): RenderedPage {
   const replies: Record<string, ApiReply> = {
     'GET /auth/me': sampleUser,
@@ -108,10 +115,15 @@ export function renderPage(
     <AppRouterContext value={router}>
       <PathnameContext value={pathname}>
         <PathParamsContext value={params}>
-          <SWRProvider>
-            {/* An empty cache, so no test sees another test's data */}
-            <SWRConfig value={{ provider: () => new Map() }}>{page}</SWRConfig>
-          </SWRProvider>
+          <SearchParamsContext value={new URLSearchParams(search)}>
+            <SWRProvider>
+              {/* An empty cache, so no test sees another test's data */}
+              <SWRConfig value={{ provider: () => new Map() }}>
+                {page}
+                <Toaster />
+              </SWRConfig>
+            </SWRProvider>
+          </SearchParamsContext>
         </PathParamsContext>
       </PathnameContext>
     </AppRouterContext>,
