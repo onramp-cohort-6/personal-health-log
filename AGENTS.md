@@ -67,6 +67,7 @@ Clinic isolation is enforced in **one place**, the scoped client (`packages/data
 - Forms = `react-hook-form` + `zodResolver(<schema from contracts>)`. See `app/login/page.tsx`.
 - Tests: `*.test.tsx` in `apps/web/test/`, with Vitest and React Testing Library. Render through `renderPage` from `test/render.tsx`, which fakes the API at `fetch`, so the real hooks run. Every screen needs its loading, empty, error and wrong-role states covered.
 - UI primitives live in `components/ui/` and come from shadcn. **Don't hand-edit them.** Use `npx shadcn@latest add <component>` or the shadcn MCP server (configured in `.mcp.json`).
+- The primitives are built on Base UI (shadcn style `base-nova`), not Radix. To make one element look like another, use `render={<Button />}`, not `asChild`. A link that looks like a button stays a link: `<Link className={buttonVariants()}>`.
 - Tailwind v4. Use the design tokens (`primary-base`, `primary-100`, `gray-*`, `error`) defined in `globals.css`.
 - Error / loading UX: `app/loading.tsx`, `app/error.tsx`, `app/not-found.tsx` provide global defaults. Add route-scoped versions under any segment (e.g., `app/(authenticated)/projects/error.tsx`) when a specific area needs different treatment.
 - Don't leave `console.log` in committed code. Use `console.error` for unexpected failures you want surfaced (the `app/error.tsx` boundary already does this); for everything else, surface to the user via `toast`.

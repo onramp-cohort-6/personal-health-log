@@ -122,6 +122,8 @@ Done when: after `npm run db:reset`, Rana has about 30 days of entries, sleep an
 
 ## PR 5a. Move from Radix to Base UI
 
+Status: done, in the admin track
+
 Goal: the same pages on the component library the prototype uses, before any new screen is built.
 
 Done when: every existing page works on Base UI, and no Radix package is left.
@@ -131,7 +133,7 @@ In `apps/web/`:
 - `~ components/ui/`: `avatar`, `button`, `checkbox`, `dialog`, `dropdown-menu`, `label`, `menubar`, `select`, `separator`, `sheet`, `sidebar` and `tooltip`, the 12 files that use Radix. The shadcn command regenerates them, nobody edits them by hand
 - `~ components/ui/`: `card`, `input`, `skeleton`, `sonner` and `table`, regenerated too so the style matches
 - `~ package.json`, `~ package-lock.json` (root): add `@base-ui/react`, remove the 10 Radix packages
-- `~ app/not-found.tsx`, `~ components/no-access.tsx`: buttons that are links use `render` instead of `asChild`
+- `~ app/not-found.tsx`, `~ components/no-access.tsx`: links that look like buttons use `buttonVariants` instead of `asChild`, so they stay links for screen readers
 - `~ components/top-navbar.tsx`: only what's needed to keep it working, because 5b replaces it
 - `~ app/globals.css`: only if the new style needs it. Our colours stay
 - `~ test/setup.ts`: different browser stand-ins, if Base UI needs them
