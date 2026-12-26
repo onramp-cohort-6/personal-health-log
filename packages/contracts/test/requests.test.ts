@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  invitationCreateRequestSchema,
   magicLinkRequestSchema,
   magicLinkVerifyRequestSchema,
   memberListQuerySchema,
@@ -17,6 +18,34 @@ describe('memberListQuerySchema', () => {
       expect(memberListQuerySchema.safeParse(query).success).toBe(false);
     },
   );
+});
+
+describe('invitationCreateRequestSchema', () => {
+  const accepts = (roles: string[], email = 'lina@olive.test') =>
+    invitationCreateRequestSchema.safeParse({ email, roles }).success;
+
+  it('cleans the email', () => {
+    expect(
+      invitationCreateRequestSchema.parse({
+        email: ' Lina@Olive.test ',
+        roles: ['PATIENT'],
+      }).email,
+    ).toBe('lina@olive.test');
+  });
+
+  it.each([[['PATIENT']], [['DOCTOR']], [['ADMIN']], [['DOCTOR', 'ADMIN']]])(
+    'accepts the roles %j',
+    (roles) => expect(accepts(roles)).toBe(true),
+  );
+
+  it.each([[[]], [['PATIENT', 'DOCTOR']], [['ADMIN', 'ADMIN']], [['OWNER']]])(
+    'refuses the roles %j',
+    (roles) => expect(accepts(roles)).toBe(false),
+  );
+
+  it('refuses a bad email', () => {
+    expect(accepts(['PATIENT'], 'lina')).toBe(false);
+  });
 });
 
 describe('sign-in schemas', () => {

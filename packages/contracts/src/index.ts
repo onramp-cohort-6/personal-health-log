@@ -4,5 +4,6 @@ export * from './users';
 export * from './clinics';
 export * from './entries';
 export * from './health';
+export * from './invitations';
 export * from './members';
 export * from './patients';
