@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useUser } from '@/hooks/use-auth';
 import { useActiveClinic } from '@/hooks/use-active-clinic';
 import { clinicHome } from '@/lib/active-clinic';
+import { formatRoles } from '@/lib/format';
 import { hasClinicsPage } from '@/lib/navigation';
 import { PageHeader } from '@/components/page-header';
 import { Card, CardContent } from '@/components/ui/card';
@@ -68,8 +69,8 @@ export default function DashboardPage() {
               >
                 <div>
                   <p className="font-semibold text-gray-900">{m.clinic.name}</p>
-                  <p className="text-sm capitalize text-gray-600">
-                    {m.roles.map((r) => r.toLowerCase()).join(', ')}
+                  <p className="text-sm text-gray-600">
+                    {formatRoles(m.roles)}
                   </p>
                 </div>
                 <div className="flex gap-4">
@@ -87,6 +88,14 @@ export default function DashboardPage() {
                       className={linkClass}
                     >
                       My patients
+                    </Link>
+                  )}
+                  {m.roles.includes('ADMIN') && (
+                    <Link
+                      href={`/clinics/${m.clinic.id}/members`}
+                      className={linkClass}
+                    >
+                      Members
                     </Link>
                   )}
                 </div>

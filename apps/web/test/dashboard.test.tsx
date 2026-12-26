@@ -31,6 +31,7 @@ describe('DashboardPage', () => {
   it.each<[Role, string]>([
     ['PATIENT', `/clinics/${cedar.id}`],
     ['DOCTOR', `/clinics/${cedar.id}/patients`],
+    ['ADMIN', `/clinics/${cedar.id}/members`],
   ])('sends a %s with one clinic straight there', async (role, home) => {
     const { router } = open(membershipAt(cedar, role));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith(home));
@@ -49,18 +50,20 @@ describe('DashboardPage', () => {
 
   it('lets a doctor with several clinics choose one', async () => {
     const { router } = open(
-      membershipAt(cedar, 'DOCTOR'),
+      membershipAt(cedar, 'DOCTOR', 'ADMIN'),
       membershipAt(harbour, 'PATIENT'),
     );
 
     expect(
       await screen.findByRole('heading', { name: 'Your clinics' }),
     ).toBeVisible();
+    expect(screen.getByText('Doctor, Clinic admin')).toBeVisible();
     const links = screen
       .getAllByRole('link')
       .map((a) => [a.textContent, a.getAttribute('href')]);
     expect(links).toEqual([
       ['My patients', `/clinics/${cedar.id}/patients`],
+      ['Members', `/clinics/${cedar.id}/members`],
       ['My dashboard', `/clinics/${harbour.id}`],
     ]);
     expect(router.replace).not.toHaveBeenCalled();
