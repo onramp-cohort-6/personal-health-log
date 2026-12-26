@@ -143,21 +143,25 @@ Check every existing page in a real browser, because the new style changes sizes
 
 ## PR 5b. Shared layout
 
+Status: done, in the admin track
+
 Goal: one sidebar at every width, opened and closed by a burger button. It follows "The app shell" in the design. The diary and the members pages both use it.
 
 Done when: the burger opens and closes the sidebar at every width, and every link leads to a page that exists.
 
 In `apps/web/`:
-- `+ components/app-shell/app-shell.tsx`: puts the sidebar, top bar and page together
-- `+ components/app-shell/app-sidebar.tsx`: the links. On phones it closes when one is chosen
-- `+ components/app-shell/top-bar.tsx`: the burger, clinic selector and account menu
-- `+ components/app-shell/clinic-selector.tsx`, `+ components/app-shell/account-menu.tsx`: moved out of the old navbar
-- `+ lib/navigation.ts`: which links each role sees. Settings gets none, because it's a placeholder
+- `+ components/app-sidebar.tsx`: the links. On phones it closes when one is chosen
+- `+ components/app-header.tsx`: the burger, clinic selector and account menu
+- `+ components/page-header.tsx`: the title at the top of every page
+- `+ lib/navigation.ts`: which links each role sees. A new page adds its link here. Settings gets none, because it's a placeholder
 - `- components/top-navbar.tsx`: replaced
-- `+ app/(authenticated)/clinics/[clinicId]/members/page.tsx`: "Coming soon", for admins only. The members pages replace it later
-- `~ app/(authenticated)/layout.tsx`: uses the new shell
-- `+ test/app-shell.test.tsx`: links per role, opening and closing, changing clinic, and that only admins open Members
-- `~ README.md` (the web one), `~ docs/repo-layout.md`: the new files
+- `~ app/(authenticated)/layout.tsx`: puts the sidebar, header and page together
+- `~ app/(authenticated)/dashboard/page.tsx`: only a doctor with several clinics chooses one here. Everyone else goes straight to a clinic
+- `~ lib/format.ts`: the initials in the account button
+- `+ test/app-shell.test.tsx`, `+ test/dashboard.test.tsx`: links per role, opening and closing, changing clinic, and where each role lands
+- `~ README.md` (the web one): the new files
+
+There is no "Coming soon" page for members: the real one is the next step of the admin track, and adds its own link.
 
 ## PR 6. Day view: read and add entries
 

@@ -30,3 +30,12 @@ export function greeting(now = new Date()): string {
   if (hour < 18) return 'Good afternoon';
   return 'Good evening';
 }
+
+/** "Rana Aoun" as "RA", for an avatar. One letter for one word or an email. */
+export function initials(name = ''): string {
+  const words = name.split(' ').filter(Boolean);
+  return words
+    .slice(0, 2)
+    .map((word) => word[0]!.toUpperCase())
+    .join('');
+}

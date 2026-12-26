@@ -41,7 +41,9 @@ app/
   login/            # Public login
 components/
   ui/               # shadcn primitives (don't hand-edit)
-  top-navbar.tsx    # Navigation, clinic selector, account menu
+  app-sidebar.tsx   # The side menu; its links come from lib/navigation.ts
+  app-header.tsx    # Menu button, clinic selector, account menu
+  page-header.tsx   # Title at the top of every signed-in page
 hooks/              # SWR data hooks (one per resource), and use-active-clinic
 lib/                # api.ts, active-clinic, format, swr-provider, utils
 test/               # Page tests, renderPage and sample data

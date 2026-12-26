@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { NoAccess } from '@/components/no-access';
+import { PageHeader } from '@/components/page-header';
 import {
   Table,
   TableBody,
@@ -51,12 +52,10 @@ export default function PatientsPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900">My patients</h1>
-        <p className="mt-1 text-sm text-gray-600">
-          {clinicName ?? 'Clinic'} · patients assigned to you
-        </p>
-      </div>
+      <PageHeader
+        title="My patients"
+        description={`${clinicName ?? 'Clinic'} · patients assigned to you`}
+      />
 
       <Card className="rounded-2xl border-gray-300 bg-white shadow-sm">
         <CardContent className="space-y-6">
