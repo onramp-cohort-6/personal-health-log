@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useActiveClinic } from '@/hooks/use-active-clinic';
 import { clinicHome } from '@/lib/active-clinic';
-import { Button } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button';
 
 /**
  * Shown on a clinic page the signed-in user has no role for: the page is
@@ -27,11 +27,12 @@ export function NoAccess() {
           member of this clinic.
         </p>
       </div>
-      <Button asChild>
-        <Link href={home ? clinicHome(home) : '/dashboard'}>
-          Go to your clinic
-        </Link>
-      </Button>
+      <Link
+        href={home ? clinicHome(home) : '/dashboard'}
+        className={buttonVariants()}
+      >
+        Go to your clinic
+      </Link>
     </div>
   );
 }

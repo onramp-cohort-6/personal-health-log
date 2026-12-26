@@ -4,7 +4,7 @@ Next.js 16 frontend on port 3000.
 
 ## Stack
 
-- **UI:** [shadcn/ui](https://ui.shadcn.com/) on Radix + Tailwind CSS v4
+- **UI:** [shadcn/ui](https://ui.shadcn.com/) on Base UI + Tailwind CSS v4
 - **Forms:** react-hook-form + Zod (schemas from `@repo/contracts`)
 - **Data:** SWR
 - **Toasts:** Sonner

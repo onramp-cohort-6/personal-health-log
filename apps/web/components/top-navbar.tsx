@@ -12,6 +12,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -69,7 +70,7 @@ export function TopNavbar() {
   }
   navItems.push({ title: 'Settings', url: '/settings' });
 
-  const changeClinic = (clinicId: string) => {
+  const changeClinic = (clinicId: string | null) => {
     const membership = memberships?.find((m) => m.clinic.id === clinicId);
     if (membership) router.push(clinicHome(membership));
     setMenuOpen(false);
@@ -77,7 +78,14 @@ export function TopNavbar() {
 
   const clinicSelect = (className: string) =>
     memberships && memberships.length > 0 ? (
-      <Select value={active?.clinic.id} onValueChange={changeClinic}>
+      <Select
+        value={active?.clinic.id ?? null}
+        onValueChange={changeClinic}
+        items={memberships.map((m) => ({
+          value: m.clinic.id,
+          label: m.clinic.name,
+        }))}
+      >
         <SelectTrigger
           aria-label="Clinic"
           className={cn(
@@ -175,10 +183,14 @@ export function TopNavbar() {
             </Avatar>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuLabel className="font-normal">
-              <p className="text-sm font-medium text-gray-900">{user?.name}</p>
-              <p className="truncate text-xs text-gray-600">{user?.email}</p>
-            </DropdownMenuLabel>
+            <DropdownMenuGroup>
+              <DropdownMenuLabel className="font-normal">
+                <p className="text-sm font-medium text-gray-900">
+                  {user?.name}
+                </p>
+                <p className="truncate text-xs text-gray-600">{user?.email}</p>
+              </DropdownMenuLabel>
+            </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onClick={() => logout()}
