@@ -71,6 +71,14 @@ export default function ClinicDashboardPage() {
             >
               See your patients
             </Link>
+          )}{' '}
+          {membership?.roles.includes('ADMIN') && (
+            <Link
+              href={`/clinics/${clinicId}/members`}
+              className="font-medium text-primary-base underline-offset-4 hover:underline"
+            >
+              See the members
+            </Link>
           )}
         </p>
       </div>

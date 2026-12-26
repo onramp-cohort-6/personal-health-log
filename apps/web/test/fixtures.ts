@@ -1,4 +1,10 @@
-import type { MembershipResponse, Role, UserResponse } from '@repo/contracts';
+import type {
+  EntryResponse,
+  MemberResponse,
+  MembershipResponse,
+  Role,
+  UserResponse,
+} from '@repo/contracts';
 
 /** The signed-in user. Their roles come from their memberships. */
 export const sampleUser: UserResponse = {
@@ -26,3 +32,24 @@ export function membershipAt(
   // One membership per clinic, so its ID can follow from the clinic's
   return { id: clinic.id.replace('0000000000c', '0000000000a'), roles, clinic };
 }
+
+export const entry = (note: string): EntryResponse => ({
+  id: '33333333-3333-4333-8333-333333333333',
+  patientId: membershipAt(cedar, 'PATIENT').id,
+  occurredAt: '2026-09-06T10:30:00.000Z',
+  note,
+  createdAt: '2026-09-06T10:30:00.000Z',
+  updatedAt: '2026-09-06T10:30:00.000Z',
+});
+
+export const member = (
+  id: string,
+  name: string,
+  roles: Role[],
+): MemberResponse => ({
+  id,
+  name,
+  email: `${name.toLowerCase()}@example.test`,
+  roles,
+  joinedAt: '2026-09-03T12:00:00.000Z',
+});

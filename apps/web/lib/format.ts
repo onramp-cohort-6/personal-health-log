@@ -1,4 +1,4 @@
-import type { DateField } from '@repo/contracts';
+import type { DateField, Role } from '@repo/contracts';
 
 const dayMonth = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
@@ -29,6 +29,17 @@ export function greeting(now = new Date()): string {
   if (hour < 12) return 'Good morning';
   if (hour < 18) return 'Good afternoon';
   return 'Good evening';
+}
+
+export const ROLE_LABELS: Record<Role, string> = {
+  PATIENT: 'Patient',
+  DOCTOR: 'Doctor',
+  ADMIN: 'Clinic admin',
+};
+
+/** Roles as "Doctor, Clinic admin" */
+export function formatRoles(roles: Role[]): string {
+  return roles.map((role) => ROLE_LABELS[role]).join(', ');
 }
 
 /** "Rana Aoun" as "RA", for an avatar. One letter for one word or an email. */
