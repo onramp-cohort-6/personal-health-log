@@ -22,8 +22,11 @@ import {
 } from './session.constants';
 import { toUserResponse } from './to-user-response';
 import {
+  invitationRegisterRequestSchema,
   magicLinkRequestSchema,
   magicLinkVerifyRequestSchema,
+  type InvitationRegisterRequest,
+  type InvitationRegisterResponse,
   type LogoutResponse,
   type MagicLinkRequest,
   type MagicLinkResponse,
@@ -46,7 +49,7 @@ export class AuthController {
   async requestMagicLink(
     @Body(new ZodValidationPipe(magicLinkRequestSchema)) body: MagicLinkRequest,
   ): Promise<MagicLinkResponse> {
-    return this.authService.requestMagicLink(body.email);
+    return this.authService.requestMagicLink(body.email, body.invitationToken);
   }
 
   @Public()
@@ -63,22 +66,29 @@ export class AuthController {
       body.token,
     );
 
-    // The new session replaces any session this browser already had. Done only
-    // after the token is accepted, so a rejected link leaves the user signed in.
-    const previousSessionId = (
-      request.cookies as Record<string, string> | undefined
-    )?.[SESSION_COOKIE_NAME];
-    if (previousSessionId) {
-      await this.authService.logout(previousSessionId);
-    }
-
-    // Set session cookie
-    response.cookie(SESSION_COOKIE_NAME, sessionId, {
-      ...sessionCookieOptions(),
-      maxAge: SESSION_TTL_SECONDS * 1000,
-    });
+    await this.startSession(request, response, sessionId);
 
     return { user };
+  }
+
+  /**
+   * Creates an account for an invited person and signs them in. The limit has
+   * room for a clinic where many people join from the same address.
+   */
+  @Public()
+  @UseGuards(SameOriginGuard, ThrottlerGuard)
+  @Throttle({ default: { limit: 30, ttl: 15 * 60_000 } })
+  @Post('register/invitation')
+  async registerWithInvitation(
+    @Body(new ZodValidationPipe(invitationRegisterRequestSchema))
+    body: InvitationRegisterRequest,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<InvitationRegisterResponse> {
+    const { sessionId, ...result } =
+      await this.authService.registerWithInvitation(body.token, body.name);
+    await this.startSession(request, response, sessionId);
+    return result;
   }
 
   @UseGuards(SameOriginGuard)
@@ -103,5 +113,27 @@ export class AuthController {
   @Get('me')
   getCurrentUser(@CurrentUser() user: User): UserResponse {
     return toUserResponse(user);
+  }
+
+  /**
+   * Sets the session cookie. The new session replaces any session this browser
+   * already had. Call it only after the token is accepted, so a rejected link
+   * leaves the user signed in.
+   */
+  private async startSession(
+    request: Request,
+    response: Response,
+    sessionId: string,
+  ): Promise<void> {
+    const previousSessionId = (
+      request.cookies as Record<string, string> | undefined
+    )?.[SESSION_COOKIE_NAME];
+    if (previousSessionId) {
+      await this.authService.logout(previousSessionId);
+    }
+    response.cookie(SESSION_COOKIE_NAME, sessionId, {
+      ...sessionCookieOptions(),
+      maxAge: SESSION_TTL_SECONDS * 1000,
+    });
   }
 }
