@@ -14,6 +14,8 @@ Every route of the API (`apps/api`, <http://localhost:3001> in development). Upd
 | [`POST /auth/logout`](#post-authlogout) | Signed in |
 | [`GET /clinics`](#get-clinics) | Signed in |
 | [`GET /members`](#get-members) | `ADMIN` |
+| [`GET /members/:id/assignments`](#get-membersidassignments) | `ADMIN` |
+| [`PATCH /members/:id/assignments`](#patch-membersidassignments) | `ADMIN` |
 | [`GET /invitations`](#get-invitations) | `ADMIN` |
 | [`POST /invitations`](#post-invitations) | `ADMIN` |
 | [`POST /invitations/:id/resend`](#post-invitationsidresend) | `ADMIN` |
@@ -163,7 +165,9 @@ The clinics the caller can act in, with their roles at each. No clinic header.
       "name": "Dr Haddad",
       "email": "haddad@cedar.test",
       "roles": ["DOCTOR", "ADMIN"],
-      "joinedAt": "2026-12-20T08:00:00.000Z"
+      "joinedAt": "2026-12-20T08:00:00.000Z",
+      "doctors": [],
+      "patientCount": 2
     }
   ],
   "total": 1,
@@ -171,7 +175,29 @@ The clinics the caller can act in, with their roles at each. No clinic header.
 }
 ```
 
-`id` is the membership. `total` counts every active member, not only this page. `nextCursor` is `null` on the last page.
+`id` is the membership. `doctors` holds the names of a patient's doctors, and `patientCount` how many patients a doctor has. `total` counts every active member, not only this page. `nextCursor` is `null` on the last page.
+
+### `GET /members/:id/assignments`
+
+*Clinic, `ADMIN`.* Who this member can be assigned to, by name: the clinic's doctors for a patient, its patients for a doctor.
+
+```json
+{ "options": [{ "id": "c07e…", "name": "Dr Saab", "assigned": true }] }
+```
+
+**400** the member is neither a doctor nor a patient. **404** unknown, removed, or another clinic's member.
+
+### `PATCH /members/:id/assignments`
+
+*Clinic, `ADMIN`.* Assigns people to this member and ends assignments. Send only the changes. Anyone not named stays as they are.
+
+```json
+{ "add": ["c07e…"], "remove": [] }
+```
+
+**200** the list after the change, as above. **400** someone in `add` is not a doctor for a patient, or a patient for a doctor, at this clinic. **404** as above.
+
+An assignment alone shows a doctor nothing from the diary.
 
 ## Invitations
 
