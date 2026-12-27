@@ -15,6 +15,10 @@ export {
   type ActiveMembership,
 } from './tenancy/auth-lookups';
 export {
+  ClinicNameTakenError,
+  createClinicWithAdmin,
+} from './tenancy/clinic-setup';
+export {
   acceptInvitation,
   previewInvitation,
 } from './tenancy/accept-invitation';
