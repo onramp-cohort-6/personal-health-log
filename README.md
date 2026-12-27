@@ -160,6 +160,7 @@ Run `npm run setup` again first; it fixes most problems.
 
 - **Port already in use:** Postgres uses 5433, Redis 6380, Mailpit 8025 and 1025, web 3000, API 3001.
 - **`phl_test` does not exist:** The database is created only when the Postgres volume is new. Run `docker compose down -v` (deletes local data) and `npm run setup`.
+- **Too many requests while testing by hand:** Limits are kept in Redis, so a restart does not reset them. Wait, or run `docker compose exec redis redis-cli FLUSHDB`, which also drops emails that are waiting.
 - **`Can't reach database server`:** The services are not running. Run `npm run services:init`.
 - **`@repo/contracts` types not found:** `npx tsc -p packages/contracts`.
 - **Prisma client out of date:** `npm run db:generate`.

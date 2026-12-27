@@ -60,7 +60,7 @@ Errors use the HTTP status, with a JSON body:
 | 403 | Not an active member of the clinic, lacking the role, or wrong `Origin` |
 | 404 | Not found. A row in another clinic gives the same answer as a missing one, so the API never confirms it exists |
 | 409 | The request conflicts with current data |
-| 429 | Too many requests. The `Retry-After` header or `retryAfter` in the body gives the seconds to wait |
+| 429 | Too many requests. The `Retry-After` header or `retryAfter` in the body gives the seconds to wait. All API processes count together, in Redis |
 | 500 | A bug. Details are logged and never returned |
 
 ## Health
