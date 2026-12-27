@@ -7,6 +7,7 @@ import { AuthModule } from './auth/auth.module';
 import { MailModule } from './mail/mail.module';
 import { ClinicsModule } from './clinics/clinics.module';
 import { EntriesModule } from './entries/entries.module';
+import { InvitationsModule } from './invitations/invitations.module';
 import { MembersModule } from './members/members.module';
 import { PatientsModule } from './patients/patients.module';
 import { DatabaseModule } from './database/database.module';
@@ -29,6 +30,7 @@ import { validateEnv } from './config/env';
     MailModule,
     ClinicsModule,
     EntriesModule,
+    InvitationsModule,
     MembersModule,
     PatientsModule,
   ],

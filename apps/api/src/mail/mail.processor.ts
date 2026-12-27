@@ -4,15 +4,26 @@ import { Job } from 'bullmq';
 import { MailService } from './mail.service';
 import { MAIL_QUEUE, MAIL_JOBS } from './mail.constants';
 
-interface SendMagicLinkJobData {
+export interface SendMagicLinkJobData {
   userId: string;
   email: string;
   magicLink: string;
   userName?: string;
 }
 
+export interface SendInvitationJobData {
+  invitationId: string;
+  clinicId: string;
+  email: string;
+  clinicName: string;
+  inviterName: string;
+  /** For the reader, such as "doctor and admin" */
+  role: string;
+  link: string;
+}
+
 // Add more job payloads to this union as you add jobs
-type MailJobData = SendMagicLinkJobData;
+type MailJobData = SendMagicLinkJobData | SendInvitationJobData;
 
 @Processor(MAIL_QUEUE)
 export class MailProcessor extends WorkerHost {
@@ -27,7 +38,10 @@ export class MailProcessor extends WorkerHost {
 
     switch (job.name) {
       case MAIL_JOBS.SEND_MAGIC_LINK:
-        await this.handleSendMagicLink(job.data);
+        await this.handleSendMagicLink(job.data as SendMagicLinkJobData);
+        break;
+      case MAIL_JOBS.SEND_INVITATION:
+        await this.handleSendInvitation(job.data as SendInvitationJobData);
         break;
       default:
         this.logger.warn(`Unknown job type: ${job.name}`);
@@ -53,5 +67,23 @@ export class MailProcessor extends WorkerHost {
       this.logger.error(`Failed to send magic link email for user ${userId}`);
       throw new Error(`Failed to send magic link email for user ${userId}`);
     }
+  }
+
+  private async handleSendInvitation(
+    data: SendInvitationJobData,
+  ): Promise<void> {
+    // Plain text only: the names were typed by people, so they never go in HTML
+    const success = await this.mailService.sendEmail({
+      to: data.email,
+      from: 'no-reply@personal-health-log.local',
+      subject: `Join ${data.clinicName} on Personal Health Log`,
+      text: `Hello,\n\n${data.inviterName} invites you to join ${data.clinicName} as ${data.role}.\n\nOpen the link below to accept:\n\n${data.link}\n\nThis link works for 7 days. If you don't know this clinic, you can safely ignore this email.`,
+    });
+
+    if (!success) {
+      // Throwing makes the queue try again
+      throw new Error(`Failed to send invitation ${data.invitationId}`);
+    }
+    this.logger.log(`Invitation ${data.invitationId} sent`);
   }
 }

@@ -13,6 +13,10 @@ Every route of the API (`apps/api`, <http://localhost:3001> in development). Upd
 | [`POST /auth/logout`](#post-authlogout) | Signed in |
 | [`GET /clinics`](#get-clinics) | Signed in |
 | [`GET /members`](#get-members) | `ADMIN` |
+| [`GET /invitations`](#get-invitations) | `ADMIN` |
+| [`POST /invitations`](#post-invitations) | `ADMIN` |
+| [`POST /invitations/:id/resend`](#post-invitationsidresend) | `ADMIN` |
+| [`DELETE /invitations/:id`](#delete-invitationsid) | `ADMIN` |
 | [`GET /patients`](#get-patients) | `DOCTOR` |
 | [`GET /entries`](#get-entries) | `PATIENT` |
 
@@ -151,6 +155,52 @@ The clinics the caller can act in, with their roles at each. No clinic header.
 ```
 
 `id` is the membership. `total` counts every active member, not only this page. `nextCursor` is `null` on the last page.
+
+## Invitations
+
+### `GET /invitations`
+
+*Clinic, `ADMIN`.* The clinic's invitations that nobody has accepted yet, newest first.
+
+```json
+{
+  "invitations": [
+    {
+      "id": "5c1f…",
+      "email": "lina@olive.test",
+      "roles": ["DOCTOR"],
+      "invitedBy": "Omar",
+      "sentAt": "2026-12-22T09:30:00.000Z",
+      "expiresAt": "2026-12-29T09:30:00.000Z",
+      "expired": false
+    }
+  ]
+}
+```
+
+### `POST /invitations`
+
+*Clinic, `ADMIN`.* Emails an invitation that works for 7 days. Inviting the same email again replaces the first invitation, and its link stops working.
+
+```json
+{ "email": "lina@olive.test", "roles": ["DOCTOR"] }
+```
+
+`roles` is `PATIENT` alone, `DOCTOR`, `ADMIN`, or `DOCTOR` with `ADMIN`.
+
+**201** the invitation, in the same shape as one item of the list. The link is only in the email.
+
+**409** the person already has that role here, is a patient invited as staff or the reverse (even if they were removed), the clinic has 100 open invitations, or someone else invited the same email at the same moment.
+
+**429** more than 30 in an hour by the same person.
+
+### `POST /invitations/:id/resend`
+
+*Clinic, `ADMIN`.* Sends the email again with a new link and 7 new days. The old link stops working. **200** the invitation. **404** unknown, accepted, or another clinic's. **429** as above, or the last email went out less than a minute ago.
+
+### `DELETE /invitations/:id`
+
+*Clinic, `ADMIN`.* Cancels an invitation. **204**, with no body. **404** as above.
 
 ## Care
 
