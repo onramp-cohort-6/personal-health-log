@@ -47,12 +47,16 @@ export const member = (
   id: string,
   name: string,
   roles: Role[],
+  over: Partial<MemberResponse> = {},
 ): MemberResponse => ({
   id,
   name,
   email: `${name.toLowerCase()}@example.test`,
   roles,
   joinedAt: '2026-09-03T12:00:00.000Z',
+  doctors: [],
+  patientCount: 0,
+  ...over,
 });
 
 export const invitation = (

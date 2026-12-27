@@ -62,9 +62,9 @@ Links a doctor's membership to a patient's membership in the same clinic. A pati
 
 - One row per doctor and patient in a clinic.
 - The **database** refuses a row that links two clinics, through composite foreign keys (listed in the ERD).
-- The database does not check the roles of the two members. That `doctorId` is a doctor and `patientId` a patient is a service check **(not enforced yet)**.
+- The database does not check the roles of the two members. The service checks that `doctorId` is a doctor and `patientId` a patient.
 - An assignment gives the doctor no access to the diary. It decides which doctors the patient can share a report with, once reports exist.
-- Admins create and end assignments, and nobody can change one. The scoped client enforces this, but there are no routes for it yet.
+- Admins create and end assignments, and nobody can change one. The scoped client enforces this.
 - Ending an assignment deletes the row. No history is kept.
 
 ### Entry: one moment in the diary

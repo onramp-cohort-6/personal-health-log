@@ -28,6 +28,7 @@ export class MembersService {
       ...(cursor && { cursor: { id: cursor }, skip: 1 }),
     });
     const page = rows.slice(0, limit);
+    const assignments = await this.assignmentsOf(page.map(({ id }) => id));
 
     return {
       members: page.map(({ id, roles, createdAt, user }) => ({
@@ -36,9 +37,30 @@ export class MembersService {
         email: user.email,
         roles,
         joinedAt: createdAt,
+        doctors: assignments
+          .filter((a) => a.patientId === id)
+          .map((a) => a.doctor.user.name),
+        patientCount: assignments.filter((a) => a.doctorId === id).length,
       })),
       total,
       nextCursor: rows.length > limit ? page[page.length - 1]!.id : null,
     };
+  }
+
+  /** The assignments of these members, without people who were removed. */
+  private assignmentsOf(ids: string[]) {
+    return this.db.careAssignment.findMany({
+      where: {
+        OR: [{ doctorId: { in: ids } }, { patientId: { in: ids } }],
+        doctor: { removedAt: null },
+        patient: { removedAt: null },
+      },
+      select: {
+        doctorId: true,
+        patientId: true,
+        doctor: { select: { user: { select: { name: true } } } },
+      },
+      orderBy: { doctor: { user: { name: 'asc' } } },
+    });
   }
 }
