@@ -9,7 +9,8 @@ personal-health-log/
 │   │   ├── src/
 │   │   │   ├── main.ts                  # Starts the API on port 3001
 │   │   │   ├── app.module.ts            # Root module: config, BullMQ, and every feature module
-│   │   │   ├── app.setup.ts             # Cookies, CORS and shutdown hooks, shared with the e2e tests
+│   │   │   ├── app.setup.ts             # Cookies, CORS, error filter and shutdown hooks, shared
+│   │   │   │                            # with the integration tests
 │   │   │   ├── app.controller.ts        # GET /health, the public liveness check
 │   │   │   ├── auth/                    # Magic-link sign-in, sessions (Postgres + Redis), global AuthGuard,
 │   │   │   │                            # @Public and @CurrentUser
@@ -18,6 +19,8 @@ personal-health-log/
 │   │   │   │   ├── clinic-scope.guard.ts       # X-Clinic-Id → active membership → scope; 400 or 403 otherwise
 │   │   │   │   ├── clinic-scope.interceptor.ts # Runs the route handler inside that scope
 │   │   │   │   └── clinics.service.ts          # The user's active memberships, for the clinic picker
+│   │   │   ├── members/                 # A clinic's members and who is assigned to whom, for its admins
+│   │   │   ├── invitations/             # Inviting people, for admins; and opening or accepting a link
 │   │   │   ├── entries/                 # GET /entries: the pattern for a clinic-scoped feature
 │   │   │   ├── patients/                # GET /patients: a doctor's assigned patients
 │   │   │   ├── database/
@@ -25,24 +28,28 @@ personal-health-log/
 │   │   │   │   └── scoped-db.ts         # SCOPED_DB: the scoped client, for all clinic data
 │   │   │   ├── mail/                    # BullMQ mail queue and worker; sends through Mailpit in dev
 │   │   │   ├── config/                  # Checks environment variables at startup
-│   │   │   └── common/                  # ZodValidationPipe for request bodies and queries
-│   │   └── test/                        # e2e tests against the seeded dev database, including clinic
-│   │                                    # isolation over HTTP
+│   │   │   └── common/                  # ZodValidationPipe for request bodies and queries;
+│   │   │                                # filters that turn known errors into 403, 404 or 409
+│   │   └── test/                        # Integration tests over HTTP, on their own database
+│   │                                    # (phl_api_test), including clinic isolation
 │   └── web/                             # Next.js app, port 3000
 │       ├── app/
 │       │   ├── login/                   # Request a magic link
 │       │   ├── auth/verify/             # Opens the emailed link and signs in
-│       │   ├── (authenticated)/         # Signed-in pages, with the top bar
-│       │   │   ├── dashboard/           # Landing page: a doctor's clinics; patients go straight to their clinic
+│       │   ├── invite/                  # Opens an invitation: create an account, sign in or accept
+│       │   ├── (authenticated)/         # Signed-in pages, with the side menu and header
+│       │   │   ├── dashboard/           # Landing page: goes to the last clinic; a doctor at several picks one
 │       │   │   ├── clinics/[clinicId]/  # Patient dashboard (only the entries list has real data);
-│       │   │   │                        # patients/ is the doctor's patient list
+│       │   │   │                        # patients/ is the doctor's patient list, members/ the
+│       │   │   │                        # admin's home
 │       │   │   └── settings/            # Placeholder
 │       │   └── layout.tsx               # Root layout: font, SWR provider, toasts
-│       ├── components/                  # Top bar with clinic selector; ui/ holds shadcn components (do not hand-edit)
-│       ├── hooks/                       # SWR hooks, one per resource (auth, clinics, entries, patients), and
-│       │                                # use-active-clinic
+│       ├── components/                  # Side menu, header, dialogs; ui/ holds shadcn components (do not hand-edit)
+│       ├── hooks/                       # SWR hooks, one per resource (auth, clinics, entries,
+│       │                                # invitations, members, patients), and use-active-clinic
 │       ├── lib/
 │       │   ├── api.ts                   # fetch wrapper: sends the session cookie, turns errors into ApiError
+│       │   ├── navigation.ts            # The links of the side menu, by role
 │       │   └── active-clinic.ts         # Remembers the last clinic used; picks each role's home page
 │       ├── test/                        # Page tests, one file per page
 │       │   ├── render.tsx               # renderPage: renders a page with a fake API
@@ -63,18 +70,25 @@ personal-health-log/
 │   │   │   └── tenancy/                 # Clinic isolation, enforced in one place
 │   │   │       ├── scope.ts             # The request scope (clinic, membership, roles) in AsyncLocalStorage
 │   │   │       ├── scoped-client.ts     # Prisma extension: clinic filter on queries, owner rule on the diary
-│   │   │       └── auth-lookups.ts      # Membership lookups that run before a clinic is known
+│   │   │       ├── auth-lookups.ts      # Membership lookups that run before a clinic is known
+│   │   │       ├── accept-invitation.ts # Opening and accepting an invitation
+│   │   │       ├── membership-changes.ts # Joining a clinic: locks it while its members change
+│   │   │       └── membership-error.ts  # Why such a change was refused
 │   │   ├── test/
 │   │   │   ├── isolation.test.ts        # Proves the isolation rules against phl_test
 │   │   │   ├── diary.test.ts            # The same for the diary tables, and the rules in the database
+│   │   │   ├── invitations.test.ts      # Who may see and send invitations
+│   │   │   ├── accept-invitation.test.ts # Joining a clinic, also twice at once
+│   │   │   ├── prepare.ts               # Prepares phl_api_test for the API's tests
 │   │   │   ├── global-setup.ts          # Applies migrations to phl_test before the tests
 │   │   │   ├── env.ts                   # Points Prisma at phl_test
 │   │   │   └── reset.ts                 # Empties the tables and re-seeds before each test
 │   │   └── prisma.config.ts             # Prisma 7 config: schema and migration paths, seed command,
 │   │                                    # database URL
 │   ├── contracts/                       # @repo/contracts: Zod schemas for every request and response
-│   │   └── src/                         # One folder per resource: auth, clinics, entries, patients, users,
-│   │                                    # health
+│   │   ├── src/                         # One folder per resource: auth, clinics, entries, invitations,
+│   │   │                                # members, patients, users, health
+│   │   └── test/                        # What the request schemas accept and refuse
 │   ├── eslint-config/                   # Shared ESLint config (starter)
 │   └── typescript-config/               # Shared TypeScript configs (starter)
 ├── scripts/
@@ -86,8 +100,8 @@ personal-health-log/
 │   ├── repo-layout.md                   # This file
 │   └── schema.md                        # The data model, its rules and the reasons
 ├── .github/
-│   ├── workflows/ci.yml                 # CI: lint, types, unit tests, format, build; then setup, dev and
-│   │                                    # e2e tests
+│   ├── workflows/ci.yml                 # CI: pull request rules; lint, types, tests, format, build;
+│   │                                    # setup, dev and integration tests
 │   └── pull_request_template.md         # PR checklist, including the clinic isolation rules
 ├── docker-compose.yml                   # Postgres 18 with pgvector, Redis, Mailpit
 ├── turbo.json                           # Turborepo tasks and their order (build before test, and so on)
