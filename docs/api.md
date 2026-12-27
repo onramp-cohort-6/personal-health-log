@@ -43,6 +43,8 @@ The API checks the caller's membership at that clinic on every request. The head
 
 **Headers.** Every API answer has `Cache-Control: no-store`, so browsers and proxies do not keep a copy of health data. The web app's own files are still cached. The usual security headers are sent too.
 
+**Record.** Sending or cancelling an invitation, joining, and changing assignments are saved in the clinic's record, with who did it. No route reads it yet: see [`ActivityEvent`](schema.md#activityevent-who-did-what).
+
 **Dates** are ISO 8601 in UTC, such as `2026-12-22T09:30:00.000Z`. **IDs** are UUIDs.
 
 ### Errors

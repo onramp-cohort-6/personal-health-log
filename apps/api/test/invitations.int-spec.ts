@@ -123,8 +123,9 @@ describe('Inviting people to a clinic (integration)', () => {
   });
 
   it('sends again with a new link under a new job ID, and cancels', async () => {
+    const email = newEmail();
     const created = await call(nour, 'post', '', {
-      email: newEmail(),
+      email,
       roles: ['PATIENT'],
     }).expect(201);
     const { id } = created.body as InvitationResponse;
@@ -147,6 +148,19 @@ describe('Inviting people to a clinic (integration)', () => {
 
     await call(nour, 'delete', `/${id}`).expect(204);
     await call(nour, 'post', `/${id}/resend`).expect(404);
+
+    // The record has each step that worked, and outlives the invitation
+    const events = await prisma.activityEvent.findMany({
+      where: { email },
+      orderBy: { createdAt: 'asc' },
+      select: { action: true, roles: true, clinicId: true },
+    });
+    const step = { roles: ['PATIENT'], clinicId: nour.clinicId };
+    expect(events).toEqual([
+      { ...step, action: 'INVITATION_SENT' },
+      { ...step, action: 'INVITATION_SENT' },
+      { ...step, action: 'INVITATION_CANCELLED' },
+    ]);
   });
 
   it('refuses invitations that make no sense for a member', async () => {

@@ -70,6 +70,14 @@ describe('a new person', () => {
       roles: ['DOCTOR', 'ADMIN'],
       clinic: { name: 'Harbour Clinic' },
     });
+    expect(await prisma.activityEvent.findMany()).toMatchObject([
+      {
+        clinicId: s.clinics.harbour,
+        actorId: membership.id,
+        action: 'MEMBER_JOINED',
+        roles: ['DOCTOR', 'ADMIN'],
+      },
+    ]);
     await expect(
       acceptInvitation(prisma, TOKEN, { newName: 'Lina' }),
     ).rejects.toMatchObject({ code: 'bad-link' });
@@ -108,6 +116,7 @@ describe('someone with an account', () => {
     expect(await atHarbour(s.users.karim)).toMatchObject({
       roles: ['PATIENT'],
     });
+    expect(await prisma.activityEvent.count()).toBe(0);
   });
 
   it('ends up with one membership after two accepts at once', async () => {

@@ -77,13 +77,19 @@ export class InvitationsService {
     const { clinicId, membershipId } = requireScope();
     const { token, ...fresh } = newToken();
     const change = { roles, invitedById: membershipId, ...fresh };
-    const invitation = await this.db.invitation
-      .upsert({
-        where: { clinicId_email: { clinicId, email } },
-        // Someone who accepted once and was removed may be invited again
-        update: { ...change, acceptedAt: null },
-        create: { clinicId, email, ...change },
-        select: RESPONSE_FIELDS,
+    const invitation = await this.db
+      .$transaction(async (tx) => {
+        const saved = await tx.invitation.upsert({
+          where: { clinicId_email: { clinicId, email } },
+          // Someone who accepted once and was removed may be invited again
+          update: { ...change, acceptedAt: null },
+          create: { clinicId, email, ...change },
+          select: RESPONSE_FIELDS,
+        });
+        await tx.activityEvent.create({
+          data: invitationEvent('INVITATION_SENT', saved),
+        });
+        return saved;
       })
       .catch(refuseDuplicate);
     await this.sendEmail(invitation, token);
@@ -108,10 +114,16 @@ export class InvitationsService {
     }
     const { token, ...fresh } = newToken();
     // No matching row (another clinic's, or accepted) becomes a 404
-    const invitation = await this.db.invitation.update({
-      where: { id, acceptedAt: null },
-      data: { invitedById: membershipId, ...fresh },
-      select: RESPONSE_FIELDS,
+    const invitation = await this.db.$transaction(async (tx) => {
+      const saved = await tx.invitation.update({
+        where: { id, acceptedAt: null },
+        data: { invitedById: membershipId, ...fresh },
+        select: RESPONSE_FIELDS,
+      });
+      await tx.activityEvent.create({
+        data: invitationEvent('INVITATION_SENT', saved),
+      });
+      return saved;
     });
     await this.sendEmail(invitation, token);
     return toResponse(invitation);
@@ -119,9 +131,14 @@ export class InvitationsService {
 
   /** Withdraws an invitation. Its link stops working. */
   async cancel(id: string): Promise<void> {
-    await this.db.invitation.delete({
-      where: { id, acceptedAt: null },
-      select: { id: true },
+    await this.db.$transaction(async (tx) => {
+      const cancelled = await tx.invitation.delete({
+        where: { id, acceptedAt: null },
+        select: { email: true, roles: true },
+      });
+      await tx.activityEvent.create({
+        data: invitationEvent('INVITATION_CANCELLED', cancelled),
+      });
     });
   }
 
@@ -182,6 +199,15 @@ export class InvitationsService {
       this.logger.error(`Could not queue invitation ${id}`, error);
     }
   }
+}
+
+/** What the clinic's record says about an invitation. */
+function invitationEvent(
+  action: 'INVITATION_SENT' | 'INVITATION_CANCELLED',
+  { email, roles }: { email: string; roles: Role[] },
+) {
+  const { clinicId, membershipId } = requireScope();
+  return { clinicId, actorId: membershipId, action, email, roles };
 }
 
 /** Two admins invited the same email at the same moment: the first one wins. */
