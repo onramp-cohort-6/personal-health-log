@@ -16,4 +16,9 @@ class ResizeObserverStub implements ResizeObserver {
   disconnect() {}
 }
 window.ResizeObserver = ResizeObserverStub;
+window.matchMedia = (query) =>
+  Object.assign(new EventTarget(), {
+    matches: false,
+    media: query,
+  }) as MediaQueryList;
 Element.prototype.scrollIntoView = () => {};
