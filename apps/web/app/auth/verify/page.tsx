@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { Loader2, CheckCircle2, XCircle } from 'lucide-react';
+import { invitationTokenSchema } from '@repo/contracts';
 import { useAuth } from '@/hooks/use-auth';
 import { ApiError } from '@/lib/api';
 
@@ -30,6 +31,15 @@ function VerifyContent() {
     if (verifiedToken.current === token) return;
     verifiedToken.current = token;
 
+    // Someone who signed in to accept an invitation goes back to it. Only a
+    // token is taken from the address, never a page to go to.
+    const invitation = new URLSearchParams(window.location.hash.slice(1)).get(
+      'invitation',
+    );
+    const next = invitationTokenSchema.safeParse(invitation).success
+      ? `/invite#token=${invitation}`
+      : '/dashboard';
+
     const verify = async () => {
       try {
         await verifyMagicLink({ token });
@@ -37,7 +47,7 @@ function VerifyContent() {
         toast.success('Successfully logged in!');
         // Small delay to show success state before redirecting
         setTimeout(() => {
-          router.replace('/dashboard');
+          router.replace(next);
         }, 1000);
       } catch (error) {
         setStatus('error');
@@ -75,9 +85,7 @@ function VerifyContent() {
             <h1 className="mt-4 text-xl font-semibold text-foreground">
               Successfully verified!
             </h1>
-            <p className="mt-2 text-muted-foreground">
-              Redirecting to dashboard...
-            </p>
+            <p className="mt-2 text-muted-foreground">Taking you there...</p>
           </>
         )}
 
