@@ -157,6 +157,20 @@ An entry needs at least one of a mood, a note or a symptom. The service checks t
 - Only admins of the clinic can read or write invitations.
 - An invitation may create an account. It never signs anyone in to an account that already exists: the link lasts 7 days, and whoever holds a forwarded email could use it.
 
+### ActivityEvent: who did what
+
+| Field | Meaning |
+| --- | --- |
+| `actorId` | The membership that did it |
+| `action` | An invitation sent or cancelled, a member joined, a doctor assigned or unassigned |
+| `email`, `roles` | Who was invited, and as what. Joining has only the roles |
+| `doctorId`, `patientId` | The pair, for an assignment |
+
+- A row is saved in the same transaction as the change, so there is no change without its record.
+- Only admins of the clinic can read it. Nobody can change or delete a row through the scoped client.
+- It never holds anything from the diary.
+- Clinics made with `npm run clinic:create` start with an empty record.
+
 ### Session and MagicLink: sign-in
 
 There are no passwords. A `MagicLink` is a one-time token emailed to the user, valid for 15 minutes. Using it creates a `Session`, valid for 7 days. The database stores only SHA-256 hashes of both: `MagicLink.tokenHash` is the hash of the emailed token, and `Session.id` is the hash of the session cookie's value. The raw values exist only in the email and the cookie, so a copy of the database cannot be used to sign in. Sessions are cached in Redis under the same hash. Neither table has a clinic: a session identifies the user only.
@@ -223,6 +237,7 @@ Prisma cannot express these, so they are written by hand in the migration SQL, l
 | `sleep_records`  | No overlapping periods for one patient: an exclusion constraint, which needs the `btree_gist` extension |
 | `medications`    | `times` is not null; `ended_on` is not before `started_on`                                              |
 | `doses`          | Taken has a `taken_at`. Skipped has none, and has a `scheduled_time`.                                   |
+| `activity_events` | An email for invitations only; a doctor and a patient for assignments only |
 | `symptoms`       | `clinic_id` and `patient_id` are both set or both empty                                                 |
 | `symptoms`       | Unique on `(clinic_id, patient_id, lower(name))`, with `NULLS NOT DISTINCT` so it covers the library    |
 

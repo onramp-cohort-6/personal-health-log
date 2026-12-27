@@ -33,6 +33,16 @@ enum Role {
   @@map("role")
 }
 
+enum ActivityAction {
+  INVITATION_SENT
+  INVITATION_CANCELLED
+  MEMBER_JOINED
+  DOCTOR_ASSIGNED
+  DOCTOR_UNASSIGNED
+
+  @@map("activity_action")
+}
+
 enum DoseStatus {
   TAKEN
   SKIPPED
@@ -64,6 +74,7 @@ model Clinic {
   medications     Medication[]
   sleepRecords    SleepRecord[]
   invitations     Invitation[]
+  activityEvents  ActivityEvent[]
 
   @@map("clinics")
 }
@@ -86,6 +97,9 @@ model Membership {
   medications        Medication[]
   sleepRecords       SleepRecord[]
   sentInvitations    Invitation[]
+  activityEvents     ActivityEvent[]  @relation("ActivityActor")
+  doctorActivity     ActivityEvent[]  @relation("ActivityDoctor")
+  patientActivity    ActivityEvent[]  @relation("ActivityPatient")
 
   @@unique([clinicId, userId])
   @@unique([clinicId, id]) // target of the composite foreign keys
@@ -130,6 +144,33 @@ model CareAssignment {
   @@unique([clinicId, doctorId, patientId])
   @@index([clinicId, patientId])
   @@map("care_assignments")
+}
+
+// Who did what to the clinic's members. Rows are only ever added, in the same
+// transaction as the change, so there is no change without its record.
+model ActivityEvent {
+  id        String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  clinicId  String         @map("clinic_id") @db.Uuid
+  actorId   String         @map("actor_id") @db.Uuid // who did it
+  action    ActivityAction
+  email     String? // of the invitation; set for invitations only
+  roles     Role[] // invited, or joined, as
+  doctorId  String?        @map("doctor_id") @db.Uuid // set for assignments only,
+  patientId String?        @map("patient_id") @db.Uuid // together with this one
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  // Restrict, not Prisma's default for optional relations (SetNull): a record
+  // never changes, not even when the people in it go
+  clinic  Clinic      @relation(fields: [clinicId], references: [id])
+  actor   Membership  @relation("ActivityActor", fields: [clinicId, actorId], references: [clinicId, id])
+  doctor  Membership? @relation("ActivityDoctor", fields: [clinicId, doctorId], references: [clinicId, id], onDelete: Restrict)
+  patient Membership? @relation("ActivityPatient", fields: [clinicId, patientId], references: [clinicId, id], onDelete: Restrict)
+
+  @@index([clinicId, createdAt])
+  @@index([clinicId, actorId])
+  @@index([clinicId, doctorId])
+  @@index([clinicId, patientId])
+  @@map("activity_events")
 }
 
 // The diary. Every row belongs to one patient's membership at one clinic.
