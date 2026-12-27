@@ -17,6 +17,8 @@ Every route of the API (`apps/api`, <http://localhost:3001> in development). Upd
 | [`POST /invitations`](#post-invitations) | `ADMIN` |
 | [`POST /invitations/:id/resend`](#post-invitationsidresend) | `ADMIN` |
 | [`DELETE /invitations/:id`](#delete-invitationsid) | `ADMIN` |
+| [`POST /invitations/preview`](#post-invitationspreview) | Anyone with a link |
+| [`POST /invitations/accept`](#post-invitationsaccept) | Signed in |
 | [`GET /patients`](#get-patients) | `DOCTOR` |
 | [`GET /entries`](#get-entries) | `PATIENT` |
 
@@ -201,6 +203,44 @@ The clinics the caller can act in, with their roles at each. No clinic header.
 ### `DELETE /invitations/:id`
 
 *Clinic, `ADMIN`.* Cancels an invitation. **204**, with no body. **404** as above.
+
+### `POST /invitations/preview`
+
+Public. What the invitation page shows. No clinic header. The emailed link is `/invite#token=...`: browsers do not send the part after the `#`, so no server logs the token.
+
+```json
+{ "token": "<64 hex characters>" }
+```
+
+**200**
+
+```json
+{
+  "clinicName": "Harbour Clinic",
+  "email": "lina@olive.test",
+  "roles": ["DOCTOR"],
+  "hasAccount": false
+}
+```
+
+A `POST` although it only reads, because the token is a secret and URLs end up in logs.
+
+**404** the link is unknown, used, expired, replaced or cancelled. **429** more than 30 in a minute from one address.
+
+### `POST /invitations/accept`
+
+Signed in. Joins the clinic. Takes the same body as the preview. No clinic header.
+
+**200** the membership, in the same shape as one item of `GET /clinics`.
+
+| Membership in this clinic | Result |
+| --- | --- |
+| None | Created with the invited roles |
+| Active staff | The invited role is added |
+| Removed | Back, with only the invited roles. A patient finds their diary again. An invitation sent before they were removed gives a 404 |
+| Patient invited as staff, or the reverse, even after being removed | 409 |
+
+**403** the invitation was sent to another email. **404** as for the preview.
 
 ## Care
 

@@ -1,7 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import type { Express } from 'express';
 import cookieParser from 'cookie-parser';
-import { PrismaNotFoundFilter } from './common/filters';
+import { MembershipErrorFilter, PrismaNotFoundFilter } from './common/filters';
 
 /**
  * HTTP setup shared by main.ts and the integration tests
@@ -21,7 +21,10 @@ export function setupApp(app: INestApplication) {
     credentials: true,
   });
 
-  app.useGlobalFilters(new PrismaNotFoundFilter(app.getHttpAdapter()));
+  app.useGlobalFilters(
+    new PrismaNotFoundFilter(app.getHttpAdapter()),
+    new MembershipErrorFilter(app.getHttpAdapter()),
+  );
 
   // Run onModuleDestroy hooks (close Prisma + Redis) on SIGTERM/SIGINT
   app.enableShutdownHooks();
