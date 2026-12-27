@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  clinicCreateRequestSchema,
   invitationCreateRequestSchema,
   magicLinkRequestSchema,
   magicLinkVerifyRequestSchema,
@@ -18,6 +19,49 @@ describe('memberListQuerySchema', () => {
       expect(memberListQuerySchema.safeParse(query).success).toBe(false);
     },
   );
+});
+
+describe('clinicCreateRequestSchema', () => {
+  const valid = {
+    name: 'Olive Clinic',
+    adminName: 'Lina',
+    adminEmail: 'lina@olive.test',
+  };
+  const accepts = (change: object) =>
+    clinicCreateRequestSchema.safeParse({ ...valid, ...change }).success;
+
+  it('cleans the names and the email', () => {
+    expect(
+      clinicCreateRequestSchema.parse({
+        name: '  Olive Clinic ',
+        adminName: ' Lina ',
+        adminEmail: ' Lina@Olive.test ',
+      }),
+    ).toEqual(valid);
+  });
+
+  it.each(["St. John's Clinic", 'عيادة الأرز', 'Clinic 24/7', 'ab'])(
+    'accepts the name %s',
+    (name) => {
+      expect(accepts({ name })).toBe(true);
+    },
+  );
+
+  it.each([
+    '',
+    ' a ',
+    'x'.repeat(101),
+    'Two\nlines',
+    'https://evil.example',
+    'Visit WWW.evil.example',
+  ])('refuses %j as a clinic or admin name', (text) => {
+    expect(accepts({ name: text })).toBe(false);
+    expect(accepts({ adminName: text })).toBe(false);
+  });
+
+  it.each(['', 'lina', 'lina@'])('refuses the email %j', (adminEmail) => {
+    expect(accepts({ adminEmail })).toBe(false);
+  });
 });
 
 describe('invitationCreateRequestSchema', () => {
