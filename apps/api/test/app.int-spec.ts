@@ -33,6 +33,19 @@ describe('App (integration)', () => {
       .expect(200, { status: 'ok' });
   });
 
+  it('sends security headers, and lets nobody keep a copy', async () => {
+    // Also with a refusal
+    const { headers } = await request(app.getHttpServer())
+      .get('/auth/me')
+      .expect(401);
+    expect(headers).toMatchObject({
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
+      'x-frame-options': 'SAMEORIGIN',
+    });
+    expect(headers['x-powered-by']).toBeUndefined();
+  });
+
   it('GET /auth/me requires a session', () => {
     return request(app.getHttpServer()).get('/auth/me').expect(401);
   });

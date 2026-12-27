@@ -41,6 +41,8 @@ The API checks the caller's membership at that clinic on every request. The head
 
 **Origin.** Routes that set or clear the session cookie accept only requests whose `Origin` is the web app (`APP_URL`), and answer 403 otherwise.
 
+**Headers.** Every API answer has `Cache-Control: no-store`, so browsers and proxies do not keep a copy of health data. The web app's own files are still cached. The usual security headers are sent too.
+
 **Dates** are ISO 8601 in UTC, such as `2026-12-22T09:30:00.000Z`. **IDs** are UUIDs.
 
 ### Errors
