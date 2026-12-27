@@ -32,7 +32,8 @@ personal-health-log/
 │   │   │   └── common/                  # ZodValidationPipe for request bodies and queries;
 │   │   │                                # filters that turn known errors into 403, 404 or 409
 │   │   └── test/                        # Integration tests over HTTP, on their own database
-│   │                                    # (phl_api_test), including clinic isolation
+│   │                                    # (phl_api_test), including clinic isolation;
+│   │                                    # *.e2e-spec.ts are browser tests of the whole app
 │   └── web/                             # Next.js app, port 3000
 │       ├── app/
 │       │   ├── login/                   # Request a magic link
@@ -105,7 +106,7 @@ personal-health-log/
 │   └── schema.md                        # The data model, its rules and the reasons
 ├── .github/
 │   ├── workflows/ci.yml                 # CI: pull request rules; lint, types, tests, format, build;
-│   │                                    # setup, dev and integration tests
+│   │                                    # setup, dev and integration tests; browser tests
 │   └── pull_request_template.md         # PR checklist, including the clinic isolation rules
 ├── docker-compose.yml                   # Postgres 18 with pgvector, Redis, Mailpit
 ├── turbo.json                           # Turborepo tasks and their order (build before test, and so on)

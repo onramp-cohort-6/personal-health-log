@@ -56,6 +56,7 @@ Clinic isolation is enforced in **one place**, the scoped client (`packages/data
 - Errors: throw NestJS exceptions (`NotFoundException`, `UnauthorizedException`, `BadRequestException`). Don't return error envelopes.
 - Environment variables are validated at startup in `src/config/env.ts`. Add new ones there, in `env.d.ts`, in `.env.example`, and in `turbo.json`.
 - Tests: `*.spec.ts` next to the code (mock `PrismaService`), `test/*.int-spec.ts` for integration tests over HTTP. They run against their own database (`phl_api_test`, re-seeded per run) and Redis database number, never against dev data. CI runs both.
+- Browser tests (e2e): `test/*.e2e-spec.ts`, with Playwright, run by `npm run test:e2e`. They start the real web app and API on the API's test database. Keep them to whole journeys, such as inviting someone who then joins; test the rules themselves in the integration tests.
 - Logging: every service uses NestJS's `Logger` (`private readonly logger = new Logger(MyService.name)`). **Never `console.log` in `apps/api/src/`.** `console.*` is fine in the seed script (`packages/database/prisma/seed.ts`) because it's a one-shot script, not the running server.
 
 ### Next.js (`apps/web`)
@@ -106,6 +107,7 @@ npm test
 npm run format:check
 npm run build
 npm run test:int     # needs npm run services:init
+npm run test:e2e     # needs the services, a one-time `npx playwright install chromium`, and ports 3000 and 3001 free
 ```
 
 Run those commands locally before pushing if you want a pre-flight check.

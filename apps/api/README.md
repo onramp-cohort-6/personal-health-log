@@ -8,6 +8,7 @@ NestJS backend on port 3001.
 npm run dev          # Start in watch mode
 npm run test         # Unit tests
 npm run test:int     # Integration tests on their own database (needs the services)
+npm run test:e2e     # Browser tests of the whole app (needs the services, and ports 3000 and 3001)
 npm run lint:fix     # Auto-fix lint + formatting
 ```
 
