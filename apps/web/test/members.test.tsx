@@ -22,6 +22,7 @@ const open = (roles: Role[], members?: object, clinic = cedar) =>
       'GET /clinics': { memberships: [membershipAt(cedar, ...roles)] },
       ...(members && {
         'GET /members': members,
+        'GET /invitations': { invitations: [] },
       }),
     },
   });

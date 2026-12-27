@@ -6,9 +6,11 @@ import { useMembers } from '@/hooks/use-members';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { InviteDialog } from '@/components/invite-dialog';
 import { MemberList } from '@/components/member-list';
 import { NoAccess } from '@/components/no-access';
 import { PageHeader } from '@/components/page-header';
+import { PendingInvitations } from '@/components/pending-invitations';
 
 export default function MembersPage() {
   const { clinicId } = useParams<{ clinicId: string }>();
@@ -34,6 +36,12 @@ export default function MembersPage() {
       <PageHeader
         title="Members"
         description={`${membership?.clinic.name} · everyone who belongs to this clinic`}
+        action={
+          <InviteDialog
+            clinicId={clinicId}
+            clinicName={membership?.clinic.name ?? 'your clinic'}
+          />
+        }
       />
 
       <Card className="rounded-2xl border-gray-300 bg-white shadow-sm">
@@ -54,7 +62,8 @@ export default function MembersPage() {
               <MemberList members={members ?? []} ownId={membership?.id} />
               {total === 1 && (
                 <p className="text-sm text-gray-600">
-                  You are the only member so far.
+                  You are the only member so far. Invite your colleagues and
+                  patients.
                 </p>
               )}
               {hasMore && (
@@ -71,6 +80,8 @@ export default function MembersPage() {
           )}
         </CardContent>
       </Card>
+
+      <PendingInvitations clinicId={clinicId} />
     </div>
   );
 }
