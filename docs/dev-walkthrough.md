@@ -30,6 +30,7 @@ Two more commands you will meet:
 | Command | What it does |
 | --- | --- |
 | `npm run db:migrate -- --name <change>` | Runs `prisma migrate dev` against `phl`: writes a new migration file from your schema changes, applies it, and regenerates the client |
+| `npm run clinic:create -- --name=… --admin-name=… --admin-email=…` | Creates a clinic and its first admin in the database named in `apps/api/.env`. Refuses a clinic name already in use |
 | `docker compose down -v` | Stops the containers and deletes the volumes (`-v`), so the next `npm run setup` starts from empty databases |
 
 ## 3. Looking inside the database

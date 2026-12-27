@@ -24,7 +24,7 @@ nest generate controller <name>
 ```
 src/
   auth/           # Magic-link auth, guards, decorators, session service
-  clinics/        # GET /clinics, and @ClinicScoped: X-Clinic-Id → membership → scope
+  clinics/        # GET /clinics, the clinic:create command, and @ClinicScoped: X-Clinic-Id → membership → scope
   entries/        # GET /entries, the pattern for a clinic-scoped feature
   invitations/    # Inviting people (admins), and opening or accepting a link
   members/        # /members, a clinic's members for its admins

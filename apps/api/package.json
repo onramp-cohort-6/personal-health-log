@@ -18,6 +18,8 @@
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "pretest:int": "turbo run build db:build --filter=api^...",
     "test:int": "jest --config ./test/jest-int.json",
+    "preclinic:create": "turbo run build db:build --filter=@repo/contracts --filter=@repo/db",
+    "clinic:create": "node --env-file-if-exists=.env -r ts-node/register/transpile-only src/clinics/create-clinic.command.ts",
     "lint:fix": "eslint \"{src,test}/**/*.ts\" --fix",
     "check-types": "tsc --noEmit"
   },
