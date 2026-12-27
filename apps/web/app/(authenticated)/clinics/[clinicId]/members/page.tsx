@@ -18,8 +18,16 @@ export default function MembersPage() {
   const membership = memberships?.find((m) => m.clinic.id === clinicId);
   const isAdmin = membership?.roles.includes('ADMIN') ?? false;
   // Ask the API only for admins: anyone else would get a 403
-  const { members, total, hasMore, loadMore, isLoading, isValidating, error } =
-    useMembers(isAdmin ? clinicId : null);
+  const {
+    members,
+    total,
+    hasMore,
+    loadMore,
+    refresh,
+    isLoading,
+    isValidating,
+    error,
+  } = useMembers(isAdmin ? clinicId : null);
 
   if (clinicsLoading) {
     return (
@@ -59,7 +67,12 @@ export default function MembersPage() {
             <p className="text-sm text-error">{error.message}</p>
           ) : (
             <>
-              <MemberList members={members ?? []} ownId={membership?.id} />
+              <MemberList
+                clinicId={clinicId}
+                members={members ?? []}
+                ownId={membership?.id}
+                refresh={refresh}
+              />
               {total === 1 && (
                 <p className="text-sm text-gray-600">
                   You are the only member so far. Invite your colleagues and
