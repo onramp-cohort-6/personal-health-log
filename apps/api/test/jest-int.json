@@ -5,6 +5,7 @@
   "testRegex": ".int-spec.ts$",
   "globalSetup": "./global-setup.ts",
   "setupFiles": ["./env.ts"],
+  "setupFilesAfterEnv": ["./clear-rate-limits.ts"],
   "maxWorkers": 1,
   "transform": {
     "^.+\\.(t|j)s$": "ts-jest"

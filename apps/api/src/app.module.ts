@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { BullModule } from '@nestjs/bullmq';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis';
 import { AppController } from './app.controller';
 import { AuthModule } from './auth/auth.module';
 import { MailModule } from './mail/mail.module';
@@ -16,10 +17,15 @@ import { validateEnv } from './config/env';
 @Module({
   imports: [
     ConfigModule.forRoot({ validate: validateEnv }),
-    // Counts are kept in memory, per API process. If the API ever runs as
-    // more than one instance, switch to Redis storage
-    // (@nest-lab/throttler-storage-redis) so the limit is shared.
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }]),
+    // Counts are kept in Redis, so every API process shares them and a
+    // restart does not reset them
+    ThrottlerModule.forRootAsync({
+      useFactory: () => ({
+        throttlers: [{ ttl: 60_000, limit: 60 }],
+        errorMessage: 'Too many requests. Wait a few minutes and try again.',
+        storage: new ThrottlerStorageRedisService(process.env.REDIS_URL),
+      }),
+    }),
     BullModule.forRoot({
       connection: {
         url: process.env.REDIS_URL,
