@@ -25,7 +25,7 @@ Clinic tables name people by `Membership`, never by `User`, and carry `clinicId`
 
 ### User: who a person is
 
-Identity only: email, name, and `isConfirmed`, set on the first sign-in. A user has **no role and no clinic**. Those belong to the membership, because the same person can be a doctor at one clinic and a patient at another.
+Identity only: email (always lowercase; the database refuses anything else), name, and `isConfirmed`, set on the first sign-in. A user has **no role and no clinic**. Those belong to the membership, because the same person can be a doctor at one clinic and a patient at another.
 
 ### Clinic: the tenant
 
@@ -142,6 +142,20 @@ An entry needs at least one of a mood, a note or a symptom. The service checks t
 - A day can have several: a night, a nap, or a night in two parts. The times tell them apart, so there is no "nap" type.
 - A patient's periods cannot overlap. That also stops a double tap saving the same night twice.
 - Time slept is not stored: it is `wokeAt` minus `bedAt`, and a day's total is the sum of its periods.
+
+### Invitation: an offer to join a clinic
+
+| Field | Meaning |
+| --- | --- |
+| `clinicId`, `email` | Who is invited, and where. One row per pair |
+| `roles` | The roles they get. The same valid sets as a membership |
+| `tokenHash` | SHA-256 of the emailed token |
+| `expiresAt`, `acceptedAt` | Pending, expired and accepted all follow from these |
+| `invitedById` | The admin's membership |
+
+- Sending an invitation again replaces the token on the same row, so the old link stops working. Cancelling deletes the row.
+- Only admins of the clinic can read or write invitations.
+- An invitation may create an account. It never signs anyone in to an account that already exists: the link lasts 7 days, and whoever holds a forwarded email could use it.
 
 ### Session and MagicLink: sign-in
 

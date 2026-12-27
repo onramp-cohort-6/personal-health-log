@@ -20,6 +20,7 @@ const CLINIC_MODELS = new Set<string>([
   'Medication',
   'Dose',
   'SleepRecord',
+  'Invitation',
 ]);
 
 /** Models whose rows belong to one patient: only that patient writes them. */
@@ -90,6 +91,8 @@ const PROTECTED_FIELDS: Record<string, string[]> = {
   ],
   Dose: ['clinicId', 'patientId', 'medicationId', 'medication'],
   SleepRecord: ['clinicId', 'clinic', 'patientId', 'patient'],
+  // The email decides who may accept, so it is as fixed as the clinic
+  Invitation: ['clinicId', 'clinic', 'email'],
 };
 
 /** Matches no row: used when the caller has no right to any of them. */
@@ -194,6 +197,12 @@ export function scopeFilter(
   if (model === 'CareAssignment') {
     return { AND: [base, careAssignmentFilter(scope)] };
   }
+  // Invitations hold emails of people outside the clinic: admins only.
+  if (model === 'Invitation') {
+    return {
+      AND: [base, scope.roles.includes('ADMIN') ? {} : { id: { in: [] } }],
+    };
+  }
   throw new ScopeError(
     `${model} has no access rule: add one to scopeFilter in scoped-client.ts.`,
   );
@@ -223,6 +232,9 @@ function scopeData(model: string, data: Record<string, unknown>, scope: Scope) {
   }
   if (model === 'Membership' && !scope.roles.includes('ADMIN')) {
     throw new ScopeError('Only clinic admins add members.');
+  }
+  if (model === 'Invitation' && !scope.roles.includes('ADMIN')) {
+    throw new ScopeError('Only clinic admins invite people.');
   }
   return scoped;
 }
@@ -279,6 +291,8 @@ const GUARDED_RELATIONS = new Set([
   'sleepRecords',
   'sessions',
   'magicLinks',
+  'invitations',
+  'sentInvitations',
 ]);
 
 /**
