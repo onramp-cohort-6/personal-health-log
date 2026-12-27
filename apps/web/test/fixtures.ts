@@ -1,5 +1,6 @@
 import type {
   EntryResponse,
+  InvitationResponse,
   MemberResponse,
   MembershipResponse,
   Role,
@@ -52,4 +53,18 @@ export const member = (
   email: `${name.toLowerCase()}@example.test`,
   roles,
   joinedAt: '2026-09-03T12:00:00.000Z',
+});
+
+export const invitation = (
+  email: string,
+  over: Partial<InvitationResponse> = {},
+): InvitationResponse => ({
+  id: '66666666-6666-4666-8666-666666666666',
+  email,
+  roles: ['DOCTOR'],
+  invitedBy: 'Rana',
+  sentAt: '2026-09-03T12:00:00.000Z',
+  expiresAt: '2026-09-10T12:00:00.000Z',
+  expired: false,
+  ...over,
 });

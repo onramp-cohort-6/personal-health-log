@@ -14,33 +14,26 @@ export class ApiError extends Error {
 /** Header that names the clinic a clinic-scoped request acts in */
 export const CLINIC_HEADER = 'X-Clinic-Id';
 
-export async function fetcher<T>(
-  endpoint: string,
-  clinicId?: string,
-): Promise<T> {
-  const res = await fetch(`${API_URL}${endpoint}`, {
-    credentials: 'include',
-    headers: clinicId ? { [CLINIC_HEADER]: clinicId } : undefined,
-  });
-
-  if (!res.ok) {
-    const error = await res
-      .json()
-      .catch(() => ({ message: 'An error occurred' }));
-    throw new ApiError(res.status, error.message || 'An error occurred');
-  }
-
-  return res.json();
+interface RequestOptions {
+  data?: unknown;
+  /** Sent in the clinic header, for routes that act in a clinic */
+  clinicId?: string;
 }
 
-export async function apiPost<T>(endpoint: string, data?: unknown): Promise<T> {
+async function request<T>(
+  method: string,
+  endpoint: string,
+  { data, clinicId }: RequestOptions = {},
+): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (data !== undefined) headers['Content-Type'] = 'application/json';
+  if (clinicId) headers[CLINIC_HEADER] = clinicId;
+
   const res = await fetch(`${API_URL}${endpoint}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
+    method,
+    headers,
     credentials: 'include',
-    body: data ? JSON.stringify(data) : undefined,
+    body: data === undefined ? undefined : JSON.stringify(data),
   });
 
   if (!res.ok) {
@@ -54,31 +47,27 @@ export async function apiPost<T>(endpoint: string, data?: unknown): Promise<T> {
     );
   }
 
-  return res.json();
+  // 204 has no body to read; callers use T = void for those routes
+  return res.status === 204 ? (undefined as T) : res.json();
 }
 
-export async function apiPatch<T>(
+export const fetcher = <T>(endpoint: string, clinicId?: string) =>
+  request<T>('GET', endpoint, { clinicId });
+
+export const apiPost = <T>(
   endpoint: string,
   data?: unknown,
-): Promise<T> {
-  const res = await fetch(`${API_URL}${endpoint}`, {
-    method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    credentials: 'include',
-    body: data ? JSON.stringify(data) : undefined,
-  });
+  clinicId?: string,
+) => request<T>('POST', endpoint, { data, clinicId });
 
-  if (!res.ok) {
-    const error = await res
-      .json()
-      .catch(() => ({ message: 'An error occurred' }));
-    throw new ApiError(res.status, error.message || 'An error occurred');
-  }
+export const apiPatch = <T>(
+  endpoint: string,
+  data?: unknown,
+  clinicId?: string,
+) => request<T>('PATCH', endpoint, { data, clinicId });
 
-  return res.json();
-}
+export const apiDelete = (endpoint: string, clinicId?: string) =>
+  request<void>('DELETE', endpoint, { clinicId });
 
 /** SWR fetcher for clinic-scoped keys of the form `[endpoint, clinicId]` */
 export function clinicFetcher<T>([endpoint, clinicId]: [string, string]) {
