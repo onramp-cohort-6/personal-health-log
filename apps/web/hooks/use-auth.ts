@@ -7,6 +7,8 @@ import { apiPost, ApiError } from '@/lib/api';
 import { clearStoredClinicId } from '@/lib/active-clinic';
 import { announceAuthChange } from '@/lib/auth-channel';
 import type {
+  InvitationRegisterRequest,
+  InvitationRegisterResponse,
   LogoutResponse,
   MagicLinkRequest,
   MagicLinkResponse,
@@ -28,7 +30,7 @@ interface UseUserReturn {
 }
 
 // Routes where we should NOT redirect on 401
-const AUTH_ROUTES = ['/login', '/auth'];
+const AUTH_ROUTES = ['/login', '/auth', '/invite'];
 
 function isAuthRoute(pathname: string): boolean {
   return AUTH_ROUTES.some(
@@ -77,6 +79,13 @@ export function useAuth() {
     [mutate],
   );
 
+  // A new session may be a different account. Other tabs reload as that one.
+  const onSignedIn = useCallback(async () => {
+    await clearCache();
+    clearStoredClinicId();
+    announceAuthChange();
+  }, [clearCache]);
+
   const requestMagicLink = useCallback(async (data: MagicLinkRequest) => {
     return apiPost<MagicLinkResponse>('/auth/magic-link', data);
   }, []);
@@ -87,13 +96,23 @@ export function useAuth() {
         '/auth/magic-link/verify',
         data,
       );
-      // A new sign-in may be a different account
-      await clearCache();
-      clearStoredClinicId();
-      announceAuthChange(); // other tabs reload as the new account
+      await onSignedIn();
       return result;
     },
-    [clearCache],
+    [onSignedIn],
+  );
+
+  /** Creates an account for an invited person, who is then signed in. */
+  const registerWithInvitation = useCallback(
+    async (data: InvitationRegisterRequest) => {
+      const result = await apiPost<InvitationRegisterResponse>(
+        '/auth/register/invitation',
+        data,
+      );
+      await onSignedIn();
+      return result;
+    },
+    [onSignedIn],
   );
 
   const logout = useCallback(async () => {
@@ -110,5 +129,10 @@ export function useAuth() {
     }
   }, [clearCache, router]);
 
-  return { requestMagicLink, verifyMagicLink, logout };
+  return {
+    requestMagicLink,
+    verifyMagicLink,
+    registerWithInvitation,
+    logout,
+  };
 }

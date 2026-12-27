@@ -8,8 +8,12 @@ const VERIFY = 'POST /auth/magic-link/verify';
 const token = 'a'.repeat(64);
 
 /** Opens the page from a link, with this answer from the API */
-const open = (reply: object, search = `token=${token}`) =>
-  renderPage(<VerifyPage />, { search, api: { [VERIFY]: reply } });
+const open = (reply: object, hash = '') =>
+  renderPage(<VerifyPage />, {
+    search: `token=${token}`,
+    hash,
+    api: { [VERIFY]: reply },
+  });
 
 describe('VerifyPage', () => {
   it('shows that the link is being checked', () => {
@@ -30,6 +34,20 @@ describe('VerifyPage', () => {
       { timeout: 2000 },
     );
     expect(requests.filter((r) => r.method === 'POST')).toHaveLength(1);
+  });
+
+  it.each([
+    [
+      'back to the invitation',
+      'b'.repeat(64),
+      `/invite#token=${'b'.repeat(64)}`,
+    ],
+    ['to the dashboard for anything else', '//evil.example', '/dashboard'],
+  ])('goes %s', async (_label, invitation, target) => {
+    const { router } = open({ user: sampleUser }, `invitation=${invitation}`);
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith(target), {
+      timeout: 2000,
+    });
   });
 
   it('explains a used or expired link and leads back to login', async () => {

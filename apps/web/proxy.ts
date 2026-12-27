@@ -4,7 +4,7 @@ import type { NextRequest } from 'next/server';
 const SESSION_COOKIE_NAME = 'phl_session';
 
 // Public routes that don't require authentication
-const publicRoutes = ['/login', '/auth/verify'];
+const publicRoutes = ['/login', '/auth/verify', '/invite'];
 
 // Default landing page for authenticated users
 const DEFAULT_AUTHENTICATED_ROUTE = '/dashboard';

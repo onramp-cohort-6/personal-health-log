@@ -17,9 +17,12 @@ describe('Route protection', () => {
     },
   );
 
-  it.each(['/login', '/auth/verify?token=x'])('leaves %s public', (path) => {
-    expect(visit(path, false)).toBeNull();
-  });
+  it.each(['/login', '/auth/verify?token=x', '/invite'])(
+    'leaves %s public',
+    (path) => {
+      expect(visit(path, false)).toBeNull();
+    },
+  );
 
   it('sends a signed-in visitor from / and /login to the dashboard', () => {
     expect(visit('/', true)).toBe('http://localhost:3000/dashboard');

@@ -12,11 +12,20 @@ export function useMembers(clinicId: string | null) {
   const { data, error, isLoading, isValidating, setSize } = useSWRInfinite<
     MemberListResponse,
     Error
-  >((_index: number, previous: MemberListResponse | null) => {
-    if (!clinicId || previous?.nextCursor === null) return null;
-    const query = previous ? `?cursor=${previous.nextCursor}` : '';
-    return [`/members${query}`, clinicId];
-  }, clinicFetcher);
+  >(
+    (_index: number, previous: MemberListResponse | null) => {
+      if (!clinicId || previous?.nextCursor === null) return null;
+      const query = previous ? `?cursor=${previous.nextCursor}` : '';
+      return [`/members${query}`, clinicId];
+    },
+    clinicFetcher,
+    {
+      // Someone may have joined while the admin was away, on any page shown
+      revalidateOnFocus: true,
+      focusThrottleInterval: 30_000,
+      revalidateAll: true,
+    },
+  );
 
   return {
     members: data?.flatMap((page) => page.members),
