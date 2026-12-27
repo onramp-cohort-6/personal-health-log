@@ -155,7 +155,7 @@ const rows = await as('rana', 'cedar', () => db.entry.findMany());
 | A patient at two clinics keeps two diaries | Maya's Cedar and Harbour entries never mix |
 | Doctors cannot read entries | Being assigned to a patient does not open their diary |
 | A doctor at two clinics sees one clinic at a time | Dr Saab's Cedar patients do not appear when acting at Harbour |
-| Doctors cannot change entries | Write attempts match no row (Prisma error `P2025`, which the API does not map to 404 yet) |
+| Doctors cannot change entries | Write attempts match no row (Prisma error `P2025`, which the API answers with 404) |
 | Admins never read entries | Nour sees an empty list |
 | Removed members lose that clinic only | Dr Saab removed at Cedar still works at Harbour |
 | The database refuses an assignment across clinics | The composite foreign keys, tested without the filter |
@@ -165,7 +165,7 @@ const rows = await as('rana', 'cedar', () => db.entry.findMany());
 ### Running them
 
 ```bash
-npm run test:e2e                            # all database and API tests, from the repository root
+npm run test:int                            # all database and API tests, from the repository root
 cd packages/database
 npx vitest run -t "doctors"                 # only tests whose name contains "doctors"
 npx vitest                                  # watch mode: re-runs on every file save

@@ -174,7 +174,7 @@ Rights come from the roles on the active membership.
 
 The diary is entries, symptoms, medications, doses and sleep. Library symptoms are read-only for everyone. Doctors will see only the reports a patient shares with them.
 
-The scoped client enforces all of this. Today's routes only read: a patient's entries, and a doctor's patient list. Nobody can change a row's clinic or owner (the user of a membership, the doctor and patient of an assignment, the patient of an entry).
+The scoped client enforces all of this. Today's routes read a patient's entries and a doctor's patient list, and let admins invite people and assign doctors. Nobody can change a row's clinic or owner (the user of a membership, the doctor and patient of an assignment, the patient of an entry).
 
 Anything the caller cannot see should answer 404, the same as something that does not exist.
 
@@ -191,17 +191,17 @@ Anything the caller cannot see should answer 404, the same as something that doe
 
 **Raw SQL.** `$queryRaw`, `$executeRaw` and their unsafe forms are refused on the scoped client, because the filter cannot reach inside SQL.
 
-The one query without a clinic is "list my memberships", for the clinic picker. A doctor at two clinics sees one clinic at a time.
+Two actions have no clinic yet: "list my memberships", for the clinic picker, and opening an invitation. A doctor at two clinics sees one clinic at a time.
 
 ## Removing people and deleting data
 
-Removing someone from a clinic is a **soft delete**: set `removedAt` on their membership. Access ends at once, the data stays, and clearing `removedAt` undoes it. The sign-in lookups and the doctor's queries already respect `removedAt`; there is no route that sets it.
+Removing someone from a clinic is a **soft delete**: set `removedAt` on their membership. Access ends at once, the data stays, and clearing `removedAt` undoes it. The sign-in lookups and the doctor's queries already respect `removedAt`; there is no route that sets it yet.
 
 | Removed member | Their assignments | Their entries |
 | --- | --- | --- |
 | Doctor | Deleted, so patients cannot share a report with someone who has left **(not enforced yet)** | Not affected |
 | Patient | Kept, but hidden from doctors | Kept, hidden from everyone |
-| Last active admin | Refused: a clinic keeps at least one active admin **(not enforced yet)** | Not applicable |
+| Last active admin | Refused: a clinic keeps at least one active admin **(not enforced yet: no route removes anyone)** | Not applicable |
 
 Foreign keys between clinic tables are `RESTRICT`, so deleting a membership that still has data fails instead of wiping a diary. The one exception is `EntrySymptom`, which is part of its entry and is deleted with it. Sessions and magic links are deleted with their user.
 

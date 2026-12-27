@@ -11,7 +11,7 @@ Onramp Cohort 6 — Group 8
 
 A multi-tenant health diary for the OnRamp AI-enhanced software engineering course. Each clinic is a tenant. Patients keep a diary that only they can read. Doctors see only the reports a patient shares with them (not built yet). Nothing crosses between clinics.
 
-The app is built on the bootcamp starter: its sign-in, API and web scaffolding, with our own schema and clinic isolation in place of the starter's organization model. The schema design is in [`docs/schema.md`](docs/schema.md) and the diagram in [`docs/schema-erd.md`](docs/schema-erd.md). New to the repo? Read [`docs/dev-walkthrough.md`](docs/dev-walkthrough.md): what the setup does, how to query the database, and what the tests prove.
+The app is built on the bootcamp starter: its sign-in, API and web scaffolding, with our own schema and clinic isolation in place of the starter's organization model. The schema design is in [`docs/schema.md`](docs/schema.md) and the diagram in [`docs/schema-erd.md`](docs/schema-erd.md). The [API reference](docs/api.md) lists every route. New to the repo? Read [`docs/dev-walkthrough.md`](docs/dev-walkthrough.md): what the setup does, how to query the database, and what the tests prove.
 
 | Layer | Tech |
 | --- | --- |
@@ -59,11 +59,14 @@ There are no passwords. Request a link at <http://localhost:3000/login> with one
 5. Feature code uses the scoped client (`SCOPED_DB`). It limits every query to the active clinic and to what the caller's role allows; the rules are in [`docs/schema.md`](docs/schema.md#who-can-see-what).
 6. Queries without a scope throw, and so does anything the scoped client does not recognise.
 
-Query each clinic model directly (for example `db.entry`), not through `include` or a nested `select` on another model.
+The scoped client also refuses raw SQL and relations that would reach protected rows. Query each clinic model directly, for example `db.entry`.
 
 | Route | Scope | Returns |
 | --- | --- | --- |
 | `GET /clinics` | Signed-in user | The user's active memberships, for the clinic picker |
+| `GET /members` | Clinic, `ADMIN` | The clinic's members, for its admins |
+| `GET /members/:id/assignments` | Clinic, `ADMIN` | Who a doctor or patient can be assigned to. `PATCH` changes it |
+| `GET /invitations` | Clinic, `ADMIN` | Invitations nobody accepted yet. Admins also send, send again and cancel |
 | `GET /entries` | Clinic, `PATIENT` | The patient's own entries |
 | `GET /patients` | Clinic, `DOCTOR` | The doctor's assigned patients |
 
@@ -87,8 +90,8 @@ The scope code lives in `packages/database/src/tenancy/`; the API side in `apps/
 | `npm run dev` | Run web and API with hot reload (`Ctrl+C` to stop) |
 | `npm run services:init` | Start Postgres, Redis and Mailpit (after a reboot) |
 | `npm run services:stop` | Stop them, keeping your data |
-| `npm test` | Unit tests (no services needed) |
-| `npm run test:e2e` | Clinic isolation tests against `phl_test`, and API tests against the seeded dev database |
+| `npm test` | Unit and screen tests (no services needed) |
+| `npm run test:int` | Clinic isolation tests against `phl_test`, and API tests against `phl_api_test`. Your dev data is not touched |
 | `npm run lint` / `npm run check-types` | Lint and type-check every package |
 | `npm run format` | Format code (Prettier; `docs/` and this README are left as written) |
 | `npm run db:migrate -- --name <change>` | Create and apply a migration from schema changes, and regenerate the client |
@@ -97,11 +100,12 @@ The scope code lives in `packages/database/src/tenancy/`; the API side in `apps/
 | `npm run db:reset` | Delete **all** dev data, re-apply migrations and re-seed |
 
 Pass `-- --ui=stream` to run a command with normal stream UI, instead of Turbo's TUI, e.g:
-`npm run test:e2e -- --ui=stream`
+`npm run test:int -- --ui=stream`
 
 To test a specific suite directly, without Turbo, you can also use the --workspace argument:
-`npm run test:e2e --workspace=@repo/db      # isolation tests only`
-`npm run test:e2e --workspace=api           # API e2e tests only`
+`npm run test:int --workspace=@repo/db      # isolation tests only`
+`npm run test:int --workspace=api           # API integration tests only`
+`npm test --workspace=web                   # screen tests only`
 
 To look at the database: `cd packages/database && npx prisma studio` (data, in the browser), or `docker compose exec postgres psql -U phl -d phl` then `\dt` and `\d memberships` (structure).
 
@@ -109,8 +113,9 @@ To look at the database: `cd packages/database && npx prisma studio` (data, in t
 
 ```
 apps/
-  api/                    NestJS API: auth, clinics (scope guard), entries, patients, mail
-  web/                    Next.js app: login, clinic picker, patient dashboard, doctor's patient list
+  api/                    NestJS API: auth, clinics (scope guard), members, invitations, entries, patients, mail
+  web/                    Next.js app: login, invitations, clinic picker, members, patient dashboard,
+                          doctor's patient list
 packages/
   database/               Prisma schema, migrations, seed, clinic scope, isolation tests
   contracts/              Zod request and response schemas shared by api and web
@@ -124,7 +129,7 @@ docs/                     Design docs and developer guides
 
 ## Quality gates
 
-There are no local git hooks. CI (`.github/workflows/ci.yml`) runs on every pull request: lint, type check, unit tests, format check and build, then `npm run setup` from a clean checkout, `npm run dev`, and the e2e tests. To run the same checks before pushing:
+There are no local git hooks. CI (`.github/workflows/ci.yml`) runs on every pull request: lint, type check, unit and screen tests, format check and build, then `npm run setup` from a clean checkout, `npm run dev`, a check that every schema change has a migration, and the integration tests. It also checks that merged migrations are unchanged, that commit messages follow [Conventional Commits](https://www.conventionalcommits.org/), and the size of the pull request (a warning over 400 changed lines, a failure over 1,000). To run the same checks before pushing:
 
 ```bash
 npm run lint
@@ -132,12 +137,12 @@ npm run check-types
 npm test
 npm run format:check
 npm run build
-npm run test:e2e
+npm run test:int
 ```
 
 ## Branching
 
-`main` is protected. Work on `feat/<short-name>` or `fix/<short-name>` branches, open a pull request using the template, and merge after one approving review and green CI.
+Never push to `main`. Work on `<type>/<short-name>` branches, such as `feat/invitations-api`, open a pull request using the template, and merge with a merge commit, not a squash, after one approving review and green CI. GitHub does not enforce this yet: a repository admin still has to protect `main` and require the `ci-passed` check.
 
 ## Troubleshooting
 
@@ -154,7 +159,6 @@ Run `npm run setup` again first; it fixes most problems.
 
 - **Entries:** creating, editing and deleting (the API has only `GET /entries`).
 - **Reports:** building a report from the diary, sharing it with a doctor, and the doctor's view of it.
-- **Clinic admin:** creating clinics, inviting members and assigning doctors. The seed does all three for now.
-- **API hardening:** mapping `ScopeError` to 403, and rate limiting beyond sign-in link requests.
+- **Members:** changing roles, and removing or restoring people. Admins can invite people and assign doctors.
 - **Membership and assignment rules:** those marked **(not enforced yet)** in [`docs/schema.md`](docs/schema.md).
 - **AI:** no provider, embeddings or AI features. The Postgres image has pgvector available, but no migration enables it.

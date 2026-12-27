@@ -33,11 +33,13 @@ npm run db:generate                    # Regenerate Prisma client
 
 ## Clinic scope
 
-[`src/tenancy/`](./src/tenancy/) is the central filter. `scopedClient(prisma)` wraps a client so every query is limited to the clinic set by `runWithScope` / `enterScope` and to what the caller's role allows (rules: [`docs/schema.md`](../../docs/schema.md#who-can-see-what)). Query each clinic model directly, not through `include` or a nested `select` on another model. `auth-lookups.ts` holds the lookups that run before a clinic is known.
+[`src/tenancy/`](./src/tenancy/) is the central filter. `scopedClient(prisma)` wraps a client so every query is limited to the clinic set by `runWithScope` / `enterScope` and to what the caller's role allows (rules: [`docs/schema.md`](../../docs/schema.md#who-can-see-what)). Query each clinic model directly, not through `include` or a nested `select` on another model. `auth-lookups.ts` and `accept-invitation.ts` hold the functions that run before a clinic is known, and `membership-changes.ts` those that lock a clinic while its members change.
 
 ## Tests
 
-`npm run test:int` (from the repo root, services running) runs [`test/isolation.test.ts`](./test/isolation.test.ts) and [`test/diary.test.ts`](./test/diary.test.ts) against `phl_test`: they apply migrations, wipe and re-seed before each test, and prove the isolation rules and the diary's database rules.
+`npm run test:int` (from the repo root, services running) runs the tests in [`test/`](./test) against `phl_test`: it applies migrations, and wipes and re-seeds before each test. [`isolation.test.ts`](./test/isolation.test.ts) proves the isolation rules and [`diary.test.ts`](./test/diary.test.ts) the diary's database rules.
+
+`npm run db:check-migrations --workspace=@repo/db` fails when `schema.prisma` has a change without a migration. Apply your migrations first.
 
 ## Conventions
 
@@ -46,4 +48,4 @@ See [`../../AGENTS.md`](../../AGENTS.md) for the full set. Highlights:
 - `@@map` / `@map` to snake_case tables and columns.
 - Database-generated UUID primary keys, `timestamptz` timestamps.
 - Role fields (`patientId`, `doctorId`) point to `Membership.id`; composite foreign keys on `(clinicId, id)` keep links inside one clinic.
-- Never hand-edit migration SQL.
+- Add SQL by hand only for what Prisma cannot express, using `--create-only`. Never edit a merged migration.
