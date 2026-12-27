@@ -16,3 +16,6 @@ node_modules/
 docs/
 README.md
 CLAUDE.md
+
+# Reports of failed browser tests
+test-results

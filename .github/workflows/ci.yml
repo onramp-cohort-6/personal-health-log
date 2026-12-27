@@ -111,11 +111,33 @@ jobs:
       - name: Database and API integration tests
         run: npm run test:int
 
+  # The whole app in a real browser. A job of its own, because it needs the
+  # ports that quick-start's `npm run dev` uses.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: npm run setup
+        run: npm run setup
+
+      - name: Install the browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser tests
+        run: npm run test:e2e
+
   # The only check branch protection needs to require, so jobs can be added or
   # renamed without changing the repository settings
   ci-passed:
     if: always()
-    needs: [pr-hygiene, check, quick-start]
+    needs: [pr-hygiene, check, quick-start, browser]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

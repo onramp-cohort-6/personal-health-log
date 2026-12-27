@@ -102,6 +102,7 @@ The scope code lives in `packages/database/src/tenancy/`; the API side in `apps/
 | `npm run services:stop` | Stop them, keeping your data |
 | `npm test` | Unit and screen tests (no services needed) |
 | `npm run test:int` | Clinic isolation tests against `phl_test`, and API tests against `phl_api_test`. Your dev data is not touched |
+| `npm run test:e2e` | Browser tests of the whole app, on `phl_api_test`. Stop `npm run dev` first, and do not run it together with `test:int`. The first time, run `npx playwright install chromium` |
 | `npm run lint` / `npm run check-types` | Lint and type-check every package |
 | `npm run format` | Format code (Prettier; `docs/` and this README are left as written) |
 | `npm run db:migrate -- --name <change>` | Create and apply a migration from schema changes, and regenerate the client |
@@ -139,7 +140,7 @@ docs/                     Design docs and developer guides
 
 ## Quality gates
 
-There are no local git hooks. CI (`.github/workflows/ci.yml`) runs on every pull request: lint, type check, unit and screen tests, format check and build, then `npm run setup` from a clean checkout, `npm run dev`, a check that every schema change has a migration, and the integration tests. It also checks that merged migrations are unchanged, that commit messages follow [Conventional Commits](https://www.conventionalcommits.org/), and the size of the pull request (a warning over 400 changed lines, a failure over 1,000). To run the same checks before pushing:
+There are no local git hooks. CI (`.github/workflows/ci.yml`) runs on every pull request: lint, type check, unit and screen tests, format check and build, then `npm run setup` from a clean checkout, `npm run dev`, a check that every schema change has a migration, and the integration tests. A separate job runs the browser tests. It also checks that merged migrations are unchanged, that commit messages follow [Conventional Commits](https://www.conventionalcommits.org/), and the size of the pull request (a warning over 400 changed lines, a failure over 1,000). To run the same checks before pushing:
 
 ```bash
 npm run lint
@@ -148,6 +149,7 @@ npm test
 npm run format:check
 npm run build
 npm run test:int
+npm run test:e2e
 ```
 
 ## Branching
