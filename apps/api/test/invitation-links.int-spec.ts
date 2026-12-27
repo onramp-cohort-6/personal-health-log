@@ -100,6 +100,39 @@ describe('Opening an invitation link (integration)', () => {
     });
   });
 
+  const register = (token: string, name = 'Lina') =>
+    send('/auth/register/invitation', { token, name }).set(
+      'Origin',
+      process.env.APP_URL,
+    );
+
+  it('creates an account for a new person and signs them in', async () => {
+    const email = `p-${randomUUID()}@example.test`;
+    const res = await register(await invite(email)).expect(201);
+    expect(res.body).toMatchObject({
+      user: { email, name: 'Lina', isConfirmed: true },
+      membership: { roles: ['PATIENT'], clinic: { name: 'Fern Clinic' } },
+    });
+
+    const cookie = String(res.headers['set-cookie']);
+    expect(cookie).toContain('HttpOnly');
+    await request(app.getHttpServer())
+      .get('/auth/me')
+      .set('Cookie', cookie)
+      .expect(200);
+  });
+
+  it('never signs anyone in to an account that exists', async () => {
+    const { user } = await newcomer();
+    const res = await register(await invite(user.email)).expect(409);
+    expect(res.headers['set-cookie']).toBeUndefined();
+  });
+
+  it('refuses registration from another site', async () => {
+    const token = await invite(`p-${randomUUID()}@example.test`);
+    await register(token).set('Origin', 'https://evil.example').expect(403);
+  });
+
   it('refuses anyone else, and visitors', async () => {
     const { cookie } = await newcomer();
     const token = await invite(`p-${randomUUID()}@example.test`);

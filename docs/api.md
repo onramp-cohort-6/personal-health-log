@@ -9,6 +9,7 @@ Every route of the API (`apps/api`, <http://localhost:3001> in development). Upd
 | [`GET /health`](#get-health) | Anyone |
 | [`POST /auth/magic-link`](#post-authmagic-link) | Anyone |
 | [`POST /auth/magic-link/verify`](#post-authmagic-linkverify) | Anyone with a link |
+| [`POST /auth/register/invitation`](#post-authregisterinvitation) | Anyone with an invitation |
 | [`GET /auth/me`](#get-authme) | Signed in |
 | [`POST /auth/logout`](#post-authlogout) | Signed in |
 | [`GET /clinics`](#get-clinics) | Signed in |
@@ -74,6 +75,8 @@ Public. Emails a sign-in link that works once, within 15 minutes.
 { "email": "rana@example.test" }
 ```
 
+Someone signing in to accept an invitation also sends `invitationToken`, the 64 hex characters from their invitation. The emailed link then leads back to it.
+
 **200** `{ "success": true }`, whether or not the email has an account, so nobody can find out who is registered.
 
 **429** more than 5 requests in 15 minutes from one IP address, or a second request for the same email within 60 seconds.
@@ -100,6 +103,18 @@ Public. Exchanges the token from the emailed link for a session.
 ```
 
 **404** the link is unknown, used or expired.
+
+### `POST /auth/register/invitation`
+
+Public. Creates an account for an invited person, joins the clinic and sets the session cookie.
+
+```json
+{ "token": "<64 hex characters>", "name": "Lina Haddad" }
+```
+
+**201** `{ user, membership }`: the user as in `GET /auth/me`, and the membership as one item of `GET /clinics`. The email comes from the invitation and counts as confirmed, because the link reached it.
+
+**404** the link does not work any more. **409** the email already has an account: sign in and accept instead, because an invitation never opens an existing account. **429** more than 30 in 15 minutes from one address.
 
 ### `GET /auth/me`
 

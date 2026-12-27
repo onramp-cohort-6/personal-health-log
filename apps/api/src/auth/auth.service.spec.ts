@@ -77,6 +77,18 @@ describe('AuthService', () => {
       expect(mailQueue.add).toHaveBeenCalledTimes(1);
     });
 
+    it('leads back to the invitation that asked for the link', async () => {
+      prisma.user.findUnique.mockResolvedValue(user);
+
+      await service.requestMagicLink(user.email, 'abc123');
+
+      const [, data] = mailQueue.add.mock.calls[0] as [
+        string,
+        { magicLink: string },
+      ];
+      expect(data.magicLink).toMatch(/#invitation=abc123$/);
+    });
+
     it('refuses a repeat during the cooldown before looking up the user', async () => {
       redis.set.mockResolvedValue(null); // the key is already there
       redis.ttl.mockResolvedValue(42);

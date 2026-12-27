@@ -10,11 +10,12 @@ import Redis from 'ioredis';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import * as crypto from 'crypto';
+import { acceptInvitation } from '@repo/db';
 import { PrismaService } from '../database/prisma.service';
 import { SessionService } from './session.service';
 import { MAIL_QUEUE, MAIL_JOBS } from '../mail/mail.constants';
 import { toUserResponse } from './to-user-response';
-import type { UserResponse } from '@repo/contracts';
+import type { MembershipResponse, UserResponse } from '@repo/contracts';
 import { hashToken } from './hash-token';
 
 const MAGIC_LINK_EXPIRY_MINUTES = 15;
@@ -34,9 +35,13 @@ export class AuthService {
 
   /**
    * Request a magic link for the given email
-   * Creates a magic link token and queues an email to be sent
+   * Creates a magic link token and queues an email to be sent. With an
+   * invitation token, the link leads back to that invitation after sign-in.
    */
-  async requestMagicLink(email: string): Promise<{ success: boolean }> {
+  async requestMagicLink(
+    email: string,
+    invitationToken?: string,
+  ): Promise<{ success: boolean }> {
     const normalized = email.toLowerCase();
 
     // One request per email per cooldown. This runs before the user lookup,
@@ -86,7 +91,10 @@ export class AuthService {
 
     // Build magic link URL
     const appUrl = process.env.APP_URL;
-    const magicLinkUrl = `${appUrl}/auth/verify?token=${token}`;
+    const magicLinkUrl =
+      `${appUrl}/auth/verify?token=${token}` +
+      // Works for days, so it goes behind the #, where no server logs it
+      (invitationToken ? `#invitation=${invitationToken}` : '');
 
     // Queue email
     await this.mailQueue.add(MAIL_JOBS.SEND_MAGIC_LINK, {
@@ -156,6 +164,32 @@ export class AuthService {
       sessionId,
       user: toUserResponse(user),
     };
+  }
+
+  /**
+   * Create an account from an invitation, join its clinic and sign in. Refused
+   * when the email already has an account: that person signs in as usual.
+   */
+  async registerWithInvitation(
+    token: string,
+    name: string,
+  ): Promise<{
+    sessionId: string;
+    user: UserResponse;
+    membership: MembershipResponse;
+  }> {
+    const { userId, membership } = await acceptInvitation(
+      this.prisma,
+      hashToken(token),
+      { newName: name },
+    );
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+    });
+    const sessionId = await this.sessionService.createSession(userId);
+
+    this.logger.log(`User ${userId} registered with an invitation`);
+    return { sessionId, user: toUserResponse(user), membership };
   }
 
   /**
