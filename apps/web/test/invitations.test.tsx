@@ -1,5 +1,5 @@
-import { screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MembersPage from '../app/(authenticated)/clinics/[clinicId]/members/page';
 import { cedar, invitation, member, membershipAt } from './fixtures';
 import { apiError, renderPage } from './render';
@@ -122,5 +122,48 @@ describe('Pending invitations', () => {
   it('shows an error from the API', async () => {
     open({ 'GET /invitations': apiError(500, 'Invitations are down') });
     expect(await screen.findByText('Invitations are down')).toBeVisible();
+  });
+});
+
+describe('Coming back to the tab', () => {
+  beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
+  afterEach(() => vi.useRealTimers());
+
+  /** Returns to the tab after this many seconds */
+  const returnAfter = (seconds: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(seconds * 1000);
+      window.dispatchEvent(new Event('focus'));
+    });
+
+  it('shows who joined, at most once every 30 seconds', async () => {
+    let joined = false;
+    const { requests } = open({
+      'GET /members': () => ({
+        members: [
+          member(admin.id, 'Rana', ['ADMIN']),
+          ...(joined ? [member(lina.id, 'Lina', ['DOCTOR'])] : []),
+        ],
+        total: joined ? 2 : 1,
+        nextCursor: null,
+      }),
+      'GET /invitations': () => ({ invitations: joined ? [] : [lina] }),
+    });
+    const loads = (path: string) =>
+      requests.filter((r) => r.path === path).length;
+    await screen.findByRole('heading', { name: 'Pending invitations (1)' });
+    joined = true;
+
+    await returnAfter(10);
+    expect([loads('/members'), loads('/invitations')]).toEqual([1, 1]);
+
+    await returnAfter(25);
+    expect(
+      await screen.findByRole('heading', { name: 'Members (2)' }),
+    ).toBeVisible();
+    await waitFor(() =>
+      expect(screen.queryByText(/pending invitations/i)).toBeNull(),
+    );
+    expect([loads('/members'), loads('/invitations')]).toEqual([2, 2]);
   });
 });

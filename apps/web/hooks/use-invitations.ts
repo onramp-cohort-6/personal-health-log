@@ -17,7 +17,11 @@ export function useInvitations(clinicId: string) {
     InvitationListResponse,
     Error,
     [string, string]
-  >(['/invitations', clinicId], clinicFetcher);
+  >(['/invitations', clinicId], clinicFetcher, {
+    // Someone may have joined while the admin was away
+    revalidateOnFocus: true,
+    focusThrottleInterval: 30_000,
+  });
 
   return {
     invitations: data?.invitations,
