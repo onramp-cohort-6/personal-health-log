@@ -17,6 +17,10 @@ erDiagram
     Clinic ||--o{ SleepRecord : "scopes"
     Clinic ||--o{ Invitation : "scopes"
     Membership ||--o{ Invitation : "invitedById"
+    Clinic ||--o{ ActivityEvent : "scopes"
+    Membership ||--o{ ActivityEvent : "actorId"
+    Membership |o--o{ ActivityEvent : "doctorId (assignments)"
+    Membership |o--o{ ActivityEvent : "patientId (assignments)"
     Membership ||--o{ CareAssignment : "doctorId"
     Membership ||--o{ CareAssignment : "patientId"
     Membership ||--o{ Entry : "patientId (owner)"
@@ -59,6 +63,17 @@ erDiagram
         uuid invitedById FK "Membership.id"
         timestamptz createdAt
         timestamptz updatedAt
+    }
+    ActivityEvent {
+        uuid id PK
+        uuid clinicId FK
+        uuid actorId FK "Membership.id"
+        ActivityAction action
+        text email "invitations only"
+        Role[] roles "invited, or joined, as"
+        uuid doctorId FK "Membership.id, assignments only"
+        uuid patientId FK "Membership.id, assignments only"
+        timestamptz createdAt
     }
     CareAssignment {
         uuid id PK
@@ -151,6 +166,7 @@ erDiagram
 Mermaid cannot draw composite foreign keys, so they are listed here. They keep both ends of a link in the same clinic, and a child row under the same patient as its parent:
 
 - `Invitation(clinicId, invitedById)` → `Membership(clinicId, id)`
+- `ActivityEvent(clinicId, actorId)`, and the same with `doctorId` and `patientId` → `Membership(clinicId, id)`
 - `CareAssignment(clinicId, doctorId)` → `Membership(clinicId, id)`
 - `CareAssignment(clinicId, patientId)` → `Membership(clinicId, id)`
 - `Entry(clinicId, patientId)` → `Membership(clinicId, id)`

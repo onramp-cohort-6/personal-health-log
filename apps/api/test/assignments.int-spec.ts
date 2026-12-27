@@ -90,6 +90,24 @@ describe('Assigning doctors to patients (integration)', () => {
     expect(assignedIn(after.body)).toEqual(['Karim']);
   });
 
+  it('records who changed what, and only real changes', async () => {
+    await prisma.activityEvent.deleteMany();
+    await change(karim, [saab]).expect(200);
+    await change(karim, [saab]).expect(200); // is so already
+    await change(saab, [maya], [karim]).expect(200);
+
+    const events = await prisma.activityEvent.findMany({
+      orderBy: [{ createdAt: 'asc' }, { action: 'desc' }],
+      select: { actorId: true, action: true, doctorId: true, patientId: true },
+    });
+    const by = { actorId: nour.id, doctorId: saab.id };
+    expect(events).toEqual([
+      { ...by, action: 'DOCTOR_ASSIGNED', patientId: karim.id },
+      { ...by, action: 'DOCTOR_UNASSIGNED', patientId: karim.id },
+      { ...by, action: 'DOCTOR_ASSIGNED', patientId: maya.id },
+    ]);
+  });
+
   it('shows assignments in the member list', async () => {
     await change(saab, [karim, maya]).expect(200);
     const res = await call(nour, 'get', '').expect(200);

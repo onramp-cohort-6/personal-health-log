@@ -81,6 +81,7 @@ personal-health-log/
 │   │   │   ├── diary.test.ts            # The same for the diary tables, and the rules in the database
 │   │   │   ├── clinic-setup.test.ts     # Creating a clinic: every row or none
 │   │   │   ├── invitations.test.ts      # Who may see and send invitations
+│   │   │   ├── activity.test.ts         # Who may see and add to the record of what happened
 │   │   │   ├── accept-invitation.test.ts # Joining a clinic, also twice at once
 │   │   │   ├── prepare.ts               # Prepares phl_api_test for the API's tests
 │   │   │   ├── global-setup.ts          # Applies migrations to phl_test before the tests

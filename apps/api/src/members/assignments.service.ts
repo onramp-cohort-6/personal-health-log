@@ -63,16 +63,34 @@ export class AssignmentsService {
       );
     }
 
-    const { clinicId } = requireScope();
-    await this.db.$transaction([
-      this.db.careAssignment.deleteMany({
-        where: { ...side.own, [side.otherField]: { in: remove } },
-      }),
-      this.db.careAssignment.createMany({
+    const { clinicId, membershipId } = requireScope();
+    await this.db.$transaction(async (tx) => {
+      const pair = { doctorId: true, patientId: true };
+      const where = { ...side.own, [side.otherField]: { in: remove } };
+      const ended = await tx.careAssignment.findMany({ where, select: pair });
+      await tx.careAssignment.deleteMany({ where });
+      // Returns only the new ones, so the record has no change that was none
+      const started = await tx.careAssignment.createManyAndReturn({
         data: ids.map((id) => ({ clinicId, ...side.pair(id) })),
         skipDuplicates: true,
-      }),
-    ]);
+        select: pair,
+      });
+      const event = { clinicId, actorId: membershipId };
+      await tx.activityEvent.createMany({
+        data: [
+          ...ended.map((row) => ({
+            ...event,
+            ...row,
+            action: 'DOCTOR_UNASSIGNED' as const,
+          })),
+          ...started.map((row) => ({
+            ...event,
+            ...row,
+            action: 'DOCTOR_ASSIGNED' as const,
+          })),
+        ],
+      });
+    });
     return this.list(memberId);
   }
 

@@ -85,6 +85,14 @@ export async function acceptInvitation(
       roles,
       sentAt,
     });
+    await tx.activityEvent.create({
+      data: {
+        clinicId,
+        actorId: membership.id,
+        action: 'MEMBER_JOINED',
+        roles,
+      },
+    });
     return { userId, membership };
   });
 }
