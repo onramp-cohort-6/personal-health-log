@@ -146,6 +146,8 @@ The clinics the caller can act in, with their roles at each. No clinic header.
 
 `id` is the membership, not the user or the clinic.
 
+There is no route to create a clinic. Our team does it with `npm run clinic:create`, which also makes the first admin.
+
 ## Members
 
 ### `GET /members`

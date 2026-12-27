@@ -18,7 +18,8 @@ personal-health-log/
 │   │   │   │   ├── clinic-scoped.decorator.ts  # @ClinicScoped(...roles): puts a route in one clinic
 │   │   │   │   ├── clinic-scope.guard.ts       # X-Clinic-Id → active membership → scope; 400 or 403 otherwise
 │   │   │   │   ├── clinic-scope.interceptor.ts # Runs the route handler inside that scope
-│   │   │   │   └── clinics.service.ts          # The user's active memberships, for the clinic picker
+│   │   │   │   ├── clinics.service.ts          # The user's active memberships, for the clinic picker
+│   │   │   │   └── create-clinic.command.ts    # npm run clinic:create: a clinic and its first admin
 │   │   │   ├── members/                 # A clinic's members and who is assigned to whom, for its admins
 │   │   │   ├── invitations/             # Inviting people, for admins; and opening or accepting a link
 │   │   │   ├── entries/                 # GET /entries: the pattern for a clinic-scoped feature
@@ -71,12 +72,14 @@ personal-health-log/
 │   │   │       ├── scope.ts             # The request scope (clinic, membership, roles) in AsyncLocalStorage
 │   │   │       ├── scoped-client.ts     # Prisma extension: clinic filter on queries, owner rule on the diary
 │   │   │       ├── auth-lookups.ts      # Membership lookups that run before a clinic is known
+│   │   │       ├── clinic-setup.ts      # Creates a clinic and its first admin together
 │   │   │       ├── accept-invitation.ts # Opening and accepting an invitation
 │   │   │       ├── membership-changes.ts # Joining a clinic: locks it while its members change
 │   │   │       └── membership-error.ts  # Why such a change was refused
 │   │   ├── test/
 │   │   │   ├── isolation.test.ts        # Proves the isolation rules against phl_test
 │   │   │   ├── diary.test.ts            # The same for the diary tables, and the rules in the database
+│   │   │   ├── clinic-setup.test.ts     # Creating a clinic: every row or none
 │   │   │   ├── invitations.test.ts      # Who may see and send invitations
 │   │   │   ├── accept-invitation.test.ts # Joining a clinic, also twice at once
 │   │   │   ├── prepare.ts               # Prepares phl_api_test for the API's tests

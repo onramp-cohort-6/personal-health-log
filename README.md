@@ -50,6 +50,16 @@ There are no passwords. Request a link at <http://localhost:3000/login> with one
 | Karim | `karim@example.test` | | PATIENT |
 | Maya | `maya@example.test` | PATIENT | PATIENT |
 
+### Creating a clinic
+
+Only our team creates clinics, with a command. It also makes the first admin, who then signs in like anyone else:
+
+```bash
+npm run clinic:create -- --name="Olive Clinic" --admin-name="Lina Haddad" --admin-email=lina@olive.test
+```
+
+If the email already has an account, that person becomes the admin and keeps their name.
+
 ## How clinic isolation works
 
 1. The user signs in with a magic link; the API sets the `phl_session` cookie. The session identifies the user only, never a clinic.

@@ -33,7 +33,7 @@ npm run db:generate                    # Regenerate Prisma client
 
 ## Clinic scope
 
-[`src/tenancy/`](./src/tenancy/) is the central filter. `scopedClient(prisma)` wraps a client so every query is limited to the clinic set by `runWithScope` / `enterScope` and to what the caller's role allows (rules: [`docs/schema.md`](../../docs/schema.md#who-can-see-what)). Query each clinic model directly, not through `include` or a nested `select` on another model. `auth-lookups.ts` and `accept-invitation.ts` hold the functions that run before a clinic is known, and `membership-changes.ts` those that lock a clinic while its members change.
+[`src/tenancy/`](./src/tenancy/) is the central filter. `scopedClient(prisma)` wraps a client so every query is limited to the clinic set by `runWithScope` / `enterScope` and to what the caller's role allows (rules: [`docs/schema.md`](../../docs/schema.md#who-can-see-what)). Query each clinic model directly, not through `include` or a nested `select` on another model. `auth-lookups.ts`, `clinic-setup.ts` and `accept-invitation.ts` hold the functions that run before a clinic is known, and `membership-changes.ts` those that lock a clinic while its members change.
 
 ## Tests
 

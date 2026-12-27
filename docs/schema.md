@@ -191,7 +191,7 @@ Anything the caller cannot see should answer 404, the same as something that doe
 
 **Raw SQL.** `$queryRaw`, `$executeRaw` and their unsafe forms are refused on the scoped client, because the filter cannot reach inside SQL.
 
-Two actions have no clinic yet: "list my memberships", for the clinic picker, and opening an invitation. A doctor at two clinics sees one clinic at a time.
+Three actions have no clinic yet: "list my memberships", for the clinic picker, creating a clinic, and opening an invitation. A doctor at two clinics sees one clinic at a time.
 
 ## Removing people and deleting data
 
