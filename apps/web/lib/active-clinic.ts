@@ -18,11 +18,11 @@ export function clearStoredClinicId(): void {
 
 /**
  * Where a clinic opens: the dashboard for patients, the patient list for
- * doctors. Someone with both roles at one clinic starts on the dashboard.
+ * doctors (also those who are admins), the member list for other admins.
  */
 export function clinicHome(membership: MembershipResponse): string {
   const base = `/clinics/${membership.clinic.id}`;
   if (membership.roles.includes('PATIENT')) return base;
   if (membership.roles.includes('DOCTOR')) return `${base}/patients`;
-  return base;
+  return `${base}/members`;
 }
