@@ -40,6 +40,8 @@ interface RenderPageOptions {
   pathname?: string;
   /** The part of the address after the question mark: 'token=abc' */
   search?: string;
+  /** The part after the #: 'token=abc' */
+  hash?: string;
 }
 
 interface RenderedPage extends RenderResult {
@@ -66,8 +68,15 @@ export function apiError(status: number, message: string): Response {
  */
 export function renderPage(
   page: ReactElement,
-  { api = {}, params = {}, pathname = '/', search }: RenderPageOptions = {},
+  {
+    api = {},
+    params = {},
+    pathname = '/',
+    search,
+    hash = '',
+  }: RenderPageOptions = {},
 ): RenderedPage {
+  window.location.hash = hash;
   const replies: Record<string, ApiReply> = {
     'GET /auth/me': sampleUser,
     ...api,
