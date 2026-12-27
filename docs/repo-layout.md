@@ -9,8 +9,8 @@ personal-health-log/
 │   │   ├── src/
 │   │   │   ├── main.ts                  # Starts the API on port 3001
 │   │   │   ├── app.module.ts            # Root module: config, BullMQ, and every feature module
-│   │   │   ├── app.setup.ts             # Cookies, CORS, error filter and shutdown hooks, shared
-│   │   │   │                            # with the integration tests
+│   │   │   ├── app.setup.ts             # Security headers, cookies, CORS, error filter and shutdown
+│   │   │   │                            # hooks, shared with the integration tests
 │   │   │   ├── app.controller.ts        # GET /health, the public liveness check
 │   │   │   ├── auth/                    # Magic-link sign-in, sessions (Postgres + Redis), global AuthGuard,
 │   │   │   │                            # @Public and @CurrentUser
