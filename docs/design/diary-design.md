@@ -65,7 +65,7 @@ One consequence shapes the services. The scoped client refuses to follow links f
 
 The top navigation bar is replaced by one sidebar, the same on desktop and phones. A burger button in the top bar opens and closes it at every width. When closed it is fully hidden, not reduced to icons as in the prototype. On a wide screen it pushes the page aside. Below 768 px it slides over the page and closes when a link is chosen. The prototype's bottom tab bar is not built.
 
-The top bar keeps the clinic selector and the account menu. The sidebar shows only pages that exist: **Diary** for patients, **My patients** for doctors, who also keep **Clinics**, and **Members** for admins. Members only says that it is coming soon, until the members pages are built. Reports joins when that feature is built.
+The top bar keeps the clinic selector and the account menu. The sidebar shows only pages that exist: **Diary** for patients, **My patients** for doctors, and **Members** for admins. A doctor with several clinics also has **Your clinics**, because doctors choose a clinic after signing in. Everyone else goes straight to the clinic they used last. Each link is added together with its page.
 
 It is built from shadcn's sidebar component, which supports this behaviour. The members pages will use the same layout.
 
