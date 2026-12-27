@@ -14,3 +14,11 @@ export {
   listActiveMemberships,
   type ActiveMembership,
 } from './tenancy/auth-lookups';
+export {
+  acceptInvitation,
+  previewInvitation,
+} from './tenancy/accept-invitation';
+export {
+  MembershipError,
+  type MembershipErrorCode,
+} from './tenancy/membership-error';

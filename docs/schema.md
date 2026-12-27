@@ -46,7 +46,7 @@ One row per (user, clinic) pair. It answers two questions on every request: *is 
 - One membership per person per clinic. All of a person's roles at a clinic sit in that one row.
 - A user may belong to several clinics.
 - `PATIENT` cannot be combined with `DOCTOR` or `ADMIN` in the same clinic. The **database** refuses any other role set, through a `CHECK` constraint written in the migration because Prisma cannot express it. Across clinics there is no restriction.
-- Nobody moves between patient and staff at the same clinic later either **(not enforced yet)**. A patient who became a doctor or an admin would leave a diary behind that nobody can open. Someone who needs both uses a second account.
+- Nobody moves between patient and staff at the same clinic later either, not even after being removed. Invitations refuse it. A patient who became a doctor or an admin would leave a diary behind that nobody can open. Someone who needs both uses a second account.
 
 **Why other tables point to the membership, not the user.** The membership row carries the clinic. Dr Saab's Cedar patients hang off his Cedar membership and his Harbour patients off his Harbour one, so they cannot mix.
 
