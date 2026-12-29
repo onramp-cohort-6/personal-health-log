@@ -29,6 +29,7 @@ src/
   entries/        # POST, PUT and DELETE /entries, the patient's own entries
   symptoms/       # GET /symptoms
   sleep/          # POST, PUT and DELETE /sleep, the patient's own sleep
+  medications/    # POST, PUT, DELETE /medications and POST .../stop
   diary/          # GET /diary/days/:date
   invitations/    # Inviting people (admins), and opening or accepting a link
   members/        # /members, a clinic's members for its admins

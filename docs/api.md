@@ -31,6 +31,10 @@ Every route of the API (`apps/api`, <http://localhost:3001> in development). Upd
 | [`POST /sleep`](#post-sleep) | `PATIENT` |
 | [`PUT /sleep/:id`](#put-sleepid) | `PATIENT` |
 | [`DELETE /sleep/:id`](#delete-sleepid) | `PATIENT` |
+| [`POST /medications`](#post-medications) | `PATIENT` |
+| [`PUT /medications/:id`](#put-medicationsid) | `PATIENT` |
+| [`DELETE /medications/:id`](#delete-medicationsid) | `PATIENT` |
+| [`POST /medications/:id/stop`](#post-medicationsidstop) | `PATIENT` |
 
 ## Rules for every route
 
@@ -332,6 +336,8 @@ Each entry has `id`, `patientId`, `occurredAt`, `localDate`, `timeZone`, `mood`,
 
 Each sleep period has `id`, `patientId`, `bedAt`, `wokeAt`, `localDate`, `timeZone`, `createdAt` and `updatedAt`. `localDate` is the day the patient woke up.
 
+Each medication version has `id`, `patientId`, `name`, `dose`, `times`, `reason`, `startedOn`, `endedOn`, `replacesId`, `createdAt` and `updatedAt`. Empty `times` means when needed. No `endedOn` means current.
+
 ### `GET /symptoms`
 
 *Clinic, `PATIENT`.* The library, then the patient's own names.
@@ -393,6 +399,37 @@ If falling asleep is later than waking, the patient went to bed the evening befo
 ### `DELETE /sleep/:id`
 
 *Clinic, `PATIENT`.* Deletes the period. **204**. **404** as above.
+
+### `POST /medications`
+
+*Clinic, `PATIENT`.* Adds a medication, starting on the day on screen. Empty `times` means when needed.
+
+```json
+{
+  "localDate": "2026-12-20",
+  "timeZone": "Asia/Beirut",
+  "name": "Propranolol",
+  "dose": "40 mg",
+  "times": ["08:00", "20:00"],
+  "reason": null
+}
+```
+
+**201** the saved version. **400** a future day, or the same time twice.
+
+### `PUT /medications/:id`
+
+*Clinic, `PATIENT`.* Sends the whole form, plus `timeZone` and the `updatedAt` the page loaded. Correcting the name or the reason edits every version. Changing the dose or the times starts a new version today, or on the start date or last recorded dose if that is later. The same times in another order start nothing new.
+
+**200** the current version. **404** unknown or another patient's. **409** a version that is not current, a stopped medication, or an edit from an out-of-date page.
+
+### `DELETE /medications/:id`
+
+*Clinic, `PATIENT`.* Deletes every version. The ID of any version is accepted. **204**. **404** as above. **409** if any version has a recorded dose.
+
+### `POST /medications/:id/stop`
+
+*Clinic, `PATIENT`.* Stops the current version. Send `{ "timeZone": "Asia/Beirut" }`. **204**. A version that started on the effect day and has no recorded dose is deleted instead. **404** as above. **409** a version that is not current, or one already stopped.
 
 ## Adding a route
 

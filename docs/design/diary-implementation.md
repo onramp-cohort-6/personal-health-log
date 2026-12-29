@@ -21,7 +21,7 @@ flowchart TB
     p1["1. Web test setup"] --> p5a["5a. Base UI"] --> p5b["5b. Shared layout"] --> p6a["6a. Read a diary day"]
     p2["2. Time helper"] --> p3a["3a. Read entries"] --> p3b["3b. Add, edit and delete entries"] --> p6a
     p6a --> p6b["6b. Add an entry"] --> p7a["7a. Edit and delete entries"] --> p7b["7b. Remove the dashboard"] --> p8a["8a. Sleep API"] --> p8b["8b. Sleep on the day"] --> p11["11. Medications screen"]
-    p3b --> p9["9. Medications API"] --> p10["10. Doses API"] --> p11
+    p3b --> p9a["9a. Medications API"] --> p9b["9b. Medications API tests"] --> p10["10. Doses API"] --> p11
     p11 --> p12["12. Calendar"] --> p13["13. Search"]
     p4["4. Demo data"]
 ```
@@ -324,9 +324,13 @@ In `apps/web/`:
 
 - `~ docs/repo-layout.md`: the sleep card and its hook
 
-## PR 9. Medications API
+## PR 9a. Medications API
 
-Done when: medications can be added, changed, stopped and deleted over HTTP, following the design's rules for versions.
+Status: done
+
+Goal: medications can be added, changed, stopped and deleted over HTTP. The HTTP tests wait for PR 9b, because one PR for both is over 1,000 lines.
+
+Done when: a patient can add, change, stop and delete medications, following the design's rules for versions.
 
 - `+ packages/contracts/src/medications/`: `medication-create.request.ts`, `medication-update.request.ts`, `medication-stop.request.ts`, `medication.response.ts`, `index.ts`
 - `~ packages/contracts/src/index.ts`: export them
@@ -337,9 +341,14 @@ In `apps/api/`:
 - `+ src/medications/medications.controller.ts`, `+ medications.service.ts`, `+ medications.module.ts`: add, change, stop and delete. The name and reason are written to every version. Delete accepts the ID of any version and removes them all, or answers 409 if any has a recorded dose
 - `+ src/medications/medication-versions.ts`, `+ medication-versions.spec.ts`: decides between correcting in place, a clean change and a crossover day, also for a second or third change on the same day. Times are compared sorted, and an unchanged dose and times start no new version. Refuses a version that is not current, or an edit based on an older `updatedAt`. The check is part of the update itself, so two requests at once cannot both pass. Takes effect today, or on the start date or last recorded dose if that is later
 - `~ src/app.module.ts`: register it
-- `+ test/medications.int-spec.ts`: each branch of that decision, changing only the name or the order of the times, the same time twice, stopping on the first day, 409 for changing or stopping an old or stopped version, 409 for an edit from an out-of-date page, two changes at once, a change and a stop at once, stopping one that started "tomorrow" after a flight west, deleting with and without doses, and access
 
 Docs: `~ docs/schema.md` (remove "not enforced yet", add the last-day rule), `~ docs/api.md`, `~ README.md`, `~ docs/repo-layout.md`, `~ apps/api/README.md`, `~ packages/contracts/README.md`
+
+## PR 9b. Medications API tests
+
+Done when: the medication routes are covered over HTTP, including each version branch and the access rules.
+
+- `+ apps/api/test/medications.int-spec.ts`: each branch of that decision, changing only the name or the order of the times, the same time twice, stopping on the first day, 409 for changing or stopping an old or stopped version, 409 for an edit from an out-of-date page, two changes at once, a change and a stop at once, stopping one that started "tomorrow" after a flight west, deleting with and without doses, and access
 
 ## PR 10. Doses API
 
@@ -441,7 +450,7 @@ Docs: `~ docs/api.md`, `~ README.md`, `~ docs/repo-layout.md`
 
 - Lint, types, unit tests, format, build and integration tests, with the commands to run them in the PR description
 - Screens also in a real browser at phone and desktop width, because jsdom can't check layout
-- Size: PRs 3a, 3b, 6a, 6b, 8 and 11 are the likeliest to pass 1000 lines. If one does, split it
+- Size: PRs 3a, 3b, 6a, 6b, 8, 9 and 11 are the likeliest to pass 1000 lines. If one does, split it
 
 ## Not touched
 
