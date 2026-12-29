@@ -26,6 +26,8 @@ src/
   auth/           # /auth/* schemas
   clinics/        # per-clinic roles + GET /clinics schemas
   entries/        # /entries schemas
+  symptoms/       # /symptoms schemas
+  diary/          # /diary schemas
   health/         # GET /health schema
   patients/       # /patients schemas
   users/          # /auth/me user schema

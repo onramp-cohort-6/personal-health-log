@@ -23,6 +23,8 @@ Every route of the API (`apps/api`, <http://localhost:3001> in development). Upd
 | [`POST /invitations/preview`](#post-invitationspreview) | Anyone with a link |
 | [`POST /invitations/accept`](#post-invitationsaccept) | Signed in |
 | [`GET /patients`](#get-patients) | `DOCTOR` |
+| [`GET /diary/days/:date`](#get-diarydaysdate) | `PATIENT` |
+| [`GET /symptoms`](#get-symptoms) | `PATIENT` |
 | [`GET /entries`](#get-entries) | `PATIENT` |
 
 ## Rules for every route
@@ -309,6 +311,29 @@ Signed in. Joins the clinic. Takes the same body as the preview. No clinic heade
 
 Nothing here comes from the diary: doctors cannot read it.
 
+### `GET /diary/days/:date`
+
+*Clinic, `PATIENT`.* One diary day. Send the browser's time zone as `timeZone`.
+
+```json
+{
+  "date": "2026-12-20",
+  "entries": []
+}
+```
+
+Each entry has `id`, `patientId`, `occurredAt`, `localDate`, `timeZone`, `mood`, `note`, `symptoms`, `createdAt` and `updatedAt`. Newest first.
+
+### `GET /symptoms`
+
+*Clinic, `PATIENT`.* The library, then the patient's own names.
+
+```json
+{
+  "symptoms": [{ "id": "a11e…", "name": "Headache", "library": true }]
+}
+```
+
 ### `GET /entries`
 
 *Clinic, `PATIENT`.* The caller's own entries. Doctors and admins get a 403: nobody but the patient reads the diary.
@@ -320,7 +345,11 @@ Nothing here comes from the diary: doctors cannot read it.
       "id": "e07b…",
       "patientId": "c93e…",
       "occurredAt": "2026-12-21T19:10:00.000Z",
+      "localDate": "2026-12-21",
+      "timeZone": "Asia/Beirut",
+      "mood": 2,
       "note": "Headache after lunch",
+      "symptoms": [{ "symptomId": "a11e…", "name": "Headache", "severity": 4 }],
       "createdAt": "2026-12-21T19:12:00.000Z",
       "updatedAt": "2026-12-21T19:12:00.000Z"
     }
@@ -330,7 +359,7 @@ Nothing here comes from the diary: doctors cannot read it.
 
 `note` is `null` when the patient logged only a mood or symptoms.
 
-Newest first, without pages. Add pages before patients can create entries in the app.
+Newest first, without pages.
 
 ## Adding a route
 

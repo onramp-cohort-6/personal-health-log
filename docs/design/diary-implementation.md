@@ -19,9 +19,9 @@ The design says what we build and why. This says in what order, and in which fil
 ```mermaid
 flowchart TB
     p1["1. Web test setup"] --> p5a["5a. Base UI"] --> p5b["5b. Shared layout"] --> p6["6. Read and add entries"]
-    p2["2. Time helper"] --> p3["3. Entries API"] --> p6
+    p2["2. Time helper"] --> p3a["3a. Read entries"] --> p3b["3b. Add, edit and delete entries"] --> p6
     p6 --> p7["7. Edit and delete entries"] --> p8["8. Sleep"] --> p11["11. Medications screen"]
-    p3 --> p9["9. Medications API"] --> p10["10. Doses API"] --> p11
+    p3b --> p9["9. Medications API"] --> p10["10. Doses API"] --> p11
     p11 --> p12["12. Calendar"] --> p13["13. Search"]
     p4["4. Demo data"]
 ```
@@ -65,18 +65,18 @@ Elsewhere:
 - `~ package-lock.json`: the new package
 - `~ AGENTS.md`, `~ README.md`, `~ docs/repo-layout.md`: list the package
 
-## PR 3. Entries API
+## PR 3a. Read entries
 
-Goal: add, edit, delete and read entries by day over HTTP. `GET /entries` stays until PR 7, because the dashboard still uses it.
+Status: done
 
-Done when: entries can be added, edited, deleted and read by day over HTTP, by their patient only.
+Goal: read one diary day, the symptom names, and `GET /entries`. Adding, editing and deleting wait for PR 3b, because one PR for all of that is over 1000 lines. `GET /entries` stays until PR 7, because the dashboard still uses it.
+
+Done when: a patient can read their own entries by day over HTTP, and the symptom names for the chips.
 
 In `packages/contracts/src/`:
-- `+ common/local-date.schema.ts`, `+ common/local-time.schema.ts`, `+ common/time-zone.schema.ts`: `YYYY-MM-DD`, `HH:mm` and zone names
+- `+ common/local-date.schema.ts`, `+ common/time-zone.schema.ts`: `YYYY-MM-DD` and zone names
 - `~ common/index.ts`: export them
 - `+ entries/mood.schema.ts`: moods 1 to 5 and their names, shared by the screen and search
-- `+ entries/entry-create.request.ts`: a new entry, with its date and zone. Each symptom is `{ symptomId, severity }` for a chip or `{ name, severity }` for a typed name. Each limit has a message written for the patient, here and in every later request the patient fills in
-- `+ entries/entry-update.request.ts`: the same without date or zone, because those can't change
 - `~ entries/entry.response.ts`: adds local date, zone, mood and symptoms
 - `~ entries/index.ts`: export them
 - `+ symptoms/symptom.response.ts`, `+ symptoms/symptom-list.response.ts`, `+ symptoms/index.ts`: names for the chips
@@ -85,15 +85,12 @@ In `packages/contracts/src/`:
 - `~ index.ts`: export the new folders
 
 In `apps/api/`:
-- `~ package.json`, `~ test/jest-int.json`: add `@repo/time`, and let Jest load `temporal-polyfill`. Jest fails without this
-- `~ src/entries/entries.controller.ts`: `POST`, `PUT` and `DELETE`
-- `~ src/entries/entries.service.ts`: the rules, and saving an entry with its symptoms in one transaction. After a delete or an edit, it deletes the patient's own symptom names that no entry uses any more. Refuses the same symptom twice with 400, after typed names are looked up, so a chip and a typed "headache" count as the same
-- `~ src/entries/entries.module.ts`: uses the symptoms module
-- `+ src/symptoms/symptoms.controller.ts`, `+ symptoms.service.ts`, `+ symptoms.module.ts`: `GET /symptoms`, and find-or-create by name, with special characters escaped
+- `~ src/entries/entries.service.ts`: list every entry, and list one diary day, each with its symptoms. Relations to diary rows are refused, so the names are loaded in a second query
+- `~ src/entries/entries.module.ts`: exports the service for the diary
+- `+ src/symptoms/symptoms.controller.ts`, `+ symptoms.service.ts`, `+ symptoms.module.ts`: `GET /symptoms`, library first, then the patient's own names
 - `+ src/diary/diary.controller.ts`, `+ diary.service.ts`, `+ diary.module.ts`: `GET /diary/days/:date`
-- `+ src/common/local-time.ts`, `+ src/common/local-time.spec.ts`: answer 400 for a future time, and convert database dates
-- `+ src/common/escape-like.ts`, `+ src/common/escape-like.spec.ts`: makes `%`, `_` and `\` plain text in a case-insensitive match. Used for symptom names here, and for search in PR 13
-- `~ src/common/index.ts`: export both
+- `+ src/common/local-time.ts`, `+ src/common/local-time.spec.ts`: convert database dates
+- `~ src/common/index.ts`: export them
 - `- src/common/filters/prisma-not-found.filter.ts`, `- prisma-not-found.filter.spec.ts`: replaced by the next line
 - `+ src/common/filters/prisma-error.filter.ts`, `+ prisma-error.filter.spec.ts`: answers 404 for a missing row and 409 when a unique or overlap constraint refuses a save, both with a message for the patient. 409 is for `P2002`, `P2003`, and `P2039` only when the Postgres code inside it is `23P01` (overlap). Prisma also uses `P2039` for a failed `CHECK`, which is a bug of ours and stays 500. Logs every other Prisma error without its message or details, which can hold a patient's note
 - `~ src/common/filters/index.ts`, `~ src/app.setup.ts`: use it
@@ -101,15 +98,44 @@ In `apps/api/`:
 - `~ src/app.module.ts`: register both modules
 - `+ test/helpers.ts`: starting the app and signing in, moved out of the clinics test so every test can use it
 - `~ test/clinics.int-spec.ts`: uses those helpers
-- `+ test/entries.int-spec.ts`: each route's success, an entry after midnight, each broken rule, the same symptom as a chip and as a typed name, a new symptom called "h%", a patient's own symptom name that goes with its last entry but stays while another entry uses it, a library name that always stays, 403 for doctors and admins, 404 for another patient's entry, 404 when adding or editing an entry with another patient's symptom, and a note that stays out of the log when the database refuses it
+- `+ test/entries.int-spec.ts`: each read route's success, 400 without a time zone, 403 for doctors and admins, and another patient's entries stay hidden
 
 Elsewhere:
-- `~ package-lock.json`: the link to `@repo/time`
 - `~ packages/database/src/tenancy/scoped-client.ts`: `symptom` joins the refused relations, so a name can only be read where the owner is checked
 - `~ packages/database/test/diary.test.ts`: following that link is refused
 - `~ packages/database/prisma/schema.prisma`: its comment on `localDate` says a day starts at 4 am. No migration
-- `~ docs/schema.md`: remove "not enforced yet" from the entry, symptom and diary day rules, and the line that says today's routes only read
+- `~ docs/schema.md`: today's routes read a diary day as well as the entries list
 - `~ docs/api.md`, `~ README.md`, `~ docs/repo-layout.md`, `~ apps/api/README.md`, `~ packages/contracts/README.md`: new routes and folders
+- `~ apps/web/test/fixtures.ts`: the sample entry gains the new response fields, so the dashboard tests still type-check
+
+## PR 3b. Add, edit and delete entries
+
+Goal: add, edit and delete entries over HTTP. Depends on PR 3a.
+
+Done when: entries can be added, edited, deleted and read by day over HTTP, by their patient only.
+
+In `packages/contracts/src/`:
+- `+ common/local-time.schema.ts`: `HH:mm`
+- `~ common/index.ts`: export it
+- `+ entries/entry-create.request.ts`: a new entry, with its date and zone. Each symptom is `{ symptomId, severity }` for a chip or `{ name, severity }` for a typed name. Each limit has a message written for the patient, here and in every later request the patient fills in
+- `+ entries/entry-update.request.ts`: the same without date or zone, because those can't change
+- `~ entries/index.ts`: export them
+
+In `apps/api/`:
+- `~ package.json`, `~ test/jest-int.json`: add `@repo/time`, and let Jest load `temporal-polyfill`. Jest fails without this
+- `~ src/entries/entries.controller.ts`: `POST`, `PUT` and `DELETE`
+- `~ src/entries/entries.service.ts`: the rules, and saving an entry with its symptoms in one transaction. After a delete or an edit, it deletes the patient's own symptom names that no entry uses any more. Refuses the same symptom twice with 400, after typed names are looked up, so a chip and a typed "headache" count as the same
+- `~ src/entries/entries.module.ts`: uses the symptoms module
+- `~ src/symptoms/symptoms.service.ts`: find-or-create by name, with special characters escaped
+- `~ src/common/local-time.ts`, `~ src/common/local-time.spec.ts`: answer 400 for a future time
+- `+ src/common/escape-like.ts`, `+ src/common/escape-like.spec.ts`: makes `%`, `_` and `\` plain text in a case-insensitive match. Used for symptom names here, and for search in PR 13
+- `~ src/common/index.ts`: export it
+- `~ test/entries.int-spec.ts`: each write route's success, an entry after midnight, each broken rule, the same symptom as a chip and as a typed name, a new symptom called "h%", a patient's own symptom name that goes with its last entry but stays while another entry uses it, a library name that always stays, 403 for doctors and admins, 404 for another patient's entry, 404 when adding or editing an entry with another patient's symptom, and a note that stays out of the log when the database refuses it
+
+Elsewhere:
+- `~ package-lock.json`: the link to `@repo/time`
+- `~ docs/schema.md`: remove "not enforced yet" from the entry, symptom and diary day rules, and the line that says today's routes only read
+- `~ docs/api.md`, `~ README.md`: the write routes
 
 ## PR 4. Demo data
 
@@ -358,11 +384,11 @@ Docs: `~ docs/api.md`, `~ README.md`, `~ docs/repo-layout.md`
 
 - Lint, types, unit tests, format, build and integration tests, with the commands to run them in the PR description
 - Screens also in a real browser at phone and desktop width, because jsdom can't check layout
-- Size: PRs 3, 6 and 11 are the likeliest to pass 1000 lines. If one does, split it
+- Size: PRs 3a, 3b, 6 and 11 are the likeliest to pass 1000 lines. If one does, split it
 
 ## Not touched
 
-- `schema.prisma`, the migrations and the scoped client: the diary needs no change to them, apart from one comment and one more refused relation in PR 3. If that turns out wrong, stop and agree the change first
+- `schema.prisma`, the migrations and the scoped client: the diary needs no change to them, apart from one comment and one more refused relation in PR 3a. If that turns out wrong, stop and agree the change first
 - Existing files in `components/ui/`, except in PR 5a
 
 If a file outside this list turns out to be needed, the rule at the top applies: the plan changes first.

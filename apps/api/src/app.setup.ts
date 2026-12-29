@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import type { Express, NextFunction, Request, Response } from 'express';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
-import { MembershipErrorFilter, PrismaNotFoundFilter } from './common/filters';
+import { MembershipErrorFilter, PrismaErrorFilter } from './common/filters';
 
 /**
  * HTTP setup shared by main.ts and the integration tests
@@ -32,7 +32,7 @@ export function setupApp(app: INestApplication) {
   });
 
   app.useGlobalFilters(
-    new PrismaNotFoundFilter(app.getHttpAdapter()),
+    new PrismaErrorFilter(app.getHttpAdapter()),
     new MembershipErrorFilter(app.getHttpAdapter()),
   );
 

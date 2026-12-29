@@ -16,11 +16,13 @@ export class ZodValidationPipe<T> implements PipeTransform<unknown, T> {
     } catch (error) {
       if (error instanceof ZodError) {
         throw new BadRequestException({
-          message: 'Validation failed',
+          message: "Something you entered isn't valid. Check it and try again.",
           errors: error.issues,
         });
       }
-      throw new BadRequestException('Validation failed');
+      throw new BadRequestException(
+        "Something you entered isn't valid. Check it and try again.",
+      );
     }
   }
 }

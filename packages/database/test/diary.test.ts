@@ -241,6 +241,11 @@ describe('diary relations', () => {
     ).rejects.toBeInstanceOf(ScopeError);
     await expect(
       as('rana', 'cedar', () =>
+        db.entrySymptom.findMany({ include: { symptom: true } }),
+      ),
+    ).rejects.toBeInstanceOf(ScopeError);
+    await expect(
+      as('rana', 'cedar', () =>
         db.medication.findMany({ include: { doses: true } }),
       ),
     ).rejects.toBeInstanceOf(ScopeError);
