@@ -94,6 +94,9 @@ personal-health-log/
 │   │   ├── src/                         # One folder per resource: auth, clinics, entries, invitations,
 │   │   │                                # members, patients, users, health
 │   │   └── test/                        # What the request schemas accept and refuse
+│   ├── time/                            # @repo/time: local date, time and zone conversion for the diary
+│   │   ├── src/                         # The helper: moments, the 4 am diary day, and future times
+│   │   └── test/                        # Zones, 4 am, Beirut clock changes, and future times
 │   ├── eslint-config/                   # Shared ESLint config (starter)
 │   └── typescript-config/               # Shared TypeScript configs (starter)
 ├── scripts/

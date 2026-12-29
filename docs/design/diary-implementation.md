@@ -47,6 +47,8 @@ Done when: `npm test` runs a web test that renders a page through `renderPage`.
 
 ## PR 2. Time helper
 
+Status: done
+
 Goal: one tested place that turns a local date, time and zone into an exact moment.
 
 Done when: its unit tests pass for time zones, the change of day at 4 am, both kinds of clock change, and future times.

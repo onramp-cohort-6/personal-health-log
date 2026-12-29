@@ -12,6 +12,7 @@ Personal Health Log: a multi-tenant health diary. Each clinic is a tenant. Patie
 - **`apps/web`** — Next.js 16 (App Router) + React 19 + Tailwind v4 + shadcn/ui on port 3000
 - **`packages/database`** — Prisma 7 + PostgreSQL 18 (pgvector image), exported as `@repo/db`. Also holds the clinic scope (`src/tenancy/`) and the isolation tests
 - **`packages/contracts`** — Zod schemas shared by api + web, exported as `@repo/contracts`
+- **`packages/time`** — local date, time and zone conversion for the diary, exported as `@repo/time`
 - **Docker services** — Postgres :5433 (databases `phl` and `phl_test`), Redis :6380, Mailpit :8025
 
 ## Dev workflow
