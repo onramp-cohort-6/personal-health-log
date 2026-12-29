@@ -81,6 +81,8 @@ The scoped client also refuses raw SQL and relations that would reach protected 
 | `PUT /entries/:id` | Clinic, `PATIENT` | Replaces an entry |
 | `DELETE /entries/:id` | Clinic, `PATIENT` | Deletes an entry |
 | `GET /diary/days/:date` | Clinic, `PATIENT` | One diary day |
+| `GET /diary/calendar` | Clinic, `PATIENT` | How many entries fall on each day of a month |
+| `POST /diary/search` | Clinic, `PATIENT` | Matching entries, newest first |
 | `POST /sleep` | Clinic, `PATIENT` | Adds a sleep period |
 | `PUT /sleep/:id` | Clinic, `PATIENT` | Replaces a sleep period |
 | `DELETE /sleep/:id` | Clinic, `PATIENT` | Deletes a sleep period |
@@ -186,7 +188,6 @@ Run `npm run setup` again first; it fixes most problems.
 
 ## Not built yet
 
-- **Diary search:** finding past entries by a word, a symptom or a mood. The Day and Calendar views are built.
 - **Reports:** building a report from the diary, sharing it with a doctor, and the doctor's view of it.
 - **Members:** changing roles, and removing or restoring people. Admins can invite people and assign doctors.
 - **Membership and assignment rules:** those marked **(not enforced yet)** in [`docs/schema.md`](docs/schema.md).

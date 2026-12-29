@@ -27,7 +27,7 @@ personal-health-log/
 │   │   │   ├── sleep/                   # POST, PUT and DELETE /sleep: the patient's own sleep
 │   │   │   ├── medications/             # POST, PUT, DELETE /medications and POST .../stop
 │   │   │   ├── doses/                   # Record, correct and undo doses
-│   │   │   ├── diary/                   # GET /diary/days/:date and GET /diary/calendar
+│   │   │   ├── diary/                   # GET /diary/days/:date, GET /diary/calendar, POST /diary/search
 │   │   │   ├── patients/                # GET /patients: a doctor's assigned patients
 │   │   │   ├── database/
 │   │   │   │   ├── prisma.service.ts    # The plain Prisma client: users, sessions, pre-clinic lookups
@@ -51,12 +51,12 @@ personal-health-log/
 │       │   │   └── settings/            # Placeholder
 │       │   └── layout.tsx               # Root layout: font, SWR provider, toasts
 │       ├── components/                  # Side menu, header, dialogs; ui/ holds shadcn components (do not hand-edit)
-│       │   └── diary/                   # Day and Calendar views: navigator, entry form, moods, symptoms,
-│       │                                # sleep, medications, doses, month grid, day summary, entry list,
-│       │                                # edit panel, and a confirmation
+│       │   └── diary/                   # Day, Calendar and Search: navigator, entry form, moods, symptoms,
+│       │                                # sleep, medications, doses, month grid, day summary, search results,
+│       │                                # entry list, edit panel, and a confirmation
 │       ├── hooks/                       # SWR hooks, one per resource (auth, clinics, entries, sleep,
-│       │                                # medications, doses, diary day, diary calendar, symptoms,
-│       │                                # invitations, members, patients), and use-active-clinic
+│       │                                # medications, doses, diary day, diary calendar, diary search,
+│       │                                # symptoms, invitations, members, patients), and use-active-clinic
 │       ├── lib/
 │       │   ├── api.ts                   # fetch wrapper: sends the session cookie, turns errors into ApiError
 │       │   ├── navigation.ts            # The links of the side menu, by role

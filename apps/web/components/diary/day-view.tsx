@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type {
   DiaryDayResponse,
   EntryResponse,
@@ -10,6 +10,7 @@ import type {
 import { deleteEntry } from '@/hooks/use-entries';
 import { deleteSleep } from '@/hooks/use-sleep';
 import { toastError } from '@/lib/toast-error';
+import { Button } from '@/components/ui/button';
 import { DateNavigator } from '@/components/diary/date-navigator';
 import { ConfirmDialog } from '@/components/diary/confirm-dialog';
 import { EntryForm } from '@/components/diary/entry-form';
@@ -27,6 +28,8 @@ interface Props {
   symptoms: SymptomResponse[];
   reloadDay: () => Promise<unknown>;
   onSaved: (savedDate: string) => void;
+  highlightedId?: string | null;
+  onBackToResults?: () => void;
 }
 
 /** The day's cards, in the order of the design. */
@@ -38,6 +41,8 @@ export function DayView({
   symptoms,
   reloadDay,
   onSaved,
+  highlightedId,
+  onBackToResults,
 }: Props) {
   const [editing, setEditing] = useState<EntryResponse | null>(null);
   const [deleting, setDeleting] = useState<EntryResponse | null>(null);
@@ -47,6 +52,13 @@ export function DayView({
   const [deletingSleep, setDeletingSleep] = useState<SleepResponse | null>(
     null,
   );
+
+  useEffect(() => {
+    if (!highlightedId) return;
+    document
+      .getElementById(`entry-${highlightedId}`)
+      ?.scrollIntoView({ block: 'center' });
+  }, [highlightedId, day.entries]);
 
   const confirmDelete = async () => {
     if (removing || (!deleting && !deletingSleep)) return;
@@ -68,6 +80,11 @@ export function DayView({
 
   return (
     <div className="space-y-5">
+      {onBackToResults && (
+        <Button type="button" variant="ghost" onClick={onBackToResults}>
+          Back to results
+        </Button>
+      )}
       <DateNavigator clinicId={clinicId} date={date} today={today} />
       <EntryForm
         clinicId={clinicId}
@@ -110,6 +127,7 @@ export function DayView({
       />
       <EntryList
         entries={day.entries}
+        highlightedId={highlightedId}
         onEdit={setEditing}
         onDelete={setDeleting}
       />

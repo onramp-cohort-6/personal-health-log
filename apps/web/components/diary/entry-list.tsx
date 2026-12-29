@@ -14,6 +14,7 @@ interface Props {
   entries: EntryResponse[];
   heading?: string;
   emptyDescription?: string;
+  highlightedId?: string | null;
   onEdit: (entry: EntryResponse) => void;
   onDelete: (entry: EntryResponse) => void;
 }
@@ -23,6 +24,7 @@ export function EntryList({
   entries,
   heading,
   emptyDescription = 'Add a mood, a note or a symptom above.',
+  highlightedId,
   onEdit,
   onDelete,
 }: Props) {
@@ -56,7 +58,15 @@ export function EntryList({
             entry.timeZone,
           );
           return (
-            <li key={entry.id} className="space-y-2 px-4 py-3">
+            <li
+              key={entry.id}
+              id={`entry-${entry.id}`}
+              className={
+                entry.id === highlightedId
+                  ? 'space-y-2 bg-primary-100 px-4 py-3'
+                  : 'space-y-2 px-4 py-3'
+              }
+            >
               <div className="flex items-start justify-between gap-3">
                 <p className="text-xs text-gray-600">{time}</p>
                 <div className="flex gap-1">
