@@ -444,6 +444,8 @@ In `apps/web/`:
 
 ## PR 11c. Add, edit, stop and delete a medication
 
+Status: done
+
 Done when: a patient can do everything in PRs 9 and 10 from the Day view.
 
 In `apps/web/`:

@@ -243,6 +243,8 @@ function currentOf(chain: MedicationDayRow[]): DueDose['current'] {
     dose: last.dose,
     times: last.times,
     reason: last.reason,
+    startedOn: dayFromDate(last.startedOn),
+    replacesId: last.replacesId,
     updatedAt: last.updatedAt,
   };
 }

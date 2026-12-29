@@ -78,6 +78,8 @@ export const medicationCurrent = (
   dose: '50 mg',
   times: ['08:00', '20:00'],
   reason: null,
+  startedOn: '2026-12-10',
+  replacesId: null,
   updatedAt: '2026-12-10T06:00:00.000Z',
   ...over,
 });

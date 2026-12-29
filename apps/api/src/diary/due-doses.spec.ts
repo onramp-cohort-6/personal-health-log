@@ -49,6 +49,10 @@ describe('dosesForDay', () => {
     expect(due.map((row) => row.scheduledTime)).toEqual(['08:00', '20:00']);
     expect(due[0]!.record).toBeNull();
     expect(due[0]!.canDelete).toBe(true);
+    expect(due[0]!.current).toMatchObject({
+      startedOn: '2026-12-10',
+      replacesId: null,
+    });
   });
 
   it('counts a crossover morning dose towards the new schedule', () => {
