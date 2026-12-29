@@ -28,6 +28,7 @@ src/
   clinics/        # GET /clinics, the clinic:create command, and @ClinicScoped: X-Clinic-Id → membership → scope
   entries/        # POST, PUT and DELETE /entries, the patient's own entries
   symptoms/       # GET /symptoms
+  sleep/          # POST, PUT and DELETE /sleep, the patient's own sleep
   diary/          # GET /diary/days/:date
   invitations/    # Inviting people (admins), and opening or accepting a link
   members/        # /members, a clinic's members for its admins

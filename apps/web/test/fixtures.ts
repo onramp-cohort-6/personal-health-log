@@ -58,7 +58,7 @@ export const headache: SymptomResponse = {
 export const diaryDay = (
   date: string,
   entries: EntryResponse[] = [],
-): DiaryDayResponse => ({ date, entries });
+): DiaryDayResponse => ({ date, entries, sleep: [] });
 
 export const member = (
   id: string,

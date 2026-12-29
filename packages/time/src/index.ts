@@ -12,3 +12,8 @@ export {
   previousDay,
   type LocalParts,
 } from './local-time';
+export {
+  sleepPeriod,
+  type SleepPeriod,
+  type SleepPeriodResult,
+} from './sleep-period';

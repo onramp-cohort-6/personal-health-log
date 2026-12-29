@@ -24,6 +24,7 @@ personal-health-log/
 │   │   │   ├── invitations/             # Inviting people, for admins; and opening or accepting a link
 │   │   │   ├── entries/                 # POST, PUT and DELETE /entries: the patient's own entries
 │   │   │   ├── symptoms/                # GET /symptoms: the library and the patient's own names
+│   │   │   ├── sleep/                   # POST, PUT and DELETE /sleep: the patient's own sleep
 │   │   │   ├── diary/                   # GET /diary/days/:date: one diary day
 │   │   │   ├── patients/                # GET /patients: a doctor's assigned patients
 │   │   │   ├── database/
@@ -98,8 +99,8 @@ personal-health-log/
 │   │   │                                # members, patients, users, health
 │   │   └── test/                        # What the request schemas accept and refuse
 │   ├── time/                            # @repo/time: local date, time and zone conversion for the diary
-│   │   ├── src/                         # The helper: moments, the 4 am diary day, and future times
-│   │   └── test/                        # Zones, 4 am, Beirut clock changes, and future times
+│   │   ├── src/                         # The helper: moments, the 4 am diary day, sleep periods, and future times
+│   │   └── test/                        # Zones, 4 am, Beirut clock changes, sleep periods, and future times
 │   ├── eslint-config/                   # Shared ESLint config (starter)
 │   └── typescript-config/               # Shared TypeScript configs (starter)
 ├── scripts/

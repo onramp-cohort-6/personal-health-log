@@ -28,6 +28,9 @@ Every route of the API (`apps/api`, <http://localhost:3001> in development). Upd
 | [`POST /entries`](#post-entries) | `PATIENT` |
 | [`PUT /entries/:id`](#put-entriesid) | `PATIENT` |
 | [`DELETE /entries/:id`](#delete-entriesid) | `PATIENT` |
+| [`POST /sleep`](#post-sleep) | `PATIENT` |
+| [`PUT /sleep/:id`](#put-sleepid) | `PATIENT` |
+| [`DELETE /sleep/:id`](#delete-sleepid) | `PATIENT` |
 
 ## Rules for every route
 
@@ -320,11 +323,14 @@ Nothing here comes from the diary: doctors cannot read it.
 ```json
 {
   "date": "2026-12-20",
-  "entries": []
+  "entries": [],
+  "sleep": []
 }
 ```
 
 Each entry has `id`, `patientId`, `occurredAt`, `localDate`, `timeZone`, `mood`, `note`, `symptoms`, `createdAt` and `updatedAt`. Newest first.
+
+Each sleep period has `id`, `patientId`, `bedAt`, `wokeAt`, `localDate`, `timeZone`, `createdAt` and `updatedAt`. `localDate` is the day the patient woke up.
 
 ### `GET /symptoms`
 
@@ -362,6 +368,31 @@ A typed name is `{ "name": "Tingling hands", "severity": 2 }`. **201** the saved
 ### `DELETE /entries/:id`
 
 *Clinic, `PATIENT`.* Deletes the entry and its symptoms. **204**. **404** as above.
+
+### `POST /sleep`
+
+*Clinic, `PATIENT`.* Adds a period. Send the wake date, the two clock times and the time zone.
+
+```json
+{
+  "localDate": "2026-12-20",
+  "timeZone": "Asia/Beirut",
+  "bedTime": "23:30",
+  "wokeTime": "07:00"
+}
+```
+
+If falling asleep is later than waking, the patient went to bed the evening before. **201** the saved period.
+
+**400** equal times, a skipped clock time, a future wake time, or more than 24 hours. **409** an overlap.
+
+### `PUT /sleep/:id`
+
+*Clinic, `PATIENT`.* Replaces the two times. The wake date and zone stay as saved. **200** the saved period. **404** unknown or another patient's. **409** an overlap.
+
+### `DELETE /sleep/:id`
+
+*Clinic, `PATIENT`.* Deletes the period. **204**. **404** as above.
 
 ## Adding a route
 

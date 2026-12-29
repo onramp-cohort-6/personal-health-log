@@ -81,6 +81,9 @@ The scoped client also refuses raw SQL and relations that would reach protected 
 | `PUT /entries/:id` | Clinic, `PATIENT` | Replaces an entry |
 | `DELETE /entries/:id` | Clinic, `PATIENT` | Deletes an entry |
 | `GET /diary/days/:date` | Clinic, `PATIENT` | One diary day |
+| `POST /sleep` | Clinic, `PATIENT` | Adds a sleep period |
+| `PUT /sleep/:id` | Clinic, `PATIENT` | Replaces a sleep period |
+| `DELETE /sleep/:id` | Clinic, `PATIENT` | Deletes a sleep period |
 | `GET /symptoms` | Clinic, `PATIENT` | The library and the patient's own symptom names |
 | `GET /patients` | Clinic, `DOCTOR` | The doctor's assigned patients |
 
