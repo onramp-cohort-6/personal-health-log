@@ -40,6 +40,7 @@ const securityHeaders = {
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
+  transpilePackages: ['@repo/time'],
   async headers() {
     const headers = Object.entries(securityHeaders).map(([key, value]) => ({
       key,

@@ -15,6 +15,7 @@
     "@base-ui/react": "^1.10.0",
     "@hookform/resolvers": "^5.9.2",
     "@repo/contracts": "*",
+    "@repo/time": "*",
     "@tailwindcss/postcss": "^4.3.5",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

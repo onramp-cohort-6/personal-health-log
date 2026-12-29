@@ -1,4 +1,5 @@
 import type {
+  DiaryDayResponse,
   EntryResponse,
   InvitationResponse,
   MemberResponse,
@@ -46,6 +47,11 @@ export const entry = (note: string): EntryResponse => ({
   createdAt: '2026-09-06T10:30:00.000Z',
   updatedAt: '2026-09-06T10:30:00.000Z',
 });
+
+export const diaryDay = (
+  date: string,
+  entries: EntryResponse[] = [],
+): DiaryDayResponse => ({ date, entries });
 
 export const member = (
   id: string,
