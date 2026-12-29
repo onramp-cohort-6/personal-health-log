@@ -6,6 +6,7 @@ export * from './diary';
 export * from './entries';
 export * from './sleep';
 export * from './medications';
+export * from './doses';
 export * from './health';
 export * from './symptoms';
 export * from './invitations';

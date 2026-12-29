@@ -21,7 +21,7 @@ flowchart TB
     p1["1. Web test setup"] --> p5a["5a. Base UI"] --> p5b["5b. Shared layout"] --> p6a["6a. Read a diary day"]
     p2["2. Time helper"] --> p3a["3a. Read entries"] --> p3b["3b. Add, edit and delete entries"] --> p6a
     p6a --> p6b["6b. Add an entry"] --> p7a["7a. Edit and delete entries"] --> p7b["7b. Remove the dashboard"] --> p8a["8a. Sleep API"] --> p8b["8b. Sleep on the day"] --> p11["11. Medications screen"]
-    p3b --> p9a["9a. Medications API"] --> p9b["9b. Medications API tests"] --> p10["10. Doses API"] --> p11
+    p3b --> p9a["9a. Medications API"] --> p9b["9b. Medications API tests"] --> p10a["10a. Due doses on a day"] --> p10b["10b. Record, correct and undo doses"] --> p11
     p11 --> p12["12. Calendar"] --> p13["13. Search"]
     p4["4. Demo data"]
 ```
@@ -352,12 +352,16 @@ Done when: the medication routes are covered over HTTP, including each version b
 
 - `+ apps/api/test/medications.int-spec.ts`: each branch of that decision, changing only the name or the order of the times, the same time twice, stopping on the first day, 409 for changing or stopping an old or stopped version, 409 for an edit from an out-of-date page, two changes at once, a change and a stop at once, stopping one that started "tomorrow" after a flight west, deleting with and without doses, and access
 
-## PR 10. Doses API
+## PR 10a. Due doses on a day
 
-Done when: doses can be recorded, corrected and undone over HTTP, and a day lists what is due.
+Status: done
+
+Goal: a diary day lists due and when-needed doses. Recording waits for PR 10b, because one PR for both is over 1,000 lines.
+
+Done when: `GET /diary/days/:date` includes due doses, when-needed doses, and `canDelete`.
 
 - `+ packages/time/src/dose-time.ts`, `+ packages/time/test/dose-time.test.ts`, `~ packages/time/src/index.ts`: the nearest new time when a medication's times change (several doses can share one, a tie goes to the earlier, a skipped dose counts only for the same time, and an old dose not taken that is nearer keeps the new time due), and whether a dose is more than 4 hours early
-- `+ packages/contracts/src/doses/`: `dose-due.request.ts`, `dose-when-needed.request.ts`, `dose-update.request.ts`, `dose.response.ts`, `index.ts`
+- `+ packages/contracts/src/doses/dose-status.ts`, `+ packages/contracts/src/doses/index.ts`
 - `~ packages/contracts/src/diary/diary-day.response.ts`, `~ packages/contracts/src/index.ts`: due and when-needed doses join the day, with the fields below
 
 ```ts
@@ -382,16 +386,27 @@ current: { id, name, dose, times, reason, updatedAt } | null
 canDelete: boolean
 ```
 
-Recording and correcting a scheduled dose both take `nextMorning`, which says that a time from 04:00 on is on the morning after: Sunday's 20:00 dose, taken on Monday at 08:30. Without it, 08:30 would mean Sunday.
-
 In `apps/api/`:
-- `+ src/doses/doses.controller.ts`, `+ doses.service.ts`, `+ doses.module.ts`: record, correct and undo. A correction changes the time or switches between taken and skipped, and keeps the medication version. Recording the other answer for a recorded dose gets 409
+- `+ src/doses/doses.service.ts`, `+ doses.module.ts`: lists the day's due and when-needed doses, with one more query for `canDelete`
 - `+ src/diary/due-doses.ts`, `+ src/diary/due-doses.spec.ts`: works out what's due on a day, including crossover days, three versions in one day, switching to or from when needed, and a stopped medication's last day, both on the day and afterwards
-- `~ src/diary/diary.service.ts`, `~ src/app.module.ts`: include doses, with one more query for `canDelete`
-- `+ test/doses.int-spec.ts`: repeats, 409 for the other answer to a recorded dose, switching between taken and skipped after the medication changed, 400 for skipping a when-needed dose, after midnight, last night's dose after 4 am, a dose taken the next morning and then corrected, `canDelete` with a dose on another day, when needed, a past day that uses its own schedule, 409 for a scheduled or when-needed dose that is no longer on the list, and access
+- `~ src/diary/diary.service.ts`, `~ src/diary/diary.controller.ts`, `~ src/diary/diary.module.ts`, `~ src/app.module.ts`: include doses. The day uses the browser's time zone for today, a stopped medication's last day, and a first day's times that had already passed
 
 In `apps/web/`:
 - `~ test/fixtures.ts`: the sample days get the new fields, or the type check fails. Only if PR 6 is merged first
+
+Docs: `~ docs/api.md`, `~ docs/repo-layout.md`, `~ apps/api/README.md`, `~ packages/contracts/README.md`
+
+## PR 10b. Record, correct and undo doses
+
+Done when: doses can be recorded, corrected and undone over HTTP.
+
+- `+ packages/contracts/src/doses/`: `dose-due.request.ts`, `dose-when-needed.request.ts`, `dose-update.request.ts`, `dose.response.ts`, `~ index.ts`
+
+Recording and correcting a scheduled dose both take `nextMorning`, which says that a time from 04:00 on is on the morning after: Sunday's 20:00 dose, taken on Monday at 08:30. Without it, 08:30 would mean Sunday.
+
+In `apps/api/`:
+- `+ src/doses/doses.controller.ts`, `~ doses.service.ts`, `~ doses.module.ts`: record, correct and undo. A correction changes the time or switches between taken and skipped, and keeps the medication version. Recording the other answer for a recorded dose gets 409
+- `+ test/doses.int-spec.ts`: repeats, 409 for the other answer to a recorded dose, switching between taken and skipped after the medication changed, 400 for skipping a when-needed dose, after midnight, last night's dose after 4 am, a dose taken the next morning and then corrected, `canDelete` with a dose on another day, when needed, a past day that uses its own schedule, 409 for a scheduled or when-needed dose that is no longer on the list, and access
 
 Docs: `~ docs/api.md`, `~ README.md`, `~ docs/repo-layout.md`, `~ apps/api/README.md`, `~ packages/contracts/README.md`
 
@@ -452,7 +467,7 @@ Docs: `~ docs/api.md`, `~ README.md`, `~ docs/repo-layout.md`
 
 - Lint, types, unit tests, format, build and integration tests, with the commands to run them in the PR description
 - Screens also in a real browser at phone and desktop width, because jsdom can't check layout
-- Size: PRs 3a, 3b, 6a, 6b, 8, 9 and 11 are the likeliest to pass 1000 lines. If one does, split it
+- Size: PRs 3a, 3b, 6a, 6b, 8, 9, 10 and 11 are the likeliest to pass 1000 lines. If one does, split it
 
 ## Not touched
 

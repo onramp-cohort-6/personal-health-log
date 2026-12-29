@@ -72,7 +72,13 @@ export const diaryDay = (
   date: string,
   entries: EntryResponse[] = [],
   periods: SleepResponse[] = [],
-): DiaryDayResponse => ({ date, entries, sleep: periods });
+): DiaryDayResponse => ({
+  date,
+  entries,
+  sleep: periods,
+  due: [],
+  whenNeeded: [],
+});
 
 export const member = (
   id: string,

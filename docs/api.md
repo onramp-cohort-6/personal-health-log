@@ -328,7 +328,9 @@ Nothing here comes from the diary: doctors cannot read it.
 {
   "date": "2026-12-20",
   "entries": [],
-  "sleep": []
+  "sleep": [],
+  "due": [],
+  "whenNeeded": []
 }
 ```
 
@@ -337,6 +339,8 @@ Each entry has `id`, `patientId`, `occurredAt`, `localDate`, `timeZone`, `mood`,
 Each sleep period has `id`, `patientId`, `bedAt`, `wokeAt`, `localDate`, `timeZone`, `createdAt` and `updatedAt`. `localDate` is the day the patient woke up.
 
 Each medication version has `id`, `patientId`, `name`, `dose`, `times`, `reason`, `startedOn`, `endedOn`, `replacesId`, `createdAt` and `updatedAt`. Empty `times` means when needed. No `endedOn` means current.
+
+Each due dose has `medicationId`, `name`, `dose`, `reason`, `scheduledTime`, `record`, `replacedBy`, `current` and `canDelete`. Each when-needed row has `medicationId`, `name`, `dose`, `reason`, `canRecord`, `records`, `replacedBy`, `current` and `canDelete`.
 
 ### `GET /symptoms`
 

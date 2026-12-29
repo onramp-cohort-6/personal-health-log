@@ -26,6 +26,7 @@ personal-health-log/
 │   │   │   ├── symptoms/                # GET /symptoms: the library and the patient's own names
 │   │   │   ├── sleep/                   # POST, PUT and DELETE /sleep: the patient's own sleep
 │   │   │   ├── medications/             # POST, PUT, DELETE /medications and POST .../stop
+│   │   │   ├── doses/                   # Due and when-needed doses for a diary day
 │   │   │   ├── diary/                   # GET /diary/days/:date: one diary day
 │   │   │   ├── patients/                # GET /patients: a doctor's assigned patients
 │   │   │   ├── database/
@@ -97,11 +98,11 @@ personal-health-log/
 │   │                                    # database URL
 │   ├── contracts/                       # @repo/contracts: Zod schemas for every request and response
 │   │   ├── src/                         # One folder per resource: auth, clinics, entries, invitations,
-│   │   │                                # medications, members, patients, sleep, users, health
+│   │   │                                # doses, medications, members, patients, sleep, users, health
 │   │   └── test/                        # What the request schemas accept and refuse
 │   ├── time/                            # @repo/time: local date, time and zone conversion for the diary
-│   │   ├── src/                         # The helper: moments, the 4 am diary day, sleep periods, and future times
-│   │   └── test/                        # Zones, 4 am, Beirut clock changes, sleep periods, and future times
+│   │   ├── src/                         # The helper: moments, the 4 am diary day, sleep periods, dose times, and future times
+│   │   └── test/                        # Zones, 4 am, Beirut clock changes, sleep periods, dose times, and future times
 │   ├── eslint-config/                   # Shared ESLint config (starter)
 │   └── typescript-config/               # Shared TypeScript configs (starter)
 ├── scripts/
