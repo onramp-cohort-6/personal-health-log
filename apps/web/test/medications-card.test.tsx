@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { diaryToday, previousDay } from '@repo/time';
 import ClinicDiaryPage from '../app/(authenticated)/clinics/[clinicId]/diary/page';
@@ -145,21 +145,51 @@ describe('Medications on the day view', () => {
     });
   });
 
-  it('shows a past day without recording buttons', async () => {
+  it('asks for the time on a past day', async () => {
     const yesterday = previousDay(today());
-    renderDiary({
+    const { user } = renderDiary({
       date: yesterday,
-      day: diaryDay(yesterday, [], [], [dueDose()], [whenNeededDose()]),
+      day: diaryDay(yesterday, [], [], [dueDose()]),
     });
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Taken Propranolol 50 mg 08:00',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Taken Propranolol 50 mg',
+    });
+    expect(within(dialog).getByLabelText('Taken at')).toHaveValue('08:00');
+  });
+
+  it('asks when a dose is ticked more than 4 hours early', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(`${today()}T09:00:00.000Z`));
+    const yesterday = previousDay(today());
+    const { user } = renderDiary({
+      day: diaryDay(today(), [], [], [dueDose({ scheduledTime: '20:00' })]),
+      api: {
+        [`GET /diary/days/${yesterday}`]: diaryDay(
+          yesterday,
+          [],
+          [],
+          [dueDose({ scheduledTime: '20:00' })],
+        ),
+      },
+    });
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Taken Propranolol 50 mg 20:00',
+      }),
+    );
     expect(
-      await screen.findByText('Propranolol 50 mg, due 08:00'),
+      await screen.findByRole('dialog', {
+        name: 'This dose is due tonight at 20:00.',
+      }),
     ).toBeVisible();
     expect(
-      screen.queryByRole('button', { name: 'Taken Propranolol 50 mg 08:00' }),
-    ).toBeNull();
-    expect(
-      screen.queryByRole('button', { name: 'Record Ibuprofen 200 mg' }),
-    ).toBeNull();
+      await screen.findByRole('button', { name: "It was last night's" }),
+    ).toBeVisible();
   });
 
   it('records a when-needed dose', async () => {
@@ -202,6 +232,32 @@ describe('Medications on the day view', () => {
         body: { localDate: today(), timeZone: zone, time: '09:00' },
       },
     );
+  });
+
+  it('asks before undoing a dose that cannot be recorded again', async () => {
+    const row = dueDose({
+      dose: '50 mg',
+      record: {
+        id: DOSE,
+        status: 'TAKEN',
+        takenAt: `${today()}T08:05:00.000Z`,
+        timeZone: zone,
+      },
+      replacedBy: { dose: '100 mg', times: ['08:00', '20:00'] },
+      canDelete: false,
+    });
+    const { user } = renderDiary({
+      day: diaryDay(today(), [], [], [row]),
+    });
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Undo Propranolol 50 mg 08:00',
+      }),
+    );
+    expect(
+      await screen.findByRole('dialog', { name: 'Undo this 50 mg dose?' }),
+    ).toBeVisible();
+    expect(screen.getByText(/can't be recorded as 50 mg again/)).toBeVisible();
   });
 
   it('reloads the day when no answer arrives', async () => {
