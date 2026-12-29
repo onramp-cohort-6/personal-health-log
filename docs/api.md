@@ -35,6 +35,10 @@ Every route of the API (`apps/api`, <http://localhost:3001> in development). Upd
 | [`PUT /medications/:id`](#put-medicationsid) | `PATIENT` |
 | [`DELETE /medications/:id`](#delete-medicationsid) | `PATIENT` |
 | [`POST /medications/:id/stop`](#post-medicationsidstop) | `PATIENT` |
+| [`PUT /medications/:id/doses/due`](#put-medicationsiddosesdue) | `PATIENT` |
+| [`POST /medications/:id/doses`](#post-medicationsiddoses) | `PATIENT` |
+| [`PUT /doses/:id`](#put-dosesid) | `PATIENT` |
+| [`DELETE /doses/:id`](#delete-dosesid) | `PATIENT` |
 
 ## Rules for every route
 
@@ -434,6 +438,35 @@ If falling asleep is later than waking, the patient went to bed the evening befo
 ### `POST /medications/:id/stop`
 
 *Clinic, `PATIENT`.* Stops the current version. Send `{ "timeZone": "Asia/Beirut" }`. **204**. A version that started on the effect day and has no recorded dose is deleted instead. **404** as above. **409** a version that is not current, or one already stopped.
+
+### `PUT /medications/:id/doses/due`
+
+*Clinic, `PATIENT`.* Records one due dose as taken or skipped. Repeating the same answer changes nothing.
+
+```json
+{
+  "localDate": "2026-12-20",
+  "timeZone": "Asia/Beirut",
+  "scheduledTime": "08:00",
+  "status": "TAKEN",
+  "time": "08:05",
+  "nextMorning": false
+}
+```
+
+`nextMorning` puts a time from 04:00 on the morning after. **200** the saved dose. **400** a taken dose without a time, or a future time. **409** the other answer for a recorded dose, or a dose that is no longer on the list.
+
+### `POST /medications/:id/doses`
+
+*Clinic, `PATIENT`.* Records a when-needed dose. **201** the saved dose. **409** if that version no longer offers a button.
+
+### `PUT /doses/:id`
+
+*Clinic, `PATIENT`.* Corrects the time, or switches between taken and skipped. The date stays as saved. A correction keeps the medication version. **200** the saved dose. **400** skipping a when-needed dose. **404** unknown or another patient's.
+
+### `DELETE /doses/:id`
+
+*Clinic, `PATIENT`.* Undoes the dose. **204**. **404** as above.
 
 ## Adding a route
 

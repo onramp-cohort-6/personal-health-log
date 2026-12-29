@@ -398,6 +398,8 @@ Docs: `~ docs/api.md`, `~ docs/repo-layout.md`, `~ apps/api/README.md`, `~ packa
 
 ## PR 10b. Record, correct and undo doses
 
+Status: done
+
 Done when: doses can be recorded, corrected and undone over HTTP.
 
 - `+ packages/contracts/src/doses/`: `dose-due.request.ts`, `dose-when-needed.request.ts`, `dose-update.request.ts`, `dose.response.ts`, `~ index.ts`

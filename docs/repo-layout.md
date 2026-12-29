@@ -26,7 +26,7 @@ personal-health-log/
 │   │   │   ├── symptoms/                # GET /symptoms: the library and the patient's own names
 │   │   │   ├── sleep/                   # POST, PUT and DELETE /sleep: the patient's own sleep
 │   │   │   ├── medications/             # POST, PUT, DELETE /medications and POST .../stop
-│   │   │   ├── doses/                   # Due and when-needed doses for a diary day
+│   │   │   ├── doses/                   # Record, correct and undo doses
 │   │   │   ├── diary/                   # GET /diary/days/:date: one diary day
 │   │   │   ├── patients/                # GET /patients: a doctor's assigned patients
 │   │   │   ├── database/
