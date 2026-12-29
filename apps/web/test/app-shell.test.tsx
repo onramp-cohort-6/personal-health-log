@@ -13,7 +13,7 @@ const open = (memberships: MembershipResponse[], clinic = cedar) =>
     </AuthenticatedLayout>,
     {
       params: { clinicId: clinic.id },
-      pathname: `/clinics/${clinic.id}`,
+      pathname: `/clinics/${clinic.id}/diary`,
       api: {
         'GET /clinics': { memberships },
         'POST /auth/logout': { success: true },
@@ -38,7 +38,7 @@ const navLinks = async (count: number) => {
 
 describe('Side menu', () => {
   it.each<[Role[], string[]]>([
-    [['PATIENT'], ['Diary', 'Dashboard']],
+    [['PATIENT'], ['Diary']],
     [['DOCTOR'], ['My patients']],
     [['ADMIN'], ['Members']],
     [
@@ -55,14 +55,15 @@ describe('Side menu', () => {
       [membershipAt(cedar, 'DOCTOR'), membershipAt(harbour, 'PATIENT')],
       harbour,
     );
-    expect(await navLinks(3)).toEqual(['Diary', 'Dashboard', 'Your clinics']);
+    expect(await navLinks(2)).toEqual(['Diary', 'Your clinics']);
   });
 
   it('marks the current page', async () => {
     open([membershipAt(cedar, 'PATIENT')]);
-    expect(
-      await screen.findByRole('link', { name: 'Dashboard' }),
-    ).toHaveAttribute('aria-current', 'page');
+    expect(await screen.findByRole('link', { name: 'Diary' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
   });
 
   it('is closed on a phone until asked for, and closes after a choice', async () => {
@@ -74,7 +75,7 @@ describe('Side menu', () => {
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
 
     await user.click(button);
-    await user.click(await screen.findByRole('link', { name: 'Dashboard' }));
+    await user.click(await screen.findByRole('link', { name: 'Diary' }));
     await waitFor(() =>
       expect(screen.queryByRole('navigation')).not.toBeInTheDocument(),
     );

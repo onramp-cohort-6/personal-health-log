@@ -22,7 +22,7 @@ personal-health-log/
 │   │   │   │   └── create-clinic.command.ts    # npm run clinic:create: a clinic and its first admin
 │   │   │   ├── members/                 # A clinic's members and who is assigned to whom, for its admins
 │   │   │   ├── invitations/             # Inviting people, for admins; and opening or accepting a link
-│   │   │   ├── entries/                 # GET /entries: the patient's own entries
+│   │   │   ├── entries/                 # POST, PUT and DELETE /entries: the patient's own entries
 │   │   │   ├── symptoms/                # GET /symptoms: the library and the patient's own names
 │   │   │   ├── diary/                   # GET /diary/days/:date: one diary day
 │   │   │   ├── patients/                # GET /patients: a doctor's assigned patients
@@ -43,9 +43,8 @@ personal-health-log/
 │       │   ├── invite/                  # Opens an invitation: create an account, sign in or accept
 │       │   ├── (authenticated)/         # Signed-in pages, with the side menu and header
 │       │   │   ├── dashboard/           # Landing page: goes to the last clinic; a doctor at several picks one
-│       │   │   ├── clinics/[clinicId]/  # Patient dashboard (only the entries list has real data);
-│       │   │   │                        # diary/ is the patient's day view; patients/ is the doctor's
-│       │   │   │                        # patient list, members/ the admin's home
+│       │   │   ├── clinics/[clinicId]/  # Sends each role to its home: diary/ for patients,
+│       │   │   │                        # patients/ for doctors, members/ for other admins
 │       │   │   └── settings/            # Placeholder
 │       │   └── layout.tsx               # Root layout: font, SWR provider, toasts
 │       ├── components/                  # Side menu, header, dialogs; ui/ holds shadcn components (do not hand-edit)

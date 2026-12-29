@@ -35,8 +35,8 @@ test('an invited patient joins the clinic from the email', async ({
     .click();
 
   // They land on the patient's page, without the admin's pages in the menu
-  await expect(patient).toHaveURL(/\/clinics\/[0-9a-f-]+$/);
-  await expect(patient.getByRole('link', { name: 'Dashboard' })).toBeVisible();
+  await expect(patient).toHaveURL(/\/clinics\/[0-9a-f-]+\/diary$/);
+  await expect(patient.getByRole('link', { name: 'Diary' })).toBeVisible();
   await expect(patient.getByRole('link', { name: 'Members' })).toHaveCount(0);
   await theirs.close();
 

@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import type {
-  EntryListResponse,
+  DiaryDayResponse,
   MembershipListResponse,
   PatientListResponse,
 } from '@repo/contracts';
@@ -16,13 +16,25 @@ describe('Clinic scope (integration)', () => {
   let prisma: PrismaService;
   let clinics: Record<string, string> = {};
 
+  async function dayOf(email: string, clinic: string) {
+    const row = await prisma.entry.findFirstOrThrow({
+      where: {
+        clinicId: clinics[clinic],
+        patient: { user: { email } },
+      },
+    });
+    return row.localDate.toISOString().slice(0, 10);
+  }
+
   async function entriesAs(email: string, clinic: string) {
+    const date = await dayOf(email, clinic);
     const res = await request(app.getHttpServer())
-      .get('/entries')
+      .get(`/diary/days/${date}`)
+      .query({ timeZone: 'Asia/Beirut' })
       .set('Cookie', await cookieFor(app, email))
       .set('X-Clinic-Id', clinics[clinic]!)
       .expect(200);
-    return (res.body as EntryListResponse).entries;
+    return (res.body as DiaryDayResponse).entries;
   }
 
   beforeAll(async () => {
@@ -45,16 +57,18 @@ describe('Clinic scope (integration)', () => {
     expect(names).toEqual(['Cedar Clinic', 'Harbour Clinic']);
   });
 
-  it('GET /entries needs the X-Clinic-Id header', async () => {
+  it('GET /diary/days/:date needs the X-Clinic-Id header', async () => {
     await request(app.getHttpServer())
-      .get('/entries')
+      .get('/diary/days/2026-12-20')
+      .query({ timeZone: 'Asia/Beirut' })
       .set('Cookie', await cookieFor(app, 'rana@example.test'))
       .expect(400);
   });
 
-  it('GET /entries refuses a clinic the user does not belong to', async () => {
+  it('GET /diary/days/:date refuses a clinic the user does not belong to', async () => {
     await request(app.getHttpServer())
-      .get('/entries')
+      .get('/diary/days/2026-12-20')
+      .query({ timeZone: 'Asia/Beirut' })
       .set('Cookie', await cookieFor(app, 'rana@example.test'))
       .set('X-Clinic-Id', clinics.harbour!)
       .expect(403);
@@ -74,9 +88,10 @@ describe('Clinic scope (integration)', () => {
   it.each([
     ['a doctor', 'saab@clinics.test'],
     ['an admin', 'nour@harbour.test'],
-  ])('GET /entries refuses %s', async (_label, email) => {
+  ])('GET /diary/days/:date refuses %s', async (_label, email) => {
     await request(app.getHttpServer())
-      .get('/entries')
+      .get('/diary/days/2026-12-20')
+      .query({ timeZone: 'Asia/Beirut' })
       .set('Cookie', await cookieFor(app, email))
       .set('X-Clinic-Id', clinics.harbour!)
       .expect(403);

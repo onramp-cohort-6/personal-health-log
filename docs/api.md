@@ -25,7 +25,6 @@ Every route of the API (`apps/api`, <http://localhost:3001> in development). Upd
 | [`GET /patients`](#get-patients) | `DOCTOR` |
 | [`GET /diary/days/:date`](#get-diarydaysdate) | `PATIENT` |
 | [`GET /symptoms`](#get-symptoms) | `PATIENT` |
-| [`GET /entries`](#get-entries) | `PATIENT` |
 | [`POST /entries`](#post-entries) | `PATIENT` |
 | [`PUT /entries/:id`](#put-entriesid) | `PATIENT` |
 | [`DELETE /entries/:id`](#delete-entriesid) | `PATIENT` |
@@ -336,33 +335,6 @@ Each entry has `id`, `patientId`, `occurredAt`, `localDate`, `timeZone`, `mood`,
   "symptoms": [{ "id": "a11e…", "name": "Headache", "library": true }]
 }
 ```
-
-### `GET /entries`
-
-*Clinic, `PATIENT`.* The caller's own entries. Doctors and admins get a 403: nobody but the patient reads the diary.
-
-```json
-{
-  "entries": [
-    {
-      "id": "e07b…",
-      "patientId": "c93e…",
-      "occurredAt": "2026-12-21T19:10:00.000Z",
-      "localDate": "2026-12-21",
-      "timeZone": "Asia/Beirut",
-      "mood": 2,
-      "note": "Headache after lunch",
-      "symptoms": [{ "symptomId": "a11e…", "name": "Headache", "severity": 4 }],
-      "createdAt": "2026-12-21T19:12:00.000Z",
-      "updatedAt": "2026-12-21T19:12:00.000Z"
-    }
-  ]
-}
-```
-
-`note` is `null` when the patient logged only a mood or symptoms.
-
-Newest first, without pages.
 
 ### `POST /entries`
 

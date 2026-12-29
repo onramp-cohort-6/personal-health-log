@@ -6,7 +6,6 @@ import {
 } from '@nestjs/common';
 import type {
   EntryCreateRequest,
-  EntryListResponse,
   EntryResponse,
   EntryUpdateRequest,
 } from '@repo/contracts';
@@ -52,15 +51,6 @@ export class EntriesService {
     @Inject(SCOPED_DB) private readonly db: ScopedClient,
     private readonly symptoms: SymptomsService,
   ) {}
-
-  /** The calling patient's entries in the active clinic; the scoped client applies the rules. */
-  async list(): Promise<EntryListResponse> {
-    const entries = await this.db.entry.findMany({
-      select: entrySelect,
-      orderBy: { occurredAt: 'desc' },
-    });
-    return { entries: await this.withSymptoms(entries) };
-  }
 
   async listDay(localDate: string): Promise<EntryResponse[]> {
     const entries = await this.db.entry.findMany({

@@ -43,8 +43,8 @@ describe('API client', () => {
   });
 
   it('hides a server error behind a message for the patient', async () => {
-    fakeApi({ 'GET /entries': apiError(500, 'Internal server error') });
-    await expect(fetcher('/entries', 'clinic-1')).rejects.toMatchObject({
+    fakeApi({ 'GET /symptoms': apiError(500, 'Internal server error') });
+    await expect(fetcher('/symptoms', 'clinic-1')).rejects.toMatchObject({
       status: 500,
       message: 'Something went wrong. Please try again.',
     });

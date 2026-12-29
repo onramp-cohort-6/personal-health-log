@@ -264,6 +264,8 @@ In `apps/web/`:
 
 ## PR 7b. Remove the dashboard and `GET /entries`
 
+Status: done
+
 Done when: a patient lands on the diary, and the dashboard and `GET /entries` are gone.
 
 In `apps/web/`:

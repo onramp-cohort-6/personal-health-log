@@ -3,7 +3,6 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import type {
   DiaryDayResponse,
-  EntryListResponse,
   EntryResponse,
   SymptomListResponse,
 } from '@repo/contracts';
@@ -46,21 +45,22 @@ describe('Diary entries (integration)', () => {
     await app.close();
   });
 
-  it('reads entries, one day, and the symptom names', async () => {
-    const list = await http().get('/entries').set(rana).expect(200);
-    const entries = (list.body as EntryListResponse).entries;
-    expect(entries.length).toBeGreaterThan(0);
-    expect(typeof entries[0]!.localDate).toBe('string');
-    expect(entries[0]!.timeZone).toBe(ZONE);
-    expect(Array.isArray(entries[0]!.symptoms)).toBe(true);
-
-    const day = entries[0]!.localDate;
+  it('reads one day and the symptom names', async () => {
+    const row = await prisma.entry.findFirstOrThrow({
+      where: { patient: { user: { email: 'rana@example.test' } } },
+    });
+    const day = row.localDate.toISOString().slice(0, 10);
     const oneDay = await http()
       .get(`/diary/days/${day}`)
       .query({ timeZone: ZONE })
       .set(rana)
       .expect(200);
-    expect((oneDay.body as DiaryDayResponse).date).toBe(day);
+    const body = oneDay.body as DiaryDayResponse;
+    expect(body.date).toBe(day);
+    expect(body.entries.length).toBeGreaterThan(0);
+    expect(typeof body.entries[0]!.localDate).toBe('string');
+    expect(body.entries[0]!.timeZone).toBe(ZONE);
+    expect(Array.isArray(body.entries[0]!.symptoms)).toBe(true);
   });
 
   it('refuses a day without a time zone', async () => {
@@ -173,7 +173,6 @@ describe('Diary entries (integration)', () => {
       Cookie: await cookieFor(app, email),
       'X-Clinic-Id': clinics.cedar!,
     };
-    await http().get('/entries').set(headers).expect(403);
     await http().get('/symptoms').set(headers).expect(403);
     await http()
       .get(`/diary/days/${DAY}`)

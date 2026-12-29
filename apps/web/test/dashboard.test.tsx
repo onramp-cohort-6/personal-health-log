@@ -29,7 +29,7 @@ describe('DashboardPage', () => {
   });
 
   it.each<[Role, string]>([
-    ['PATIENT', `/clinics/${cedar.id}`],
+    ['PATIENT', `/clinics/${cedar.id}/diary`],
     ['DOCTOR', `/clinics/${cedar.id}/patients`],
     ['ADMIN', `/clinics/${cedar.id}/members`],
   ])('sends a %s with one clinic straight there', async (role, home) => {
@@ -44,7 +44,9 @@ describe('DashboardPage', () => {
       membershipAt(harbour, 'PATIENT'),
     );
     await waitFor(() =>
-      expect(router.replace).toHaveBeenCalledWith(`/clinics/${harbour.id}`),
+      expect(router.replace).toHaveBeenCalledWith(
+        `/clinics/${harbour.id}/diary`,
+      ),
     );
   });
 
@@ -64,7 +66,7 @@ describe('DashboardPage', () => {
     expect(links).toEqual([
       ['My patients', `/clinics/${cedar.id}/patients`],
       ['Members', `/clinics/${cedar.id}/members`],
-      ['My dashboard', `/clinics/${harbour.id}`],
+      ['My diary', `/clinics/${harbour.id}/diary`],
     ]);
     expect(router.replace).not.toHaveBeenCalled();
   });
