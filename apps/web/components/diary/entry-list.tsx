@@ -12,77 +12,95 @@ import {
 
 interface Props {
   entries: EntryResponse[];
+  heading?: string;
+  emptyDescription?: string;
   onEdit: (entry: EntryResponse) => void;
   onDelete: (entry: EntryResponse) => void;
 }
 
 /** The day's entries, newest first. */
-export function EntryList({ entries, onEdit, onDelete }: Props) {
+export function EntryList({
+  entries,
+  heading,
+  emptyDescription = 'Add a mood, a note or a symptom above.',
+  onEdit,
+  onDelete,
+}: Props) {
   if (entries.length === 0) {
     return (
-      <Empty className="border border-gray-300 bg-white">
-        <EmptyHeader>
-          <EmptyTitle>No entries on this day</EmptyTitle>
-          <EmptyDescription>
-            Add a mood, a note or a symptom above.
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
+      <div className="space-y-2">
+        {heading && (
+          <h3 className="text-base font-semibold text-gray-900">{heading}</h3>
+        )}
+        <Empty className="border border-gray-300 bg-white">
+          <EmptyHeader>
+            <EmptyTitle>No entries on this day</EmptyTitle>
+            <EmptyDescription>{emptyDescription}</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      </div>
     );
   }
 
   return (
-    <ul className="divide-y divide-gray-300 rounded-2xl border border-gray-300 bg-white">
-      {entries.map((entry) => {
-        const mood = MOODS.find((item) => item.score === entry.mood);
-        const time = formatEntryTime(
-          entry.occurredAt,
-          entry.localDate,
-          entry.timeZone,
-        );
-        return (
-          <li key={entry.id} className="space-y-2 px-4 py-3">
-            <div className="flex items-start justify-between gap-3">
-              <p className="text-xs text-gray-600">{time}</p>
-              <div className="flex gap-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-label={`Edit entry at ${time}`}
-                  onClick={() => onEdit(entry)}
-                >
-                  Edit
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-label={`Delete entry at ${time}`}
-                  onClick={() => onDelete(entry)}
-                >
-                  Delete
-                </Button>
+    <div className="space-y-2">
+      {heading && (
+        <h3 className="text-base font-semibold text-gray-900">{heading}</h3>
+      )}
+      <ul className="divide-y divide-gray-300 rounded-2xl border border-gray-300 bg-white">
+        {entries.map((entry) => {
+          const mood = MOODS.find((item) => item.score === entry.mood);
+          const time = formatEntryTime(
+            entry.occurredAt,
+            entry.localDate,
+            entry.timeZone,
+          );
+          return (
+            <li key={entry.id} className="space-y-2 px-4 py-3">
+              <div className="flex items-start justify-between gap-3">
+                <p className="text-xs text-gray-600">{time}</p>
+                <div className="flex gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Edit entry at ${time}`}
+                    onClick={() => onEdit(entry)}
+                  >
+                    Edit
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Delete entry at ${time}`}
+                    onClick={() => onDelete(entry)}
+                  >
+                    Delete
+                  </Button>
+                </div>
               </div>
-            </div>
-            {mood && (
-              <p className="text-sm font-medium text-gray-900">{mood.label}</p>
-            )}
-            {entry.note && (
-              <p className="text-sm text-gray-900">{entry.note}</p>
-            )}
-            {entry.symptoms.length > 0 && (
-              <div className="flex flex-wrap gap-1">
-                {entry.symptoms.map((symptom) => (
-                  <Badge key={symptom.symptomId} variant="secondary">
-                    {symptom.name} {symptom.severity}/5
-                  </Badge>
-                ))}
-              </div>
-            )}
-          </li>
-        );
-      })}
-    </ul>
+              {mood && (
+                <p className="text-sm font-medium text-gray-900">
+                  {mood.label}
+                </p>
+              )}
+              {entry.note && (
+                <p className="text-sm text-gray-900">{entry.note}</p>
+              )}
+              {entry.symptoms.length > 0 && (
+                <div className="flex flex-wrap gap-1">
+                  {entry.symptoms.map((symptom) => (
+                    <Badge key={symptom.symptomId} variant="secondary">
+                      {symptom.name} {symptom.severity}/5
+                    </Badge>
+                  ))}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }

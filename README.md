@@ -186,7 +186,7 @@ Run `npm run setup` again first; it fixes most problems.
 
 ## Not built yet
 
-- **Diary screens:** the day, calendar and search pages. The API can already add, edit and delete entries.
+- **Diary search:** finding past entries by a word, a symptom or a mood. The Day and Calendar views are built.
 - **Reports:** building a report from the diary, sharing it with a doctor, and the doctor's view of it.
 - **Members:** changing roles, and removing or restoring people. Admins can invite people and assign doctors.
 - **Membership and assignment rules:** those marked **(not enforced yet)** in [`docs/schema.md`](docs/schema.md).

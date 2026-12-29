@@ -34,11 +34,18 @@ export async function updateEntry(
   await afterSave(() => apiPut(`/entries/${id}`, body, clinicId), reloadDay);
 }
 
-/** Deletes an entry, then reloads the day. */
+/** Deletes an entry, then reloads the day and, on the calendar, the counts. */
 export async function deleteEntry(
   clinicId: string,
   id: string,
   reloadDay: () => Promise<unknown>,
+  reloadCounts?: () => Promise<unknown>,
 ) {
-  await afterSave(() => apiDelete(`/entries/${id}`, clinicId), reloadDay);
+  await afterSave(
+    () => apiDelete(`/entries/${id}`, clinicId),
+    async () => {
+      await reloadDay();
+      if (reloadCounts) await reloadCounts();
+    },
+  );
 }

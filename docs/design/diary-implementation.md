@@ -470,6 +470,8 @@ Done when: `GET /diary/calendar` returns the number of entries on each day of a 
 
 ## PR 12b. Calendar view
 
+Status: done
+
 Done when: a month shows its entry counts, and a chosen day shows its summary and its entries, which can be edited there.
 
 In `apps/web/`:
