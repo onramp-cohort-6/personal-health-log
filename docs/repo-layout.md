@@ -27,7 +27,7 @@ personal-health-log/
 │   │   │   ├── sleep/                   # POST, PUT and DELETE /sleep: the patient's own sleep
 │   │   │   ├── medications/             # POST, PUT, DELETE /medications and POST .../stop
 │   │   │   ├── doses/                   # Record, correct and undo doses
-│   │   │   ├── diary/                   # GET /diary/days/:date: one diary day
+│   │   │   ├── diary/                   # GET /diary/days/:date and GET /diary/calendar
 │   │   │   ├── patients/                # GET /patients: a doctor's assigned patients
 │   │   │   ├── database/
 │   │   │   │   ├── prisma.service.ts    # The plain Prisma client: users, sessions, pre-clinic lookups
@@ -98,7 +98,7 @@ personal-health-log/
 │   │   └── prisma.config.ts             # Prisma 7 config: schema and migration paths, seed command,
 │   │                                    # database URL
 │   ├── contracts/                       # @repo/contracts: Zod schemas for every request and response
-│   │   ├── src/                         # One folder per resource: auth, clinics, entries, invitations,
+│   │   ├── src/                         # One folder per resource: auth, clinics, diary, entries, invitations,
 │   │   │                                # doses, medications, members, patients, sleep, users, health
 │   │   └── test/                        # What the request schemas accept and refuse
 │   ├── time/                            # @repo/time: local date, time and zone conversion for the diary
