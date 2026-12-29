@@ -1,12 +1,20 @@
-import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Role } from '@repo/contracts';
 import { diaryToday, previousDay } from '@repo/time';
 import ClinicDiaryPage from '../app/(authenticated)/clinics/[clinicId]/diary/page';
-import { cedar, diaryDay, entry, harbour, membershipAt } from './fixtures';
+import {
+  cedar,
+  diaryDay,
+  entry,
+  harbour,
+  headache,
+  membershipAt,
+} from './fixtures';
 import { apiError, pending, renderPage } from './render';
 
-const today = () => diaryToday('UTC');
+const zone = 'UTC';
+const today = () => diaryToday(zone);
 
 function renderDiary(
   roles: Role[],
@@ -14,10 +22,14 @@ function renderDiary(
     clinic = cedar,
     date,
     day,
+    symptoms = { symptoms: [headache] },
+    save,
   }: {
     clinic?: typeof cedar;
     date?: string;
     day?: object;
+    symptoms?: object;
+    save?: object | ((request: { body: unknown }) => unknown);
   } = {},
 ) {
   const shown = date ?? today();
@@ -28,12 +40,20 @@ function renderDiary(
     api: {
       'GET /clinics': { memberships: [membershipAt(cedar, ...roles)] },
       ...(day && { [`GET /diary/days/${shown}`]: day }),
+      ...(symptoms && roles.includes('PATIENT') && clinic === cedar
+        ? { 'GET /symptoms': symptoms }
+        : {}),
+      ...(save && { 'POST /entries': save }),
     },
   });
 }
 
 const skeleton = (container: HTMLElement) =>
   container.querySelector('[data-slot="skeleton"]');
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('ClinicDiaryPage', () => {
   it('shows a placeholder until the day arrives', async () => {
@@ -42,6 +62,7 @@ describe('ClinicDiaryPage', () => {
       api: {
         'GET /clinics': { memberships: [membershipAt(cedar, 'PATIENT')] },
         [`GET /diary/days/${today()}`]: pending,
+        'GET /symptoms': pending,
       },
     });
 
@@ -110,5 +131,133 @@ describe('ClinicDiaryPage', () => {
     expect(
       await screen.findByRole('heading', { name: /don't have access/i }),
     ).toBeVisible();
+  });
+
+  it('adds an entry and keeps the form until it saves', async () => {
+    const saved = {
+      ...entry('Bad headache'),
+      localDate: today(),
+      mood: 2,
+      symptoms: [{ symptomId: headache.id, name: 'Headache', severity: 4 }],
+    };
+    let listed = diaryDay(today());
+    const { user, requests } = renderDiary(['PATIENT'], {
+      day: () => listed,
+      save: () => {
+        listed = diaryDay(today(), [saved]);
+        return saved;
+      },
+    });
+
+    expect(await screen.findByText('No entries on this day')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Save entry' })).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: 'Low' }));
+    await user.type(screen.getByLabelText('Note'), 'Bad headache');
+    await user.click(screen.getByRole('button', { name: 'Headache' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Headache severity 4' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Save entry' }));
+
+    expect(await screen.findByText('Bad headache')).toBeVisible();
+    expect(screen.getByLabelText('Note')).toHaveValue('');
+    const post = requests.find((request) => request.method === 'POST');
+    expect(post).toMatchObject({
+      path: '/entries',
+      clinicId: cedar.id,
+      body: {
+        localDate: today(),
+        timeZone: zone,
+        mood: 2,
+        note: 'Bad headache',
+        symptoms: [{ symptomId: headache.id, severity: 4 }],
+      },
+    });
+  });
+
+  it('saves at 04:02 under the new day, from a page opened before 4 am', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-28T03:50:00.000Z'));
+    const opened = diaryToday(zone);
+    expect(opened).toBe('2026-12-27');
+
+    const saved = {
+      ...entry('Morning'),
+      localDate: '2026-12-28',
+      occurredAt: '2026-12-28T04:02:00.000Z',
+    };
+    const { user, requests, router } = renderPage(<ClinicDiaryPage />, {
+      params: { clinicId: cedar.id },
+      pathname: `/clinics/${cedar.id}/diary`,
+      api: {
+        'GET /clinics': { memberships: [membershipAt(cedar, 'PATIENT')] },
+        'GET /diary/days/2026-12-27': diaryDay('2026-12-27'),
+        'GET /diary/days/2026-12-28': diaryDay('2026-12-28', [saved]),
+        'GET /symptoms': { symptoms: [headache] },
+        'POST /entries': saved,
+      },
+    });
+
+    expect(await screen.findByText('Today')).toBeVisible();
+    await user.type(screen.getByLabelText('Note'), 'Morning');
+    vi.setSystemTime(new Date('2026-12-28T04:02:00.000Z'));
+    await user.click(screen.getByRole('button', { name: 'Save entry' }));
+
+    await waitFor(() =>
+      expect(
+        requests.find((request) => request.method === 'POST')?.body,
+      ).toEqual(
+        expect.objectContaining({
+          localDate: '2026-12-28',
+          time: '04:02',
+          note: 'Morning',
+        }),
+      ),
+    );
+    expect(router.push).toHaveBeenCalledWith(`/clinics/${cedar.id}/diary`);
+  });
+
+  it('keeps the text when the save fails', async () => {
+    const { user } = renderDiary(['PATIENT'], {
+      day: diaryDay(today()),
+      save: apiError(400, 'Add a mood, a note or a symptom.'),
+    });
+
+    await screen.findByLabelText('Note');
+    await user.type(screen.getByLabelText('Note'), 'Still here');
+    await user.click(screen.getByRole('button', { name: 'Save entry' }));
+
+    expect(
+      await screen.findByText('Add a mood, a note or a symptom.'),
+    ).toBeVisible();
+    expect(screen.getByLabelText('Note')).toHaveValue('Still here');
+  });
+
+  it('keeps the text and reloads the day when no answer arrives', async () => {
+    let loads = 0;
+    const { user, requests } = renderDiary(['PATIENT'], {
+      day: () => {
+        loads += 1;
+        return diaryDay(today());
+      },
+      save: () => {
+        throw new TypeError('Failed to fetch');
+      },
+    });
+
+    await screen.findByLabelText('Note');
+    await user.type(screen.getByLabelText('Note'), 'Maybe saved');
+    await user.click(screen.getByRole('button', { name: 'Save entry' }));
+
+    expect(
+      await screen.findByText('No answer arrived. The save may have worked.'),
+    ).toBeVisible();
+    expect(screen.getByLabelText('Note')).toHaveValue('Maybe saved');
+    await waitFor(() => expect(loads).toBeGreaterThan(1));
+    expect(
+      requests.filter((request) => request.path.startsWith('/diary/days/'))
+        .length,
+    ).toBeGreaterThan(1);
   });
 });

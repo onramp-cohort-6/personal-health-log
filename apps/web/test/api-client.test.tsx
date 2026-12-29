@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apiDelete, apiPost, fetcher } from '@/lib/api';
+import { apiDelete, apiPost, apiPut, fetcher } from '@/lib/api';
 import { apiError, renderPage } from './render';
 
 // An empty page: these tests need only the fake API that comes with it
@@ -34,11 +34,33 @@ describe('API client', () => {
     });
   });
 
+  it('sends a PUT with the clinic', async () => {
+    const { requests } = fakeApi({ 'PUT /entries/1': { id: '1' } });
+    await apiPut('/entries/1', { note: 'Updated' }, 'clinic-1');
+    expect(requests).toMatchObject([
+      { method: 'PUT', clinicId: 'clinic-1', body: { note: 'Updated' } },
+    ]);
+  });
+
   it('hides a server error behind a message for the patient', async () => {
     fakeApi({ 'GET /entries': apiError(500, 'Internal server error') });
     await expect(fetcher('/entries', 'clinic-1')).rejects.toMatchObject({
       status: 500,
       message: 'Something went wrong. Please try again.',
+    });
+  });
+
+  it('says a save may have worked when no answer arrives', async () => {
+    renderPage(<p />, {
+      api: {
+        'POST /entries': () => {
+          throw new TypeError('Failed to fetch');
+        },
+      },
+    });
+    await expect(apiPost('/entries', {}, 'clinic-1')).rejects.toMatchObject({
+      status: 0,
+      message: 'No answer arrived. The save may have worked.',
     });
   });
 });

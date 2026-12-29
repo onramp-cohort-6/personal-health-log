@@ -5,6 +5,7 @@ import type {
   MemberResponse,
   MembershipResponse,
   Role,
+  SymptomResponse,
   UserResponse,
 } from '@repo/contracts';
 
@@ -47,6 +48,12 @@ export const entry = (note: string): EntryResponse => ({
   createdAt: '2026-09-06T10:30:00.000Z',
   updatedAt: '2026-09-06T10:30:00.000Z',
 });
+
+export const headache: SymptomResponse = {
+  id: '44444444-4444-4444-8444-444444444444',
+  name: 'Headache',
+  library: true,
+};
 
 export const diaryDay = (
   date: string,

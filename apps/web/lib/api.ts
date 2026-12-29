@@ -29,12 +29,22 @@ async function request<T>(
   if (data !== undefined) headers['Content-Type'] = 'application/json';
   if (clinicId) headers[CLINIC_HEADER] = clinicId;
 
-  const res = await fetch(`${API_URL}${endpoint}`, {
-    method,
-    headers,
-    credentials: 'include',
-    body: data === undefined ? undefined : JSON.stringify(data),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${endpoint}`, {
+      method,
+      headers,
+      credentials: 'include',
+      body: data === undefined ? undefined : JSON.stringify(data),
+    });
+  } catch {
+    throw new ApiError(
+      0,
+      method === 'GET'
+        ? 'Something went wrong. Please try again.'
+        : 'No answer arrived. The save may have worked.',
+    );
+  }
 
   if (!res.ok) {
     if (res.status >= 500) {
@@ -68,6 +78,12 @@ export const apiPatch = <T>(
   data?: unknown,
   clinicId?: string,
 ) => request<T>('PATCH', endpoint, { data, clinicId });
+
+export const apiPut = <T>(
+  endpoint: string,
+  data?: unknown,
+  clinicId?: string,
+) => request<T>('PUT', endpoint, { data, clinicId });
 
 export const apiDelete = (endpoint: string, clinicId?: string) =>
   request<void>('DELETE', endpoint, { clinicId });
