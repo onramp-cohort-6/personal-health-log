@@ -1,6 +1,21 @@
-import { Inject, Injectable } from '@nestjs/common';
-import type { SymptomListResponse } from '@repo/contracts';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import type { EntrySymptomRequest, SymptomListResponse } from '@repo/contracts';
+import { requireScope } from '@repo/db';
+import { escapeLike } from '../common';
 import { SCOPED_DB, type ScopedClient } from '../database/scoped-db';
+
+const GONE = 'This no longer exists. Reload the page.';
+
+export interface ResolvedSymptom {
+  id: string;
+  name: string;
+  severity: number;
+}
 
 @Injectable()
 export class SymptomsService {
@@ -20,5 +35,81 @@ export class SymptomsService {
         library: row.clinicId === null,
       })),
     };
+  }
+
+  /** Turns chips and typed names into symptom IDs the patient may use. */
+  async resolve(
+    items: EntrySymptomRequest[],
+    db: ScopedClient = this.db,
+  ): Promise<ResolvedSymptom[]> {
+    const resolved: ResolvedSymptom[] = [];
+    for (const item of items) {
+      resolved.push(
+        'symptomId' in item
+          ? await this.byId(db, item.symptomId, item.severity)
+          : await this.byName(db, item.name, item.severity),
+      );
+    }
+    const seen = new Set<string>();
+    for (const symptom of resolved) {
+      if (seen.has(symptom.id)) {
+        throw new BadRequestException(`You added ${symptom.name} twice.`);
+      }
+      seen.add(symptom.id);
+    }
+    return resolved;
+  }
+
+  /** Deletes the patient's own names that no entry uses any more. */
+  async dropUnused(ids: string[]): Promise<void> {
+    const { membershipId } = requireScope();
+    for (const id of new Set(ids)) {
+      const used = await this.db.entrySymptom.count({
+        where: { symptomId: id },
+      });
+      if (used > 0) continue;
+      await this.db.symptom.deleteMany({
+        where: { id, patientId: membershipId },
+      });
+    }
+  }
+
+  private async byId(
+    db: ScopedClient,
+    id: string,
+    severity: number,
+  ): Promise<ResolvedSymptom> {
+    const row = await db.symptom.findFirst({
+      where: { id },
+      select: { id: true, name: true },
+    });
+    if (!row) throw new NotFoundException(GONE);
+    return { ...row, severity };
+  }
+
+  private async byName(
+    db: ScopedClient,
+    name: string,
+    severity: number,
+  ): Promise<ResolvedSymptom> {
+    const match = { equals: escapeLike(name), mode: 'insensitive' as const };
+    const library = await db.symptom.findFirst({
+      where: { clinicId: null, name: match },
+      select: { id: true, name: true },
+    });
+    if (library) return { ...library, severity };
+
+    const own = await db.symptom.findFirst({
+      where: { name: match, patientId: requireScope().membershipId },
+      select: { id: true, name: true },
+    });
+    if (own) return { ...own, severity };
+
+    const { clinicId, membershipId } = requireScope();
+    const created = await db.symptom.create({
+      data: { name, clinicId, patientId: membershipId },
+      select: { id: true, name: true },
+    });
+    return { ...created, severity };
   }
 }

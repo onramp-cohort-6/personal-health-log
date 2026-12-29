@@ -110,6 +110,8 @@ Elsewhere:
 
 ## PR 3b. Add, edit and delete entries
 
+Status: done
+
 Goal: add, edit and delete entries over HTTP. Depends on PR 3a.
 
 Done when: entries can be added, edited, deleted and read by day over HTTP, by their patient only.

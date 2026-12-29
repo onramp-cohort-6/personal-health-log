@@ -26,6 +26,9 @@ Every route of the API (`apps/api`, <http://localhost:3001> in development). Upd
 | [`GET /diary/days/:date`](#get-diarydaysdate) | `PATIENT` |
 | [`GET /symptoms`](#get-symptoms) | `PATIENT` |
 | [`GET /entries`](#get-entries) | `PATIENT` |
+| [`POST /entries`](#post-entries) | `PATIENT` |
+| [`PUT /entries/:id`](#put-entriesid) | `PATIENT` |
+| [`DELETE /entries/:id`](#delete-entriesid) | `PATIENT` |
 
 ## Rules for every route
 
@@ -360,6 +363,33 @@ Each entry has `id`, `patientId`, `occurredAt`, `localDate`, `timeZone`, `mood`,
 `note` is `null` when the patient logged only a mood or symptoms.
 
 Newest first, without pages.
+
+### `POST /entries`
+
+*Clinic, `PATIENT`.* Adds an entry. Send the diary day, the clock time and the time zone.
+
+```json
+{
+  "localDate": "2026-12-20",
+  "time": "13:00",
+  "timeZone": "Asia/Beirut",
+  "mood": 2,
+  "note": "Headache after lunch",
+  "symptoms": [{ "symptomId": "a11e…", "severity": 4 }]
+}
+```
+
+A typed name is `{ "name": "Tingling hands", "severity": 2 }`. **201** the saved entry.
+
+**400** no mood, note or symptom; a future time; the same symptom twice. **404** another patient's symptom.
+
+### `PUT /entries/:id`
+
+*Clinic, `PATIENT`.* Replaces the entry. Send `time`, `mood`, `note` and `symptoms`. The date and zone stay as saved. **200** the saved entry. **404** unknown or another patient's.
+
+### `DELETE /entries/:id`
+
+*Clinic, `PATIENT`.* Deletes the entry and its symptoms. **204**. **404** as above.
 
 ## Adding a route
 

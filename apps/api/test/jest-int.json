@@ -9,5 +9,8 @@
   "maxWorkers": 1,
   "transform": {
     "^.+\\.(t|j)s$": "ts-jest"
-  }
+  },
+  "transformIgnorePatterns": [
+    "node_modules/(?!(temporal-polyfill|temporal-utils|temporal-spec)/)"
+  ]
 }
