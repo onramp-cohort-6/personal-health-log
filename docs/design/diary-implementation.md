@@ -312,6 +312,8 @@ Docs: `~ docs/api.md`, `~ README.md`, `~ docs/repo-layout.md`, `~ apps/api/READM
 
 ## PR 8b. Sleep on the day
 
+Status: done
+
 Done when: several sleep periods a day can be added, edited and deleted on the day view, and overlaps are refused.
 
 In `apps/web/`:

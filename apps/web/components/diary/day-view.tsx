@@ -4,15 +4,19 @@ import { useState } from 'react';
 import type {
   DiaryDayResponse,
   EntryResponse,
+  SleepResponse,
   SymptomResponse,
 } from '@repo/contracts';
 import { deleteEntry } from '@/hooks/use-entries';
+import { deleteSleep } from '@/hooks/use-sleep';
 import { toastError } from '@/lib/toast-error';
 import { DateNavigator } from '@/components/diary/date-navigator';
 import { ConfirmDialog } from '@/components/diary/confirm-dialog';
 import { EntryForm } from '@/components/diary/entry-form';
 import { EntryList } from '@/components/diary/entry-list';
 import { EntryPanel } from '@/components/diary/entry-panel';
+import { SleepCard } from '@/components/diary/sleep-card';
+import { SleepDialog } from '@/components/diary/sleep-dialog';
 
 interface Props {
   clinicId: string;
@@ -24,7 +28,7 @@ interface Props {
   onSaved: (savedDate: string) => void;
 }
 
-/** The day's cards, in the order of the design. Sleep and medications come later. */
+/** The day's cards, in the order of the design. Medications come later. */
 export function DayView({
   clinicId,
   date,
@@ -37,13 +41,23 @@ export function DayView({
   const [editing, setEditing] = useState<EntryResponse | null>(null);
   const [deleting, setDeleting] = useState<EntryResponse | null>(null);
   const [removing, setRemoving] = useState(false);
+  const [sleepOpen, setSleepOpen] = useState(false);
+  const [editingSleep, setEditingSleep] = useState<SleepResponse | null>(null);
+  const [deletingSleep, setDeletingSleep] = useState<SleepResponse | null>(
+    null,
+  );
 
   const confirmDelete = async () => {
-    if (!deleting || removing) return;
+    if (removing || (!deleting && !deletingSleep)) return;
     setRemoving(true);
     try {
-      await deleteEntry(clinicId, deleting.id, reloadDay);
-      setDeleting(null);
+      if (deleting) {
+        await deleteEntry(clinicId, deleting.id, reloadDay);
+        setDeleting(null);
+      } else if (deletingSleep) {
+        await deleteSleep(clinicId, deletingSleep.id, reloadDay);
+        setDeletingSleep(null);
+      }
     } catch (error) {
       toastError(error);
     } finally {
@@ -62,6 +76,30 @@ export function DayView({
         onSaved={onSaved}
         reloadDay={reloadDay}
       />
+      <SleepCard
+        periods={day.sleep}
+        onAdd={() => {
+          setEditingSleep(null);
+          setSleepOpen(true);
+        }}
+        onEdit={(period) => {
+          setEditingSleep(period);
+          setSleepOpen(true);
+        }}
+        onDelete={setDeletingSleep}
+      />
+      <SleepDialog
+        clinicId={clinicId}
+        date={date}
+        today={today}
+        open={sleepOpen}
+        period={editingSleep}
+        reloadDay={reloadDay}
+        onOpenChange={(open) => {
+          setSleepOpen(open);
+          if (!open) setEditingSleep(null);
+        }}
+      />
       <EntryList
         entries={day.entries}
         onEdit={setEditing}
@@ -77,14 +115,17 @@ export function DayView({
         }}
       />
       <ConfirmDialog
-        open={deleting !== null}
-        title="Delete this entry?"
+        open={deleting !== null || deletingSleep !== null}
+        title={deletingSleep ? 'Delete this sleep?' : 'Delete this entry?'}
         description="This cannot be undone."
         confirmLabel="Delete"
         confirming={removing}
         onConfirm={confirmDelete}
         onOpenChange={(open) => {
-          if (!open && !removing) setDeleting(null);
+          if (!open && !removing) {
+            setDeleting(null);
+            setDeletingSleep(null);
+          }
         }}
       />
     </div>

@@ -1,6 +1,7 @@
 import type {
   DiaryDayResponse,
   EntryResponse,
+  SleepResponse,
   InvitationResponse,
   MemberResponse,
   MembershipResponse,
@@ -55,10 +56,23 @@ export const headache: SymptomResponse = {
   library: true,
 };
 
+export const sleep = (over: Partial<SleepResponse> = {}): SleepResponse => ({
+  id: '55555555-5555-4555-8555-555555555555',
+  patientId: membershipAt(cedar, 'PATIENT').id,
+  bedAt: '2026-09-05T20:30:00.000Z',
+  wokeAt: '2026-09-06T04:00:00.000Z',
+  localDate: '2026-09-06',
+  timeZone: 'Asia/Beirut',
+  createdAt: '2026-09-06T04:00:00.000Z',
+  updatedAt: '2026-09-06T04:00:00.000Z',
+  ...over,
+});
+
 export const diaryDay = (
   date: string,
   entries: EntryResponse[] = [],
-): DiaryDayResponse => ({ date, entries, sleep: [] });
+  periods: SleepResponse[] = [],
+): DiaryDayResponse => ({ date, entries, sleep: periods });
 
 export const member = (
   id: string,

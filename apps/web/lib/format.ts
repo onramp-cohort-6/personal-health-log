@@ -44,6 +44,38 @@ export function formatEntryTime(
   return `${weekday} ${time}`;
 }
 
+/** "40 min", "8 h", or "7 h 30 min" */
+export function formatSleepLength(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  if (hours === 0) return `${mins} min`;
+  if (mins === 0) return `${hours} h`;
+  return `${hours} h ${mins} min`;
+}
+
+const weekday = new Intl.DateTimeFormat('en-GB', {
+  weekday: 'short',
+  timeZone: 'UTC',
+});
+
+function weekdayOf(date: string): string {
+  return weekday.format(new Date(`${date}T12:00:00Z`));
+}
+
+/** "Sat 23:30 to Sun 07:00 · 7 h 30 min", or "Sun 14:00 to 14:40 · 40 min" */
+export function formatSleepSpan(
+  bedDate: string,
+  bedTime: string,
+  wokeDate: string,
+  wokeTime: string,
+  minutes: number,
+): string {
+  const start = `${weekdayOf(bedDate)} ${bedTime}`;
+  const end =
+    bedDate === wokeDate ? wokeTime : `${weekdayOf(wokeDate)} ${wokeTime}`;
+  return `${start} to ${end} · ${formatSleepLength(minutes)}`;
+}
+
 export const ROLE_LABELS: Record<Role, string> = {
   PATIENT: 'Patient',
   DOCTOR: 'Doctor',
