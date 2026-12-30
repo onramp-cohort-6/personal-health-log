@@ -25,6 +25,7 @@ personal-health-log/
 │   │   │   ├── entries/                 # POST, PUT and DELETE /entries: the patient's own entries
 │   │   │   ├── symptoms/                # GET /symptoms: the library and the patient's own names
 │   │   │   ├── sleep/                   # POST, PUT and DELETE /sleep: the patient's own sleep
+│   │   │   ├── medications/             # POST, PUT, DELETE /medications and POST .../stop
 │   │   │   ├── diary/                   # GET /diary/days/:date: one diary day
 │   │   │   ├── patients/                # GET /patients: a doctor's assigned patients
 │   │   │   ├── database/
@@ -97,7 +98,7 @@ personal-health-log/
 │   │                                    # database URL
 │   ├── contracts/                       # @repo/contracts: Zod schemas for every request and response
 │   │   ├── src/                         # One folder per resource: auth, clinics, entries, invitations,
-│   │   │                                # members, patients, users, health
+│   │   │                                # medications, members, patients, sleep, users, health
 │   │   └── test/                        # What the request schemas accept and refuse
 │   ├── time/                            # @repo/time: local date, time and zone conversion for the diary
 │   │   ├── src/                         # The helper: moments, the 4 am diary day, sleep periods, and future times

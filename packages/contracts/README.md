@@ -27,6 +27,7 @@ src/
   clinics/        # per-clinic roles + GET /clinics schemas
   entries/        # /entries schemas
   sleep/          # /sleep schemas
+  medications/    # /medications schemas
   symptoms/       # /symptoms schemas
   diary/          # /diary schemas
   health/         # GET /health schema
