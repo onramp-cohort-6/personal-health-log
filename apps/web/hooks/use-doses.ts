@@ -1,5 +1,9 @@
-import type { DoseDueRequest, DoseWhenNeededRequest } from '@repo/contracts';
-import { ApiError, apiPost, apiPut } from '@/lib/api';
+import type {
+  DoseDueRequest,
+  DoseUpdateRequest,
+  DoseWhenNeededRequest,
+} from '@repo/contracts';
+import { ApiError, apiDelete, apiPost, apiPut } from '@/lib/api';
 
 async function afterSave(
   save: () => Promise<unknown>,
@@ -38,4 +42,23 @@ export async function recordWhenNeededDose(
     () => apiPost(`/medications/${medicationId}/doses`, body, clinicId),
     reloadDay,
   );
+}
+
+/** Corrects a recorded dose, then reloads the day. */
+export async function updateDose(
+  clinicId: string,
+  id: string,
+  body: DoseUpdateRequest,
+  reloadDay: () => Promise<unknown>,
+) {
+  await afterSave(() => apiPut(`/doses/${id}`, body, clinicId), reloadDay);
+}
+
+/** Undoes a recorded dose, then reloads the day. */
+export async function deleteDose(
+  clinicId: string,
+  id: string,
+  reloadDay: () => Promise<unknown>,
+) {
+  await afterSave(() => apiDelete(`/doses/${id}`, clinicId), reloadDay);
 }

@@ -26,20 +26,22 @@ export function takenLabel(
 interface DueProps {
   row: DueDose;
   date: string;
-  today: string;
   busy: boolean;
   onTaken: (row: DueDose) => void;
   onSkipped: (row: DueDose) => void;
+  onEdit: (row: DueDose) => void;
+  onUndo: (row: DueDose) => void;
 }
 
 /** One scheduled time: Not recorded, or the saved answer. */
 export function DueDoseRow({
   row,
   date,
-  today,
   busy,
   onTaken,
   onSkipped,
+  onEdit,
+  onUndo,
 }: DueProps) {
   const label = medicationLabel(row.name, row.dose);
   const status = row.record
@@ -56,29 +58,54 @@ export function DueDoseRow({
         </p>
         <p className="text-sm text-gray-600">{status}</p>
       </div>
-      {date === today && !row.record && (
-        <div className="flex flex-wrap items-center gap-1">
-          <Button
-            type="button"
-            size="sm"
-            disabled={busy}
-            aria-label={`Taken ${label} ${row.scheduledTime}`}
-            onClick={() => onTaken(row)}
-          >
-            Taken
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={busy}
-            aria-label={`Skipped ${label} ${row.scheduledTime}`}
-            onClick={() => onSkipped(row)}
-          >
-            Skipped
-          </Button>
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-1">
+        {row.record ? (
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              aria-label={`Edit ${label} ${row.scheduledTime}`}
+              onClick={() => onEdit(row)}
+            >
+              Edit
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              aria-label={`Undo ${label} ${row.scheduledTime}`}
+              onClick={() => onUndo(row)}
+            >
+              Undo
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button
+              type="button"
+              size="sm"
+              disabled={busy}
+              aria-label={`Taken ${label} ${row.scheduledTime}`}
+              onClick={() => onTaken(row)}
+            >
+              Taken
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              aria-label={`Skipped ${label} ${row.scheduledTime}`}
+              onClick={() => onSkipped(row)}
+            >
+              Skipped
+            </Button>
+          </>
+        )}
+      </div>
     </li>
   );
 }
@@ -86,18 +113,20 @@ export function DueDoseRow({
 interface NeededProps {
   row: WhenNeededDose;
   date: string;
-  today: string;
   busy: boolean;
   onRecord: (row: WhenNeededDose) => void;
+  onEdit: (row: WhenNeededDose, recordId: string) => void;
+  onUndo: (row: WhenNeededDose, recordId: string) => void;
 }
 
 /** One when-needed medication, with each recorded dose. */
 export function WhenNeededRow({
   row,
   date,
-  today,
   busy,
   onRecord,
+  onEdit,
+  onUndo,
 }: NeededProps) {
   const label = medicationLabel(row.name, row.dose);
 
@@ -105,7 +134,7 @@ export function WhenNeededRow({
     <li className="space-y-2 px-3 py-2">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm font-medium text-gray-900">{label}</p>
-        {date === today && row.canRecord && (
+        {row.canRecord && (
           <Button
             type="button"
             size="sm"
@@ -118,9 +147,36 @@ export function WhenNeededRow({
         )}
       </div>
       {row.records.map((record) => (
-        <p key={record.id} className="pl-1 text-sm text-gray-600">
-          Taken at {takenLabel(record.takenAt, date, record.timeZone)}
-        </p>
+        <div
+          key={record.id}
+          className="flex items-center justify-between gap-3 pl-1"
+        >
+          <p className="text-sm text-gray-600">
+            Taken at {takenLabel(record.takenAt, date, record.timeZone)}
+          </p>
+          <div className="flex gap-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              aria-label={`Edit ${label} dose`}
+              onClick={() => onEdit(row, record.id)}
+            >
+              Edit
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              aria-label={`Undo ${label} dose`}
+              onClick={() => onUndo(row, record.id)}
+            >
+              Undo
+            </Button>
+          </div>
+        </div>
       ))}
     </li>
   );

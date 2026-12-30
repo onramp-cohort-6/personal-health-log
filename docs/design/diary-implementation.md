@@ -432,6 +432,8 @@ In `apps/web/`:
 
 ## PR 11b. Correct doses and past days
 
+Status: done
+
 Done when: a recorded dose can be edited or undone, a past day asks for the time, and a dose ticked more than 4 hours early asks whether it was last night's.
 
 In `apps/web/`:
