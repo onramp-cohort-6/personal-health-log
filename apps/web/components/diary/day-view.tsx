@@ -15,6 +15,7 @@ import { ConfirmDialog } from '@/components/diary/confirm-dialog';
 import { EntryForm } from '@/components/diary/entry-form';
 import { EntryList } from '@/components/diary/entry-list';
 import { EntryPanel } from '@/components/diary/entry-panel';
+import { MedicationsCard } from '@/components/diary/medications-card';
 import { SleepCard } from '@/components/diary/sleep-card';
 import { SleepDialog } from '@/components/diary/sleep-dialog';
 
@@ -28,7 +29,7 @@ interface Props {
   onSaved: (savedDate: string) => void;
 }
 
-/** The day's cards, in the order of the design. Medications come later. */
+/** The day's cards, in the order of the design. */
 export function DayView({
   clinicId,
   date,
@@ -99,6 +100,13 @@ export function DayView({
           setSleepOpen(open);
           if (!open) setEditingSleep(null);
         }}
+      />
+      <MedicationsCard
+        clinicId={clinicId}
+        date={date}
+        today={today}
+        day={day}
+        reloadDay={reloadDay}
       />
       <EntryList
         entries={day.entries}

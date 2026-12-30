@@ -52,9 +52,10 @@ personal-health-log/
 │       │   └── layout.tsx               # Root layout: font, SWR provider, toasts
 │       ├── components/                  # Side menu, header, dialogs; ui/ holds shadcn components (do not hand-edit)
 │       │   └── diary/                   # Day view: navigator, entry form, moods, symptoms, sleep,
-│       │                                # entry list, edit panel, and a confirmation before deleting
+│       │                                # medications, doses, entry list, edit panel, and a confirmation
 │       ├── hooks/                       # SWR hooks, one per resource (auth, clinics, entries, sleep,
-│       │                                # diary day, symptoms, invitations, members, patients), and use-active-clinic
+│       │                                # doses, diary day, symptoms, invitations, members,
+│       │                                # patients), and use-active-clinic
 │       ├── lib/
 │       │   ├── api.ts                   # fetch wrapper: sends the session cookie, turns errors into ApiError
 │       │   ├── navigation.ts            # The links of the side menu, by role

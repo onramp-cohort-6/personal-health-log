@@ -1,5 +1,6 @@
 import type {
   DiaryDayResponse,
+  DueDose,
   EntryResponse,
   SleepResponse,
   InvitationResponse,
@@ -8,6 +9,7 @@ import type {
   Role,
   SymptomResponse,
   UserResponse,
+  WhenNeededDose,
 } from '@repo/contracts';
 
 /** The signed-in user. Their roles come from their memberships. */
@@ -68,16 +70,64 @@ export const sleep = (over: Partial<SleepResponse> = {}): SleepResponse => ({
   ...over,
 });
 
+export const medicationCurrent = (
+  over: Partial<NonNullable<DueDose['current']>> = {},
+): NonNullable<DueDose['current']> => ({
+  id: '77777777-7777-4777-8777-777777777777',
+  name: 'Propranolol',
+  dose: '50 mg',
+  times: ['08:00', '20:00'],
+  reason: null,
+  updatedAt: '2026-12-10T06:00:00.000Z',
+  ...over,
+});
+
+export const dueDose = (over: Partial<DueDose> = {}): DueDose => ({
+  medicationId: '77777777-7777-4777-8777-777777777777',
+  name: 'Propranolol',
+  dose: '50 mg',
+  reason: null,
+  scheduledTime: '08:00',
+  record: null,
+  replacedBy: null,
+  current: medicationCurrent(),
+  canDelete: true,
+  ...over,
+});
+
+export const whenNeededDose = (
+  over: Partial<WhenNeededDose> = {},
+): WhenNeededDose => ({
+  medicationId: '88888888-8888-4888-8888-888888888888',
+  name: 'Ibuprofen',
+  dose: '200 mg',
+  reason: 'headache',
+  canRecord: true,
+  records: [],
+  replacedBy: null,
+  current: medicationCurrent({
+    id: '88888888-8888-4888-8888-888888888888',
+    name: 'Ibuprofen',
+    dose: '200 mg',
+    times: [],
+    reason: 'headache',
+  }),
+  canDelete: true,
+  ...over,
+});
+
 export const diaryDay = (
   date: string,
   entries: EntryResponse[] = [],
   periods: SleepResponse[] = [],
+  due: DueDose[] = [],
+  whenNeeded: WhenNeededDose[] = [],
 ): DiaryDayResponse => ({
   date,
   entries,
   sleep: periods,
-  due: [],
-  whenNeeded: [],
+  due,
+  whenNeeded,
 });
 
 export const member = (

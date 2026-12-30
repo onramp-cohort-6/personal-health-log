@@ -20,9 +20,9 @@ The design says what we build and why. This says in what order, and in which fil
 flowchart TB
     p1["1. Web test setup"] --> p5a["5a. Base UI"] --> p5b["5b. Shared layout"] --> p6a["6a. Read a diary day"]
     p2["2. Time helper"] --> p3a["3a. Read entries"] --> p3b["3b. Add, edit and delete entries"] --> p6a
-    p6a --> p6b["6b. Add an entry"] --> p7a["7a. Edit and delete entries"] --> p7b["7b. Remove the dashboard"] --> p8a["8a. Sleep API"] --> p8b["8b. Sleep on the day"] --> p11["11. Medications screen"]
-    p3b --> p9a["9a. Medications API"] --> p9b["9b. Medications API tests"] --> p10a["10a. Due doses on a day"] --> p10b["10b. Record, correct and undo doses"] --> p11
-    p11 --> p12["12. Calendar"] --> p13["13. Search"]
+    p6a --> p6b["6b. Add an entry"] --> p7a["7a. Edit and delete entries"] --> p7b["7b. Remove the dashboard"] --> p8a["8a. Sleep API"] --> p8b["8b. Sleep on the day"] --> p11a["11a. Record doses on today"]
+    p3b --> p9a["9a. Medications API"] --> p9b["9b. Medications API tests"] --> p10a["10a. Due doses on a day"] --> p10b["10b. Record, correct and undo doses"] --> p11a
+    p11a --> p11b["11b. Correct doses and past days"] --> p11c["11c. Add, edit, stop and delete"] --> p12["12. Calendar"] --> p13["13. Search"]
     p4["4. Demo data"]
 ```
 
@@ -414,21 +414,46 @@ In `apps/api/`:
 
 Docs: `~ docs/api.md`, `~ README.md`, `~ docs/repo-layout.md`, `~ apps/api/README.md`, `~ packages/contracts/README.md`
 
-## PR 11. Medications on the Day view
+## PR 11a. Record doses on today
+
+Status: done
+
+Goal: the Day view shows medications and records today's doses. Correcting a dose, recording on a past day, and adding or stopping a medication wait for later, because one PR for all of that is over 1,000 lines.
+
+Done when: a patient sees due and when-needed doses, and can mark today's due doses Taken or Skipped and record a when-needed dose.
+
+In `apps/web/`:
+- `+ hooks/use-doses.ts`: records a due or when-needed dose. When no answer arrives, it reloads the day. A dose taken "now" uses the clock at the moment of saving, so after 4 am a when-needed dose goes under the new day and a scheduled one keeps its own
+- `+ components/diary/medications-card.tsx`: "Due this day" and "When needed"
+- `+ components/diary/dose-row.tsx`: Taken and Skipped on today. A past day shows the list without recording buttons
+- `~ components/diary/day-view.tsx`: show the card
+- `~ test/fixtures.ts`, `+ test/medications-card.test.tsx`: the behaviour above
+- `~ docs/repo-layout.md` (root): the new hook and the card
+
+## PR 11b. Correct doses and past days
+
+Done when: a recorded dose can be edited or undone, a past day asks for the time, and a dose ticked more than 4 hours early asks whether it was last night's.
+
+In `apps/web/`:
+- `~ hooks/use-doses.ts`: correct and undo
+- `~ components/diary/dose-row.tsx`: Edit and Undo once recorded. Undo asks first when `replacedBy` is set
+- `+ components/diary/dose-dialog.tsx`: asks for the time on a past day, and corrects a recorded dose: its time, or Taken and Skipped (only the time for a when-needed dose). It starts `nextMorning` from the saved moment, so correcting 08:30 to 08:45 stays on the morning after
+- `+ components/diary/early-dose-dialog.tsx`: asks whether a dose ticked more than 4 hours early was last night's, and then for its time. It loads the day before with `use-diary-day.ts`, finds the row with the same `current.id` and `scheduledTime`, and saves to that row's `medicationId`, so the dose gets the version that applied then
+- `~ components/diary/medications-card.tsx`: open those dialogs
+- `~ test/medications-card.test.tsx`: the behaviour above
+
+## PR 11c. Add, edit, stop and delete a medication
 
 Done when: a patient can do everything in PRs 9 and 10 from the Day view.
 
 In `apps/web/`:
-- `+ hooks/use-medications.ts`, `+ hooks/use-doses.ts`: the writes. When no answer arrives, they reload the day. A dose taken "now" uses the clock at the moment of saving, so after 4 am a when-needed dose goes under the new day and a scheduled one keeps its own
-- `+ components/diary/medications-card.tsx`: "Due this day" and "When needed"
-- `+ components/diary/dose-row.tsx`: Taken and Skipped, then Edit and Undo once recorded. Undo asks first when `replacedBy` is set
-- `+ components/diary/dose-dialog.tsx`: asks for the time on a past day, and corrects a recorded dose: its time, or Taken and Skipped (only the time for a when-needed dose). It starts `nextMorning` from the saved moment, so correcting 08:30 to 08:45 stays on the morning after
-- `+ components/diary/early-dose-dialog.tsx`: asks whether a dose ticked more than 4 hours early was last night's, and then for its time. It loads the day before with `use-diary-day.ts`, finds the row with the same `current.id` and `scheduledTime`, and saves to that row's `medicationId`, so the dose gets the version that applied then
+- `+ hooks/use-medications.ts`: add, edit, stop and delete. When no answer arrives, it reloads the day
 - `+ components/diary/medication-dialog.tsx`: add and edit, with the note about today's doses that are not recorded yet
 - `+ components/diary/medication-menu.tsx`: the "⋯" menu, which offers only Delete on a past day or for a stopped medication. Delete is greyed out with "Has recorded doses" underneath when `canDelete` is false. Stop warns about today's doses that are not recorded yet, and when the medication would be removed
-- `~ components/diary/day-view.tsx`: show the card
-- `~ test/fixtures.ts`, `+ test/medications-card.test.tsx`, `+ test/medication-dialog.test.tsx`, `+ test/medication-menu.test.tsx`: the behaviour above
-- `~ docs/repo-layout.md` (root): the new hooks
+- `~ components/diary/medications-card.tsx`, `~ components/diary/dose-row.tsx`: Add medication and the menu
+- `+ test/medication-dialog.test.tsx`, `+ test/medication-menu.test.tsx`: the behaviour above
+- `~ packages/contracts/src/diary/diary-day.response.ts`, `~ apps/api/src/diary/due-doses.ts`: `current` also sends `startedOn` and `replacesId`, so Stop can say when the medication would be removed
+- `~ docs/api.md`, `~ docs/repo-layout.md` (root): the new fields and the medications hook
 
 ## PR 12. Calendar
 
@@ -471,7 +496,7 @@ Docs: `~ docs/api.md`, `~ README.md`, `~ docs/repo-layout.md`
 
 - Lint, types, unit tests, format, build and integration tests, with the commands to run them in the PR description
 - Screens also in a real browser at phone and desktop width, because jsdom can't check layout
-- Size: PRs 3a, 3b, 6a, 6b, 8, 9, 10 and 11 are the likeliest to pass 1000 lines. If one does, split it
+- Size: PRs 3a, 3b, 6a, 6b, 8, 9, 10 and 11 are the likeliest to pass 1000 lines. If one does, split it. PR 11 is split into 11a, 11b and 11c
 
 ## Not touched
 

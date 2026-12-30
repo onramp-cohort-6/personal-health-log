@@ -1,0 +1,232 @@
+import { screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { diaryToday, previousDay } from '@repo/time';
+import ClinicDiaryPage from '../app/(authenticated)/clinics/[clinicId]/diary/page';
+import {
+  cedar,
+  diaryDay,
+  dueDose,
+  headache,
+  membershipAt,
+  whenNeededDose,
+} from './fixtures';
+import { renderPage } from './render';
+
+const zone = 'UTC';
+const today = () => diaryToday(zone);
+const MED = '77777777-7777-4777-8777-777777777777';
+const NEEDED = '88888888-8888-4888-8888-888888888888';
+const DOSE = '99999999-9999-4999-8999-999999999999';
+
+function renderDiary({
+  date,
+  day,
+  api = {},
+}: {
+  date?: string;
+  day: object | (() => object);
+  api?: Record<string, object | ((request: { body: unknown }) => unknown)>;
+}) {
+  const shown = date ?? today();
+  return renderPage(<ClinicDiaryPage />, {
+    params: { clinicId: cedar.id },
+    pathname: `/clinics/${cedar.id}/diary`,
+    search: date ? `date=${date}` : undefined,
+    api: {
+      'GET /clinics': { memberships: [membershipAt(cedar, 'PATIENT')] },
+      [`GET /diary/days/${shown}`]: day,
+      'GET /symptoms': { symptoms: [headache] },
+      ...api,
+    },
+  });
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('Medications on the day view', () => {
+  it('says when nothing is due', async () => {
+    renderDiary({ day: diaryDay(today()) });
+    expect(await screen.findByText('Nothing due this day')).toBeVisible();
+    expect(screen.getByText('No when-needed medications')).toBeVisible();
+  });
+
+  it('records a due dose as taken with the current time', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(`${today()}T08:05:00.000Z`));
+    const row = dueDose();
+    let listed = diaryDay(today(), [], [], [row]);
+    const { user, requests } = renderDiary({
+      day: () => listed,
+      api: {
+        [`PUT /medications/${MED}/doses/due`]: () => {
+          listed = diaryDay(
+            today(),
+            [],
+            [],
+            [
+              dueDose({
+                record: {
+                  id: DOSE,
+                  status: 'TAKEN',
+                  takenAt: `${today()}T08:05:00.000Z`,
+                  timeZone: zone,
+                },
+                canDelete: false,
+              }),
+            ],
+          );
+          return { id: DOSE };
+        },
+      },
+    });
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Taken Propranolol 50 mg 08:00',
+      }),
+    );
+    expect(await screen.findByText('Taken at 08:05')).toBeVisible();
+    expect(requests.find((request) => request.method === 'PUT')).toMatchObject({
+      path: `/medications/${MED}/doses/due`,
+      body: {
+        localDate: today(),
+        timeZone: zone,
+        scheduledTime: '08:00',
+        status: 'TAKEN',
+        time: '08:05',
+      },
+    });
+  });
+
+  it('records a due dose as skipped', async () => {
+    const row = dueDose();
+    let listed = diaryDay(today(), [], [], [row]);
+    const { user, requests } = renderDiary({
+      day: () => listed,
+      api: {
+        [`PUT /medications/${MED}/doses/due`]: () => {
+          listed = diaryDay(
+            today(),
+            [],
+            [],
+            [
+              dueDose({
+                record: {
+                  id: DOSE,
+                  status: 'SKIPPED',
+                  takenAt: null,
+                  timeZone: zone,
+                },
+                canDelete: false,
+              }),
+            ],
+          );
+          return { id: DOSE };
+        },
+      },
+    });
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Skipped Propranolol 50 mg 08:00',
+      }),
+    );
+    expect(await screen.findByText('Skipped')).toBeVisible();
+    expect(requests.find((request) => request.method === 'PUT')).toMatchObject({
+      path: `/medications/${MED}/doses/due`,
+      body: {
+        localDate: today(),
+        timeZone: zone,
+        scheduledTime: '08:00',
+        status: 'SKIPPED',
+      },
+    });
+  });
+
+  it('shows a past day without recording buttons', async () => {
+    const yesterday = previousDay(today());
+    renderDiary({
+      date: yesterday,
+      day: diaryDay(yesterday, [], [], [dueDose()], [whenNeededDose()]),
+    });
+    expect(
+      await screen.findByText('Propranolol 50 mg, due 08:00'),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Taken Propranolol 50 mg 08:00' }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Record Ibuprofen 200 mg' }),
+    ).toBeNull();
+  });
+
+  it('records a when-needed dose', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(`${today()}T09:00:00.000Z`));
+    let listed = diaryDay(today(), [], [], [], [whenNeededDose()]);
+    const { user, requests } = renderDiary({
+      day: () => listed,
+      api: {
+        [`POST /medications/${NEEDED}/doses`]: () => {
+          listed = diaryDay(
+            today(),
+            [],
+            [],
+            [],
+            [
+              whenNeededDose({
+                records: [
+                  {
+                    id: DOSE,
+                    takenAt: `${today()}T09:00:00.000Z`,
+                    timeZone: zone,
+                  },
+                ],
+                canDelete: false,
+              }),
+            ],
+          );
+          return { id: DOSE };
+        },
+      },
+    });
+    await user.click(
+      await screen.findByRole('button', { name: 'Record Ibuprofen 200 mg' }),
+    );
+    expect(await screen.findByText('Taken at 09:00')).toBeVisible();
+    expect(requests.find((request) => request.method === 'POST')).toMatchObject(
+      {
+        path: `/medications/${NEEDED}/doses`,
+        body: { localDate: today(), timeZone: zone, time: '09:00' },
+      },
+    );
+  });
+
+  it('reloads the day when no answer arrives', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(`${today()}T08:05:00.000Z`));
+    let loads = 0;
+    const { user } = renderDiary({
+      day: () => {
+        loads += 1;
+        return diaryDay(today(), [], [], [dueDose()]);
+      },
+      api: {
+        [`PUT /medications/${MED}/doses/due`]: () => {
+          throw new TypeError('Failed to fetch');
+        },
+      },
+    });
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Taken Propranolol 50 mg 08:00',
+      }),
+    );
+    expect(
+      await screen.findByText('No answer arrived. The save may have worked.'),
+    ).toBeVisible();
+    await waitFor(() => expect(loads).toBeGreaterThan(1));
+  });
+});
