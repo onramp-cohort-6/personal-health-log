@@ -109,22 +109,23 @@ export class EntriesService {
     );
     refuseFuture(occurredAt);
 
-    const previous = await this.db.entrySymptom.findMany({
-      where: { entryId: id },
-      select: { symptomId: true },
-    });
-
-    const updated = await this.db.$transaction(async (tx) => {
+    const { updated, previous } = await this.db.$transaction(async (tx) => {
       const db = tx as unknown as ScopedClient;
-      const symptoms = await this.symptoms.resolve(body.symptoms, db);
-      await db.entrySymptom.deleteMany({ where: { entryId: id } });
-      const entry = await db.entry.update({
+      // First, because it locks the row: a second edit waits here, and then
+      // replaces the whole entry instead of mixing its symptoms with these
+      const updated = await db.entry.update({
         where: { id },
         data: { occurredAt, mood: body.mood ?? null, note },
         select: entrySelect,
       });
+      const previous = await db.entrySymptom.findMany({
+        where: { entryId: id },
+        select: { symptomId: true },
+      });
+      const symptoms = await this.symptoms.resolve(body.symptoms, db);
+      await db.entrySymptom.deleteMany({ where: { entryId: id } });
       await this.saveSymptoms(db, id, symptoms);
-      return entry;
+      return { updated, previous };
     });
     await this.symptoms.dropUnused(previous.map((row) => row.symptomId));
     return (await this.withSymptoms([updated]))[0]!;

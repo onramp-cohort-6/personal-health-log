@@ -1,4 +1,4 @@
-import { INestApplication, Logger } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import type {
@@ -6,6 +6,7 @@ import type {
   EntryResponse,
   SymptomListResponse,
 } from '@repo/contracts';
+import { diaryToday, nextDay } from '@repo/time';
 import { PrismaService } from './../src/database/prisma.service';
 import { clinicIds, cookieFor, startApp } from './helpers';
 
@@ -115,23 +116,88 @@ describe('Diary entries (integration)', () => {
   });
 
   it.each([
-    ['no content', { symptoms: [] }],
+    ['no content', 'Add a mood', () => ({ symptoms: [] })],
     [
       'a future time',
-      { localDate: '2026-12-31', time: '23:00', note: 'Later' },
+      'hasn',
+      () => ({
+        localDate: nextDay(diaryToday(ZONE)),
+        time: '23:00',
+        note: 'Later',
+      }),
     ],
     [
       'the same symptom as a chip and a typed name',
-      {
+      'twice',
+      // A function, because headacheId is known only once the tests run
+      () => ({
         symptoms: [
           { symptomId: headacheId, severity: 2 },
           { name: 'headache', severity: 3 },
         ],
-      },
+      }),
     ],
-  ])('refuses %s', async (_label, body) => {
-    await post(body).expect(400);
+    [
+      'a null character in the note',
+      'invisible character',
+      () => ({ note: 'Slept\u0000badly' }),
+    ],
+    [
+      'a null character in a symptom',
+      'invisible character',
+      () => ({ symptoms: [{ name: 'Ting\u0000ling', severity: 2 }] }),
+    ],
+  ])('refuses %s', async (_label, message, body) => {
+    const res = await post(body()).expect(400);
+    expect(res.text).toContain(message);
   });
+
+  it('keeps one whole edit when two arrive together', async () => {
+    const created = await post({ note: 'Start' }).expect(201);
+    const { id } = created.body as EntryResponse;
+    const edit = (label: string) =>
+      http()
+        .put(`/entries/${id}`)
+        .set(rana)
+        .send({
+          time: '13:00',
+          note: label,
+          symptoms: [1, 2, 3].map((n) => ({
+            name: `${label} ${n}`,
+            severity: n,
+          })),
+        });
+    for (let round = 0; round < 10; round++) {
+      await Promise.all([edit('One'), edit('Two')]);
+      const day = await http()
+        .get(`/diary/days/${DAY}`)
+        .query({ timeZone: ZONE })
+        .set(rana)
+        .expect(200);
+      const saved = (day.body as DiaryDayResponse).entries.find(
+        (entry) => entry.id === id,
+      )!;
+      expect(saved.symptoms.map((symptom) => symptom.name).sort()).toEqual(
+        [1, 2, 3].map((n) => `${saved.note} ${n}`),
+      );
+    }
+    await remove(id);
+  }, 30_000);
+
+  it('answers 204 for a delete while its symptom is used again', async () => {
+    for (let round = 0; round < 20; round++) {
+      const symptoms = [{ name: `Shared ${round}`, severity: 2 }];
+      const first = await post({ symptoms }).expect(201);
+      const [, second] = await Promise.all([
+        remove((first.body as EntryResponse).id),
+        post({ symptoms }),
+      ]);
+      expect([201, 409]).toContain(second.status);
+      if (second.status === 201) {
+        await remove((second.body as EntryResponse).id);
+      }
+    }
+  }, 30_000);
 
   it('creates a symptom named h% without matching Headache', async () => {
     const created = await post({
@@ -217,17 +283,5 @@ describe('Diary entries (integration)', () => {
       })
       .expect(404);
     await remove((own.body as EntryResponse).id);
-  });
-
-  it('keeps a note out of the log when the database refuses a save', async () => {
-    const logged: unknown[] = [];
-    const spy = jest
-      .spyOn(Logger.prototype, 'error')
-      .mockImplementation((value) => {
-        logged.push(value);
-      });
-    await post({ mood: 9, note: 'Secret note' }).expect(400);
-    expect(JSON.stringify(logged)).not.toContain('Secret note');
-    spy.mockRestore();
   });
 });

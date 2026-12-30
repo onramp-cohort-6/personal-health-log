@@ -14,5 +14,6 @@ const isRealDay = (value: string) => {
 export const localDateSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a date as year-month-day')
-  .refine(isRealDay, 'Enter a real date');
+  .refine(isRealDay, 'Enter a real date')
+  .refine((value) => value >= '1900-01-01', 'Enter a date from 1900 on');
 export type LocalDate = z.infer<typeof localDateSchema>;
