@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { entryCreateRequestSchema, localDateSchema } from '../src';
+import {
+  entryCreateRequestSchema,
+  localDateSchema,
+  medicationCreateRequestSchema,
+} from '../src';
 
 describe('localDateSchema', () => {
   it.each(['1900-01-01', '2028-02-29'])('accepts %s', (date) => {
@@ -42,6 +46,34 @@ describe('entryCreateRequestSchema', () => {
   ])('refuses too much or unreadable text', (fields, message) => {
     expect(
       messageOf(entryCreateRequestSchema.safeParse({ ...moment, ...fields })),
+    ).toBe(message);
+  });
+});
+
+describe('medicationCreateRequestSchema', () => {
+  const medication = { ...moment, name: 'Propranolol', times: ['08:00'] };
+  const times = Array.from(
+    { length: 13 },
+    (_, hour) => `${String(hour).padStart(2, '0')}:00`,
+  );
+
+  it('accepts 12 times', () => {
+    const twelve = { ...medication, times: times.slice(1) };
+    expect(messageOf(medicationCreateRequestSchema.safeParse(twelve))).toBe(
+      null,
+    );
+  });
+
+  it.each([
+    [{ times }, 'Add at most 12 times'],
+    [{ name: 'a\u0000b' }, 'Remove the invisible character and try again'],
+    [{ name: 'x'.repeat(61) }, 'Keep the name to 60 characters or fewer'],
+    [{ localDate: '0100-01-01' }, 'Enter a date from 1900 on'],
+  ])('refuses too much or unreadable input', (fields, message) => {
+    expect(
+      messageOf(
+        medicationCreateRequestSchema.safeParse({ ...medication, ...fields }),
+      ),
     ).toBe(message);
   });
 });
