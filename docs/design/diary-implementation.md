@@ -18,9 +18,9 @@ The design says what we build and why. This says in what order, and in which fil
 
 ```mermaid
 flowchart TB
-    p1["1. Web test setup"] --> p5a["5a. Base UI"] --> p5b["5b. Shared layout"] --> p6["6. Read and add entries"]
-    p2["2. Time helper"] --> p3a["3a. Read entries"] --> p3b["3b. Add, edit and delete entries"] --> p6
-    p6 --> p7["7. Edit and delete entries"] --> p8["8. Sleep"] --> p11["11. Medications screen"]
+    p1["1. Web test setup"] --> p5a["5a. Base UI"] --> p5b["5b. Shared layout"] --> p6a["6a. Read a diary day"]
+    p2["2. Time helper"] --> p3a["3a. Read entries"] --> p3b["3b. Add, edit and delete entries"] --> p6a
+    p6a --> p6b["6b. Add an entry"] --> p7["7. Edit and delete entries"] --> p8["8. Sleep"] --> p11["11. Medications screen"]
     p3b --> p9["9. Medications API"] --> p10["10. Doses API"] --> p11
     p11 --> p12["12. Calendar"] --> p13["13. Search"]
     p4["4. Demo data"]
@@ -195,34 +195,53 @@ In `apps/web/`:
 
 There is no "Coming soon" page for members: the real one is the next step of the admin track, and adds its own link.
 
-## PR 6. Day view: read and add entries
+## PR 6a. Day view: read a day
 
-Goal: a patient opens the diary, sees a day and adds an entry.
+Status: done
 
-Done when: a patient can open any day up to today, read its entries, and add one with their own symptoms.
+Goal: a patient opens the diary and sees one day. Adding an entry waits for PR 6b, because one PR for both is over 1,000 lines.
+
+Done when: a patient can open any day up to today and read its entries.
 
 In `apps/web/`:
 - `~ package.json`, `~ package-lock.json` (root): add `@repo/time`
-- `~ lib/api.ts`: send the clinic with writes, add `PUT` and `DELETE`, accept empty replies, and show "Something went wrong. Please try again." for a server error. When no answer arrives, it says that the save may have worked
+- `~ next.config.js`: let Next.js load `@repo/time`
+- `~ lib/api.ts`: show "Something went wrong. Please try again." for a server error
 - `~ lib/format.ts`: day titles, and times in the zone they were saved in
-- `+ lib/moods.ts`: an icon for each mood
 - `~ lib/navigation.ts`: the Diary link
 - `+ hooks/use-diary-day.ts`: loads one day with the browser's time zone, and loads it again when the patient comes back to the page, which is turned off for the rest of the app
 - `+ hooks/use-today.ts`: today's diary day, updated when the patient comes back to the page
-- `+ hooks/use-symptoms.ts`: loads the chips
-- `~ hooks/use-entries.ts`: saves an entry, then reloads the day
 - `+ app/(authenticated)/clinics/[clinicId]/diary/page.tsx`: the page and its role check
 - `+ components/diary/diary-page.tsx`: the header, and the day taken from the address
 - `+ components/diary/day-view.tsx`: puts the day's cards in order
 - `+ components/diary/date-navigator.tsx`: previous, next and back to today
+- `+ components/diary/entry-list.tsx`: the day's entries
+- `+ components/ui/badge.tsx`, `+ components/ui/empty.tsx`: added by shadcn, not hand-written
+- `~ test/fixtures.ts`: sample diary days
+- `~ test/app-shell.test.tsx`: the Diary link for patients
+- `~ test/api-client.test.tsx`: a server error
+- `~ test/patients-page.test.tsx`, `~ test/invitations.test.tsx`: a server error now shows the generic message
+- `+ test/diary-day.test.tsx`: the four page states
+- `~ docs/repo-layout.md` (root): the diary folder
+
+## PR 6b. Day view: add an entry
+
+Goal: a patient adds an entry on the day view. Depends on PR 6a.
+
+Done when: a patient can add an entry with their own symptoms.
+
+In `apps/web/`:
+- `~ lib/api.ts`: send the clinic with writes, add `PUT`, and when no answer arrives say that the save may have worked
+- `+ lib/moods.ts`: an icon for each mood
+- `+ hooks/use-symptoms.ts`: loads the chips
+- `~ hooks/use-entries.ts`: saves an entry, then reloads the day
 - `+ components/diary/entry-form.tsx`: adding an entry. When the time is "now", the day and the time both come from the clock at the moment of saving
 - `+ components/diary/entry-fields.tsx`: the fields, shared with editing
 - `+ components/diary/mood-picker.tsx`, `+ components/diary/symptom-picker.tsx`: moods, and symptoms with severity
-- `+ components/diary/entry-list.tsx`: the day's entries
-- `+ components/ui/badge.tsx`, `+ components/ui/empty.tsx`, `+ components/ui/textarea.tsx`: added by shadcn, not hand-written
-- `~ test/fixtures.ts`: sample diary days
-- `+ test/diary-day.test.tsx`: the four page states, adding, saving at 04:02 from a page opened before 4 am, and a failed save and one with no answer, which both keep the text. The second also reloads the day
-- `~ docs/repo-layout.md` (root): the diary folder
+- `~ components/diary/day-view.tsx`: show the form
+- `+ components/ui/textarea.tsx`: added by shadcn, not hand-written
+- `~ test/api-client.test.tsx`: `PUT` and a save with no answer
+- `~ test/diary-day.test.tsx`: adding, saving at 04:02 from a page opened before 4 am, and a failed save and one with no answer, which both keep the text. The second also reloads the day
 
 ## PR 7. Edit and delete entries, and remove the dashboard
 
@@ -388,7 +407,7 @@ Docs: `~ docs/api.md`, `~ README.md`, `~ docs/repo-layout.md`
 
 - Lint, types, unit tests, format, build and integration tests, with the commands to run them in the PR description
 - Screens also in a real browser at phone and desktop width, because jsdom can't check layout
-- Size: PRs 3a, 3b, 6 and 11 are the likeliest to pass 1000 lines. If one does, split it
+- Size: PRs 3a, 3b, 6a, 6b and 11 are the likeliest to pass 1000 lines. If one does, split it
 
 ## Not touched
 

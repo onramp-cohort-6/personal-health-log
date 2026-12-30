@@ -37,6 +37,9 @@ async function request<T>(
   });
 
   if (!res.ok) {
+    if (res.status >= 500) {
+      throw new ApiError(res.status, 'Something went wrong. Please try again.');
+    }
     const error = await res
       .json()
       .catch(() => ({ message: 'An error occurred' }));

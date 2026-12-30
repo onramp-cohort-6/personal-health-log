@@ -38,7 +38,7 @@ const navLinks = async (count: number) => {
 
 describe('Side menu', () => {
   it.each<[Role[], string[]]>([
-    [['PATIENT'], ['Dashboard']],
+    [['PATIENT'], ['Diary', 'Dashboard']],
     [['DOCTOR'], ['My patients']],
     [['ADMIN'], ['Members']],
     [
@@ -55,7 +55,7 @@ describe('Side menu', () => {
       [membershipAt(cedar, 'DOCTOR'), membershipAt(harbour, 'PATIENT')],
       harbour,
     );
-    expect(await navLinks(2)).toEqual(['Dashboard', 'Your clinics']);
+    expect(await navLinks(3)).toEqual(['Diary', 'Dashboard', 'Your clinics']);
   });
 
   it('marks the current page', async () => {

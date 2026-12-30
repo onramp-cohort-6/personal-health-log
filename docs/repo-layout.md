@@ -44,12 +44,13 @@ personal-health-log/
 │       │   ├── (authenticated)/         # Signed-in pages, with the side menu and header
 │       │   │   ├── dashboard/           # Landing page: goes to the last clinic; a doctor at several picks one
 │       │   │   ├── clinics/[clinicId]/  # Patient dashboard (only the entries list has real data);
-│       │   │   │                        # patients/ is the doctor's patient list, members/ the
-│       │   │   │                        # admin's home
+│       │   │   │                        # diary/ is the patient's day view; patients/ is the doctor's
+│       │   │   │                        # patient list, members/ the admin's home
 │       │   │   └── settings/            # Placeholder
 │       │   └── layout.tsx               # Root layout: font, SWR provider, toasts
 │       ├── components/                  # Side menu, header, dialogs; ui/ holds shadcn components (do not hand-edit)
-│       ├── hooks/                       # SWR hooks, one per resource (auth, clinics, entries,
+│       │   └── diary/                   # Day view: navigator and entry list
+│       ├── hooks/                       # SWR hooks, one per resource (auth, clinics, entries, diary day,
 │       │                                # invitations, members, patients), and use-active-clinic
 │       ├── lib/
 │       │   ├── api.ts                   # fetch wrapper: sends the session cookie, turns errors into ApiError

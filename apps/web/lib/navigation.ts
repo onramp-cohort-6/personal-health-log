@@ -1,5 +1,11 @@
 import type { LucideIcon } from 'lucide-react';
-import { Building2, LayoutDashboard, Users, UsersRound } from 'lucide-react';
+import {
+  BookOpen,
+  Building2,
+  LayoutDashboard,
+  Users,
+  UsersRound,
+} from 'lucide-react';
 import type { MembershipResponse } from '@repo/contracts';
 
 export interface NavItem {
@@ -20,6 +26,7 @@ export function navItems(
   if (active) {
     const base = `/clinics/${active.clinic.id}`;
     if (active.roles.includes('PATIENT')) {
+      items.push({ title: 'Diary', url: `${base}/diary`, icon: BookOpen });
       items.push({ title: 'Dashboard', url: base, icon: LayoutDashboard });
     }
     if (active.roles.includes('DOCTOR')) {

@@ -87,7 +87,9 @@ describe('PatientsPage', () => {
   it('shows the error the API sends', async () => {
     renderPatients(['DOCTOR'], apiError(500, 'Internal server error'));
 
-    expect(await screen.findByText('Internal server error')).toBeVisible();
+    expect(
+      await screen.findByText('Something went wrong. Please try again.'),
+    ).toBeVisible();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 

@@ -121,7 +121,9 @@ describe('Pending invitations', () => {
 
   it('shows an error from the API', async () => {
     open({ 'GET /invitations': apiError(500, 'Invitations are down') });
-    expect(await screen.findByText('Invitations are down')).toBeVisible();
+    expect(
+      await screen.findByText('Something went wrong. Please try again.'),
+    ).toBeVisible();
   });
 });
 
