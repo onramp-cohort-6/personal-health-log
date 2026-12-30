@@ -489,6 +489,8 @@ Docs: `~ README.md`, `~ docs/repo-layout.md`
 
 ## PR 13. Search
 
+Status: done
+
 Done when: a word, symptom or mood finds the entry, and opens it on its day.
 
 - `+ packages/contracts/src/diary/diary-search.request.ts`, `+ diary-search.response.ts`, `~ diary/index.ts`: words in, a page of entries out

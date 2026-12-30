@@ -119,6 +119,14 @@ export const whenNeededDose = (
   ...over,
 });
 
+export const diarySearch = (
+  entries: EntryResponse[] = [],
+  nextCursor: string | null = null,
+) => ({
+  entries,
+  nextCursor,
+});
+
 export const diaryCalendar = (
   month: string,
   days: DiaryCalendarResponse['days'] = [],
