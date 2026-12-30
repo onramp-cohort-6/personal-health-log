@@ -152,6 +152,53 @@ describe('Diary entries (integration)', () => {
     expect(res.text).toContain(message);
   });
 
+  it('keeps one whole edit when two arrive together', async () => {
+    const created = await post({ note: 'Start' }).expect(201);
+    const { id } = created.body as EntryResponse;
+    const edit = (label: string) =>
+      http()
+        .put(`/entries/${id}`)
+        .set(rana)
+        .send({
+          time: '13:00',
+          note: label,
+          symptoms: [1, 2, 3].map((n) => ({
+            name: `${label} ${n}`,
+            severity: n,
+          })),
+        });
+    for (let round = 0; round < 10; round++) {
+      await Promise.all([edit('One'), edit('Two')]);
+      const day = await http()
+        .get(`/diary/days/${DAY}`)
+        .query({ timeZone: ZONE })
+        .set(rana)
+        .expect(200);
+      const saved = (day.body as DiaryDayResponse).entries.find(
+        (entry) => entry.id === id,
+      )!;
+      expect(saved.symptoms.map((symptom) => symptom.name).sort()).toEqual(
+        [1, 2, 3].map((n) => `${saved.note} ${n}`),
+      );
+    }
+    await remove(id);
+  }, 30_000);
+
+  it('answers 204 for a delete while its symptom is used again', async () => {
+    for (let round = 0; round < 20; round++) {
+      const symptoms = [{ name: `Shared ${round}`, severity: 2 }];
+      const first = await post({ symptoms }).expect(201);
+      const [, second] = await Promise.all([
+        remove((first.body as EntryResponse).id),
+        post({ symptoms }),
+      ]);
+      expect([201, 409]).toContain(second.status);
+      if (second.status === 201) {
+        await remove((second.body as EntryResponse).id);
+      }
+    }
+  }, 30_000);
+
   it('creates a symptom named h% without matching Headache', async () => {
     const created = await post({
       symptoms: [{ name: 'h%', severity: 1 }],
