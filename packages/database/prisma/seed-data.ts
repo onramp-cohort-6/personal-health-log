@@ -18,13 +18,68 @@ const PEOPLE = {
 type Person = keyof typeof PEOPLE;
 
 /** The time zone every demo patient lives in. */
-const TIME_ZONE = 'Asia/Beirut';
+export const TIME_ZONE = 'Asia/Beirut';
 
-/** The calendar day of a moment in a time zone, as Prisma expects a date column. */
-function localDateOf(moment: Date, timeZone: string): Date {
-  // en-CA writes dates as YYYY-MM-DD
-  const day = new Intl.DateTimeFormat('en-CA', { timeZone }).format(moment);
-  return new Date(`${day}T00:00:00Z`);
+const DIARY_DAY_START = '04:00';
+
+function zonedParts(moment: Date, timeZone: string) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(moment);
+  const value = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)!.value;
+  return {
+    date: `${value('year')}-${value('month')}-${value('day')}`,
+    time: `${value('hour')}:${value('minute')}`,
+  };
+}
+
+function shiftDay(day: string, days: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+/** The diary day of a moment: a time before 04:00 belongs to the day before. */
+export function diaryDayOf(moment: Date, timeZone: string): string {
+  const { date, time } = zonedParts(moment, timeZone);
+  return time < DIARY_DAY_START ? shiftDay(date, -1) : date;
+}
+
+/** A diary day as Prisma expects a date column. */
+export function localDateOf(moment: Date, timeZone: string): Date {
+  return new Date(`${diaryDayOf(moment, timeZone)}T00:00:00Z`);
+}
+
+/** The calendar date of a clock time on a diary day. Before 04:00 is the next morning. */
+export function calendarDateOf(diaryDay: string, time: string): string {
+  return time < DIARY_DAY_START ? shiftDay(diaryDay, 1) : diaryDay;
+}
+
+export function shiftDiaryDay(day: string, days: number): string {
+  return shiftDay(day, days);
+}
+
+/** A local date and time in a zone, as an exact moment. */
+export function momentFromLocal(
+  date: string,
+  time: string,
+  timeZone: string,
+): Date {
+  let utc = Date.parse(`${date}T${time}:00.000Z`);
+  for (let i = 0; i < 3; i++) {
+    const got = zonedParts(new Date(utc), timeZone);
+    const gotMs = Date.parse(`${got.date}T${got.time}:00.000Z`);
+    const wantMs = Date.parse(`${date}T${time}:00.000Z`);
+    utc += wantMs - gotMs;
+  }
+  return new Date(utc);
 }
 
 export interface SeedResult {

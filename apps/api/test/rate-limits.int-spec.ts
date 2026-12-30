@@ -4,6 +4,8 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
 import { setupApp } from './../src/app.setup';
+import { PrismaService } from './../src/database/prisma.service';
+import { clinicIds, cookieFor } from './helpers';
 
 describe('Rate limits (integration)', () => {
   const apps: INestApplication<App>[] = [];
@@ -41,4 +43,32 @@ describe('Rate limits (integration)', () => {
       message: 'Too many requests. Wait a few minutes and try again.',
     });
   });
+
+  it.each([['entries', 'post', '/entries', 300]] as const)(
+    'count the calls of each patient: %s',
+    async (_label, method, path, limit) => {
+      const app = await start();
+      const clinics = await clinicIds(app.get(PrismaService));
+      const send = async (email: string) => {
+        const headers = {
+          Cookie: await cookieFor(app, email),
+          'X-Clinic-Id': clinics.cedar!,
+        };
+        return () => request(app.getHttpServer())[method](path).set(headers);
+      };
+      const rana = await send('rana@example.test');
+      const maya = await send('maya@example.test');
+
+      // An empty body is refused, but it counts
+      for (let call = 0; call < limit; call += 50) {
+        const answers = await Promise.all(Array.from({ length: 50 }, rana));
+        expect(new Set(answers.map(({ status }) => status))).toEqual(
+          new Set([400]),
+        );
+      }
+      await rana().expect(429);
+      await maya().expect(400);
+    },
+    30_000,
+  );
 });
