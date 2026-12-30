@@ -61,7 +61,22 @@ export function dosesForDay(input: {
           due.push(
             ...recordedDueRows(version, dayDoses, last, current, canDelete),
           );
+          continue;
         }
+        // Changed that day: a dose already taken stays on the page
+        const records = neededRecords(version, dayDoses);
+        if (version.id === last.id || records.length === 0) continue;
+        whenNeeded.push({
+          medicationId: version.id,
+          name: version.name,
+          dose: version.dose,
+          reason: version.reason,
+          canRecord: false,
+          records,
+          replacedBy: replacedByOf(version, last),
+          current,
+          canDelete,
+        });
       }
       whenNeeded.push({
         medicationId: last.id,
@@ -69,16 +84,7 @@ export function dosesForDay(input: {
         dose: last.dose,
         reason: last.reason,
         canRecord: last.endedOn === null,
-        records: dayDoses
-          .filter(
-            (dose) =>
-              dose.medicationId === last.id && dose.scheduledTime === null,
-          )
-          .map((dose) => ({
-            id: dose.id,
-            takenAt: dose.takenAt!,
-            timeZone: dose.timeZone,
-          })),
+        records: neededRecords(last, dayDoses),
         ...shared,
         replacedBy: null,
       });
@@ -151,16 +157,7 @@ export function dosesForDay(input: {
           dose: version.dose,
           reason: version.reason,
           canRecord: false,
-          records: dayDoses
-            .filter(
-              (dose) =>
-                dose.medicationId === version.id && dose.scheduledTime === null,
-            )
-            .map((dose) => ({
-              id: dose.id,
-              takenAt: dose.takenAt!,
-              timeZone: dose.timeZone,
-            })),
+          records: neededRecords(version, dayDoses),
           replacedBy: replacedByOf(version, last),
           current,
           canDelete,
@@ -192,6 +189,21 @@ export function offersWhenNeeded(
   medicationId: string,
 ): boolean {
   return list.some((row) => row.medicationId === medicationId && row.canRecord);
+}
+
+function neededRecords(
+  version: MedicationDayRow,
+  dayDoses: DoseDayRow[],
+): WhenNeededDose['records'] {
+  return dayDoses
+    .filter(
+      (dose) => dose.medicationId === version.id && dose.scheduledTime === null,
+    )
+    .map((dose) => ({
+      id: dose.id,
+      takenAt: dose.takenAt!,
+      timeZone: dose.timeZone,
+    }));
 }
 
 function recordedDueRows(

@@ -23,7 +23,7 @@ What the setup commands do, how to look inside the database, and what the tests 
 | `npm install` | Downloaded the libraries for every app and package into one shared `node_modules` folder |
 | `npm run services:init` | Started Postgres, Redis and Mailpit in the background and waited until they were healthy. The first time, Postgres also ran `scripts/init-test-db.sql`, which created the `phl_test` database. Data is kept in a Docker volume, so it survives restarts |
 | `npm run db:deploy` | Applied every file in `packages/database/prisma/migrations/` to `phl` and recorded them in a table called `_prisma_migrations`. `deploy` only applies existing migration files and never creates new ones |
-| `npm run db:seed` | Regenerated the Prisma client, then ran `prisma/seed.ts`, which calls `seedDemoData()`: two clinics, six people, eight memberships, four assignments, four entries. It skips itself if clinics already exist |
+| `npm run db:seed` | Regenerated the Prisma client, then ran `prisma/seed.ts`, which calls `seedDemoData()` and then `seedHistory()`: two clinics, six people, eight memberships, four assignments, four entries, and about 30 days of entries, sleep and doses for Rana. It skips itself if clinics already exist. Tests load only the small seed |
 
 Two more commands you will meet:
 
