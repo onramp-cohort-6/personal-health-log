@@ -137,6 +137,16 @@ describe('Diary entries (integration)', () => {
         ],
       }),
     ],
+    [
+      'a null character in the note',
+      'invisible character',
+      () => ({ note: 'Slept\u0000badly' }),
+    ],
+    [
+      'a null character in a symptom',
+      'invisible character',
+      () => ({ symptoms: [{ name: 'Ting\u0000ling', severity: 2 }] }),
+    ],
   ])('refuses %s', async (_label, message, body) => {
     const res = await post(body()).expect(400);
     expect(res.text).toContain(message);
