@@ -6,11 +6,13 @@ import type {
   DoseResponse,
   MedicationResponse,
 } from '@repo/contracts';
-import { diaryToday, previousDay } from '@repo/time';
+import { diaryToday, localFromMoment, previousDay } from '@repo/time';
 import { PrismaService } from './../src/database/prisma.service';
 import { clinicIds, cookieFor, startApp } from './helpers';
 
 const ZONE = 'Asia/Beirut';
+// The diary day starts at 4, so on today this time has always passed
+const PASSED = '04:00';
 const started = () => previousDay(previousDay(diaryToday(ZONE)));
 
 describe('Doses (integration)', () => {
@@ -81,14 +83,14 @@ describe('Doses (integration)', () => {
       await recordDue(med.id, {
         scheduledTime: '08:00',
         status: 'TAKEN',
-        time: '08:05',
+        time: PASSED,
       }).expect(200)
     ).body as DoseResponse;
     const again = (
       await recordDue(med.id, {
         scheduledTime: '08:00',
         status: 'TAKEN',
-        time: '08:05',
+        time: PASSED,
       }).expect(200)
     ).body as DoseResponse;
     expect(again.id).toBe(first.id);
@@ -113,7 +115,7 @@ describe('Doses (integration)', () => {
       await recordDue(med.id, {
         scheduledTime: '08:00',
         status: 'TAKEN',
-        time: '08:05',
+        time: PASSED,
       }).expect(200)
     ).body as DoseResponse;
     const changed = (
@@ -157,7 +159,7 @@ describe('Doses (integration)', () => {
       await http()
         .post(`/medications/${med.id}/doses`)
         .set(rana)
-        .send({ localDate: today(), timeZone: ZONE, time: '09:00' })
+        .send({ localDate: today(), timeZone: ZONE, time: PASSED })
         .expect(201)
     ).body as DoseResponse;
     await http()
@@ -181,14 +183,17 @@ describe('Doses (integration)', () => {
         time: '00:20',
       }).expect(200)
     ).body as DoseResponse;
-    expect(new Date(late.takenAt!).toISOString()).toContain('T22:20:00.000Z');
+    expect(localFromMoment(new Date(late.takenAt!), ZONE)).toEqual({
+      date: today(),
+      time: '00:20',
+    });
 
     const morning = (
       await recordDue(med.id, {
         localDate: previousDay(today()),
         scheduledTime: '08:00',
         status: 'TAKEN',
-        time: '08:30',
+        time: PASSED,
         nextMorning: true,
       }).expect(200)
     ).body as DoseResponse;
@@ -199,7 +204,7 @@ describe('Doses (integration)', () => {
         .send({
           timeZone: ZONE,
           status: 'TAKEN',
-          time: '08:45',
+          time: '04:01',
           nextMorning: true,
         })
         .expect(200)
@@ -213,7 +218,7 @@ describe('Doses (integration)', () => {
       localDate: previousDay(today()),
       scheduledTime: '08:00',
       status: 'TAKEN',
-      time: '08:05',
+      time: PASSED,
     }).expect(200);
 
     const listed = (await day().expect(200)).body as DiaryDayResponse;
@@ -256,7 +261,7 @@ describe('Doses (integration)', () => {
     await recordDue(med.id, {
       scheduledTime: '08:00',
       status: 'TAKEN',
-      time: '08:05',
+      time: PASSED,
     }).expect(409);
 
     const needed = (
@@ -277,7 +282,7 @@ describe('Doses (integration)', () => {
     await http()
       .post(`/medications/${needed.id}/doses`)
       .set(rana)
-      .send({ localDate: today(), timeZone: ZONE, time: '09:00' })
+      .send({ localDate: today(), timeZone: ZONE, time: PASSED })
       .expect(409);
   });
 
