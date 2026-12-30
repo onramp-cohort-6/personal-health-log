@@ -3,20 +3,8 @@ import type {
   MedicationStopRequest,
   MedicationUpdateRequest,
 } from '@repo/contracts';
-import { ApiError, apiDelete, apiPost, apiPut } from '@/lib/api';
-
-async function afterSave(
-  save: () => Promise<unknown>,
-  reloadDay: () => Promise<unknown>,
-) {
-  try {
-    await save();
-    await reloadDay();
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 0) await reloadDay();
-    throw error;
-  }
-}
+import { afterSave } from '@/lib/after-save';
+import { apiDelete, apiPost, apiPut } from '@/lib/api';
 
 /** Adds a medication, then reloads the day. */
 export async function createMedication(

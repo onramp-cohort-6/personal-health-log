@@ -1,19 +1,6 @@
 import type { EntryCreateRequest, EntryUpdateRequest } from '@repo/contracts';
-import { ApiError, apiDelete, apiPost, apiPut } from '@/lib/api';
-
-/** Reloads the day after a save, and also when no answer arrives. */
-async function afterSave(
-  save: () => Promise<unknown>,
-  reloadDay: () => Promise<unknown>,
-) {
-  try {
-    await save();
-    await reloadDay();
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 0) await reloadDay();
-    throw error;
-  }
-}
+import { afterSave } from '@/lib/after-save';
+import { apiDelete, apiPost, apiPut } from '@/lib/api';
 
 /** Saves a new entry, then reloads the day. */
 export async function createEntry(
