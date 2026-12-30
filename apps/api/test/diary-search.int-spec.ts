@@ -133,6 +133,33 @@ describe('Diary search (integration)', () => {
     expect(next.nextCursor).toBeNull();
   });
 
+  it('keeps its place when an entry is added or deleted between pages', async () => {
+    const notes: EntryResponse[] = [];
+    for (const time of ['10:00', '10:01', '10:02', '10:03']) {
+      notes.push(await add(rana, { time, note: 'Moving page' }));
+    }
+    const page = (cursor?: string | null) =>
+      search({ words: 'moving page', limit: 2, cursor: cursor ?? undefined });
+    const first = (await page().expect(200)).body as DiarySearchResponse;
+    await add(rana, { time: '10:04', note: 'Moving page' });
+    const second = (await page(first.nextCursor).expect(200))
+      .body as DiarySearchResponse;
+    expect(second.entries.map((entry) => entry.id)).toEqual([
+      notes[1]!.id,
+      notes[0]!.id,
+    ]);
+
+    await http().delete(`/entries/${first.nextCursor}`).set(rana).expect(204);
+    created.splice(
+      created.findIndex((entry) => entry.id === first.nextCursor),
+      1,
+    );
+    const gone = await page(first.nextCursor).expect(409);
+    expect((gone.body as { message: string }).message).toBe(
+      'The results have changed. Search again.',
+    );
+  });
+
   it("does not return another patient's entries", async () => {
     const mine = await add(rana, { note: 'Shared search word cedar' });
     await add(maya, { note: 'Shared search word cedar' });
@@ -146,6 +173,12 @@ describe('Diary search (integration)', () => {
   it('refuses empty words', async () => {
     await search({ words: '   ' }).expect(400);
     await http().post('/diary/search').set(rana).send({}).expect(400);
+  });
+
+  it('refuses a null character and more than 10 words', async () => {
+    await search({ words: 'neck\u0000' }).expect(400);
+    await search({ words: 'a b c d e f g h i j k' }).expect(400);
+    await search({ words: 'a b c d e f g h i j' }).expect(200);
   });
 
   it.each([

@@ -1,13 +1,14 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { ConflictException, Inject, Injectable } from '@nestjs/common';
 import {
   MOOD_NAMES,
   type DiarySearchRequest,
   type DiarySearchResponse,
   type EntryResponse,
 } from '@repo/contracts';
-import { escapeLike } from '../common';
-import { dayFromDate } from '../common';
+import { dayFromDate, escapeLike } from '../common';
 import { SCOPED_DB, type ScopedClient } from '../database/scoped-db';
+
+const CHANGED = 'The results have changed. Search again.';
 
 const entrySelect = {
   id: true,
@@ -38,73 +39,68 @@ export class DiarySearchService {
   constructor(@Inject(SCOPED_DB) private readonly db: ScopedClient) {}
 
   async search(body: DiarySearchRequest): Promise<DiarySearchResponse> {
-    const words = body.words.split(/\s+/).filter(Boolean);
-    let ids: Set<string> | null = null;
-    for (const word of words) {
-      const matched = await this.idsForWord(word);
-      if (ids) {
-        for (const id of ids) {
-          if (!matched.has(id)) ids.delete(id);
-        }
-      } else {
-        ids = matched;
-      }
-      if (ids.size === 0) return { entries: [], nextCursor: null };
-    }
-
+    const words = [...new Set(body.words.toLowerCase().split(/\s+/))];
     const rows = await this.db.entry.findMany({
-      where: { id: { in: [...(ids ?? [])] } },
+      where: {
+        AND: [
+          ...(await Promise.all(words.map((word) => this.matches(word)))),
+          ...(body.cursor ? [await this.after(body.cursor)] : []),
+        ],
+      },
       select: entrySelect,
       orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+      // One more than the page, to know whether there is a next one
+      take: body.limit + 1,
     });
-    const start = body.cursor
-      ? rows.findIndex((row) => row.id === body.cursor) + 1
-      : 0;
-    const page = rows.slice(
-      Math.max(start, 0),
-      Math.max(start, 0) + body.limit,
-    );
-    const last = page[page.length - 1];
-    const more = Math.max(start, 0) + page.length < rows.length;
+    const page = rows.slice(0, body.limit);
     return {
       entries: await this.withSymptoms(page),
-      nextCursor: more && last ? last.id : null,
+      nextCursor: rows.length > page.length ? page.at(-1)!.id : null,
     };
   }
 
-  /** Entry IDs whose note, a symptom name, or a mood name contains the word. */
-  private async idsForWord(word: string): Promise<Set<string>> {
-    const ids = new Set<string>();
-    const pattern = escapeLike(word);
-    const notes = await this.db.entry.findMany({
-      where: { note: { contains: pattern, mode: 'insensitive' } },
-      select: { id: true },
-    });
-    for (const row of notes) ids.add(row.id);
-
-    const moods = MOOD_NAMES.flatMap((name, index) =>
-      name.toLowerCase().includes(word.toLowerCase()) ? [index + 1] : [],
-    );
-    if (moods.length > 0) {
-      const moodRows = await this.db.entry.findMany({
-        where: { mood: { in: moods } },
-        select: { id: true },
-      });
-      for (const row of moodRows) ids.add(row.id);
-    }
-
+  /** The note, a symptom name or the mood name contains the word. */
+  private async matches(word: string) {
+    const contains = {
+      contains: escapeLike(word),
+      mode: 'insensitive' as const,
+    };
     const symptoms = await this.db.symptom.findMany({
-      where: { name: { contains: pattern, mode: 'insensitive' } },
+      where: { name: contains },
       select: { id: true },
     });
-    if (symptoms.length > 0) {
-      const links = await this.db.entrySymptom.findMany({
-        where: { symptomId: { in: symptoms.map((row) => row.id) } },
-        select: { entryId: true },
-      });
-      for (const link of links) ids.add(link.entryId);
-    }
-    return ids;
+    const links =
+      symptoms.length === 0
+        ? []
+        : await this.db.entrySymptom.findMany({
+            where: { symptomId: { in: symptoms.map((row) => row.id) } },
+            select: { entryId: true },
+          });
+    const moods = MOOD_NAMES.flatMap((name, index) =>
+      name.toLowerCase().includes(word) ? [index + 1] : [],
+    );
+    return {
+      OR: [
+        { note: contains },
+        { mood: { in: moods } },
+        { id: { in: links.map((link) => link.entryId) } },
+      ],
+    };
+  }
+
+  /** Entries that come after the last one of the previous page. */
+  private async after(cursor: string) {
+    const last = await this.db.entry.findFirst({
+      where: { id: cursor },
+      select: { id: true, occurredAt: true },
+    });
+    if (!last) throw new ConflictException(CHANGED);
+    return {
+      OR: [
+        { occurredAt: { lt: last.occurredAt } },
+        { occurredAt: last.occurredAt, id: { lt: last.id } },
+      ],
+    };
   }
 
   private async withSymptoms(entries: EntryRow[]): Promise<EntryResponse[]> {

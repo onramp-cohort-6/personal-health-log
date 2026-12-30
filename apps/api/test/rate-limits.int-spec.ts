@@ -49,6 +49,7 @@ describe('Rate limits (integration)', () => {
     ['entries', 'post', '/entries', 300],
     ['sleep', 'post', '/sleep', 300],
     ['medications', 'post', '/medications', 300],
+    ['searches', 'post', '/diary/search', 1000],
     ['doses', 'put', `/doses/${randomUUID()}`, 300],
   ] as const)(
     'count the calls of each patient: %s',

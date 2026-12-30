@@ -361,7 +361,7 @@ Each due dose has `medicationId`, `name`, `dose`, `reason`, `scheduledTime`, `re
 
 ### `POST /diary/search`
 
-*Clinic, `PATIENT`.* Matching entries, newest first. The words go in the body, not the address. Every word must match a note, a symptom name or a mood name on the same entry. `%` and `_` are plain text. Send `limit` and, for the next page, `cursor` from `nextCursor`.
+*Clinic, `PATIENT`.* Matching entries, newest first. The words go in the body, not the address. Every word must match a note, a symptom name or a mood name on the same entry. `%` and `_` are plain text. At most 10 words, and 1,000 searches an hour. Send `limit` and, for the next page, `cursor` from `nextCursor`.
 
 ```json
 {
@@ -376,6 +376,8 @@ Each due dose has `medicationId`, `name`, `dose`, `reason`, `scheduledTime`, `re
   "nextCursor": null
 }
 ```
+
+**409** the entry that `cursor` names was deleted: search again.
 
 ### `GET /symptoms`
 
