@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -48,6 +49,7 @@ describe('Rate limits (integration)', () => {
     ['entries', 'post', '/entries', 300],
     ['sleep', 'post', '/sleep', 300],
     ['medications', 'post', '/medications', 300],
+    ['doses', 'put', `/doses/${randomUUID()}`, 300],
   ] as const)(
     'count the calls of each patient: %s',
     async (_label, method, path, limit) => {
