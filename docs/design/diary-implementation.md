@@ -20,7 +20,7 @@ The design says what we build and why. This says in what order, and in which fil
 flowchart TB
     p1["1. Web test setup"] --> p5a["5a. Base UI"] --> p5b["5b. Shared layout"] --> p6a["6a. Read a diary day"]
     p2["2. Time helper"] --> p3a["3a. Read entries"] --> p3b["3b. Add, edit and delete entries"] --> p6a
-    p6a --> p6b["6b. Add an entry"] --> p7["7. Edit and delete entries"] --> p8["8. Sleep"] --> p11["11. Medications screen"]
+    p6a --> p6b["6b. Add an entry"] --> p7a["7a. Edit and delete entries"] --> p7b["7b. Remove the dashboard"] --> p8["8. Sleep"] --> p11["11. Medications screen"]
     p3b --> p9["9. Medications API"] --> p10["10. Doses API"] --> p11
     p11 --> p12["12. Calendar"] --> p13["13. Search"]
     p4["4. Demo data"]
@@ -246,28 +246,45 @@ In `apps/web/`:
 - `~ test/api-client.test.tsx`: `PUT` and a save with no answer
 - `~ test/diary-day.test.tsx`: adding, saving at 04:02 from a page opened before 4 am, and a failed save and one with no answer, which both keep the text. The second also reloads the day
 
-## PR 7. Edit and delete entries, and remove the dashboard
+## PR 7a. Edit and delete entries
 
-Done when: a patient can edit and delete entries and lands on the diary, and the dashboard and `GET /entries` are gone.
+Status: done
+
+Goal: a patient edits and deletes entries on the day view. Removing the dashboard and `GET /entries` waits for PR 7b, because one PR for both is over 1,000 lines.
+
+Done when: a patient can edit and delete entries.
 
 In `apps/web/`:
 - `+ components/diary/entry-panel.tsx`: the side panel for editing
 - `~ components/diary/entry-list.tsx`: edit, and delete with confirmation
 - `+ components/diary/confirm-dialog.tsx`: asks before something that cannot be undone. Medications use it too
 - `~ components/diary/day-view.tsx`: opens the panel
-- `~ hooks/use-entries.ts`: edit and delete. The old list request goes
+- `~ components/diary/entry-fields.tsx`: unique field ids, so the add form and the panel can be open together
+- `~ hooks/use-entries.ts`: edit and delete. The old list request stays until PR 7b
+- `+ test/diary-edit.test.tsx`: editing and deleting
+- `~ docs/repo-layout.md` (root): the edit panel and the confirmation
+
+## PR 7b. Remove the dashboard and `GET /entries`
+
+Done when: a patient lands on the diary, and the dashboard and `GET /entries` are gone.
+
+In `apps/web/`:
 - `~ app/(authenticated)/clinics/[clinicId]/page.tsx`: the dashboard goes. Patients are sent to the diary, doctors to their patients, and other admins to Members
 - `~ app/(authenticated)/dashboard/page.tsx`: "My dashboard" becomes "My diary"
 - `~ app/auth/verify/page.tsx`: no longer says "Redirecting to dashboard..."
 - `~ lib/active-clinic.ts`: a patient's home is the diary, and an admin's is Members. Its comment no longer says that someone can be a patient and a doctor at one clinic
 - `~ lib/navigation.ts`: the Dashboard link goes
 - `~ lib/format.ts`: remove what only the dashboard used
-- `+ test/diary-edit.test.tsx`, `+ test/clinic-home.test.tsx`: editing and deleting, and where each role lands
+- `~ hooks/use-entries.ts`: the old list request goes
+- `+ test/clinic-home.test.tsx`: where each role lands
+- `- test/clinic-dashboard.test.tsx`: the dashboard page is gone
+- `~ test/app-shell.test.tsx`, `~ test/dashboard.test.tsx`, `~ test/invite.test.tsx`, `~ test/api-client.test.tsx`: the new home pages, and a request that is not `GET /entries`
 
 Removing `GET /entries`:
 - `~ apps/api/src/entries/entries.controller.ts`, `~ apps/api/src/entries/entries.service.ts`: the route
 - `- packages/contracts/src/entries/entry-list.response.ts`, `~ packages/contracts/src/entries/index.ts`: its shape
-- `~ apps/api/test/clinics.int-spec.ts`: isolation checks use `GET /diary/days/:date` instead
+- `~ apps/api/test/clinics.int-spec.ts`, `~ apps/api/test/entries.int-spec.ts`: isolation and diary reads use `GET /diary/days/:date` instead
+- `~ apps/api/test/app.e2e-spec.ts`: a new patient lands on the diary
 - `~ docs/api.md`, `~ README.md`, `~ docs/repo-layout.md`, `~ apps/api/README.md`: no longer mention it
 
 ## PR 8. Sleep

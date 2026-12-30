@@ -49,7 +49,8 @@ personal-health-log/
 │       │   │   └── settings/            # Placeholder
 │       │   └── layout.tsx               # Root layout: font, SWR provider, toasts
 │       ├── components/                  # Side menu, header, dialogs; ui/ holds shadcn components (do not hand-edit)
-│       │   └── diary/                   # Day view: navigator, entry form, moods, symptoms, entry list
+│       │   └── diary/                   # Day view: navigator, entry form, moods, symptoms, entry list,
+│       │                                # edit panel, and a confirmation before deleting
 │       ├── hooks/                       # SWR hooks, one per resource (auth, clinics, entries, diary day,
 │       │                                # symptoms, invitations, members, patients), and use-active-clinic
 │       ├── lib/

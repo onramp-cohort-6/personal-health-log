@@ -23,15 +23,20 @@ interface Props {
   symptoms: SymptomResponse[];
   /** On today the time may stay empty, which means "now" */
   timeOptional: boolean;
+  /** Distinguishes the add form from the edit panel when both are on the page */
+  idPrefix?: string;
 }
 
-/** Mood, note, symptoms and time. Shared by adding and, later, editing. */
+/** Mood, note, symptoms and time. Shared by adding and editing. */
 export function EntryFields({
   values,
   onChange,
   symptoms,
   timeOptional,
+  idPrefix = 'entry',
 }: Props) {
+  const noteId = `${idPrefix}-note`;
+  const timeId = `${idPrefix}-time`;
   return (
     <div className="space-y-4">
       <div className="space-y-2">
@@ -42,9 +47,9 @@ export function EntryFields({
         />
       </div>
       <div className="space-y-2">
-        <Label htmlFor="entry-note">Note</Label>
+        <Label htmlFor={noteId}>Note</Label>
         <Textarea
-          id="entry-note"
+          id={noteId}
           value={values.note}
           onChange={(e) => onChange({ ...values, note: e.target.value })}
           maxLength={1000}
@@ -59,9 +64,9 @@ export function EntryFields({
         />
       </div>
       <div className="max-w-40 space-y-2">
-        <Label htmlFor="entry-time">Time</Label>
+        <Label htmlFor={timeId}>Time</Label>
         <Input
-          id="entry-time"
+          id={timeId}
           type="time"
           value={values.time}
           onChange={(e) => onChange({ ...values, time: e.target.value })}
