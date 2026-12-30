@@ -28,7 +28,7 @@ src/
   entries/        # /entries schemas
   sleep/          # /sleep schemas
   medications/    # /medications schemas
-  doses/          # Dose status on a diary day
+  doses/          # /doses schemas
   symptoms/       # /symptoms schemas
   diary/          # /diary schemas
   health/         # GET /health schema

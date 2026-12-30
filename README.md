@@ -88,6 +88,10 @@ The scoped client also refuses raw SQL and relations that would reach protected 
 | `PUT /medications/:id` | Clinic, `PATIENT` | Corrects or changes a medication |
 | `DELETE /medications/:id` | Clinic, `PATIENT` | Deletes a medication with no recorded doses |
 | `POST /medications/:id/stop` | Clinic, `PATIENT` | Stops a medication |
+| `PUT /medications/:id/doses/due` | Clinic, `PATIENT` | Records a due dose |
+| `POST /medications/:id/doses` | Clinic, `PATIENT` | Records a when-needed dose |
+| `PUT /doses/:id` | Clinic, `PATIENT` | Corrects a recorded dose |
+| `DELETE /doses/:id` | Clinic, `PATIENT` | Undoes a recorded dose |
 | `GET /symptoms` | Clinic, `PATIENT` | The library and the patient's own symptom names |
 | `GET /patients` | Clinic, `DOCTOR` | The doctor's assigned patients |
 
