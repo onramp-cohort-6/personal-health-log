@@ -10,7 +10,7 @@ import {
   membershipAt,
   whenNeededDose,
 } from './fixtures';
-import { renderPage } from './render';
+import { apiError, renderPage } from './render';
 
 const zone = 'UTC';
 const today = () => diaryToday(zone);
@@ -214,6 +214,43 @@ describe('Medications on the day view', () => {
       name: 'Taken Propranolol 50 mg',
     });
     expect(within(dialog).getByLabelText('Taken at')).toHaveValue('08:00');
+  });
+
+  it('shows the real date of a time after midnight, and keeps it when the save fails', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-22T12:00:00.000Z'));
+    let fail = true;
+    const { user } = renderDiary({
+      date: '2026-12-20',
+      day: diaryDay(
+        '2026-12-20',
+        [],
+        [],
+        [dueDose({ scheduledTime: '23:00' })],
+      ),
+      api: {
+        [`PUT /medications/${MED}/doses/due`]: () =>
+          fail ? apiError(500, 'Broken') : { id: DOSE },
+      },
+    });
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Taken Propranolol 50 mg 23:00',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    const time = within(dialog).getByLabelText('Taken at');
+    await user.clear(time);
+    await user.type(time, '00:20');
+    expect(dialog).toHaveTextContent('Saved as 00:20 on 2026-12-21');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/Something went wrong/)).toBeVisible();
+    expect(time).toHaveValue('00:20');
+
+    fail = false;
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('asks when a dose is ticked more than 4 hours early', async () => {

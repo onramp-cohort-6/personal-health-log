@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import type { DoseStatus } from '@repo/contracts';
 import {
   DIARY_DAY_START,
-  calendarDateOfDose,
   isMoreThanFourHoursEarly,
   localFromMoment,
   momentFromDoseTime,
@@ -44,12 +43,6 @@ interface Props {
   }) => void;
 }
 
-function morningAfter(date: string, time: string, nextMorning: boolean) {
-  return nextMorning && time >= DIARY_DAY_START
-    ? calendarDateOfDose(date, time, true)
-    : date;
-}
-
 /** Asks for a dose time, and for Taken or Skipped when correcting. */
 export function DoseDialog({ state, saving, onOpenChange, onSave }: Props) {
   const [status, setStatus] = useState<DoseStatus>('TAKEN');
@@ -71,6 +64,7 @@ export function DoseDialog({ state, saving, onOpenChange, onSave }: Props) {
     status === 'TAKEN' && time
       ? momentFromDoseTime(state.date, time, state.timeZone, nextMorning)
       : null;
+  const saved = takenAt && localFromMoment(takenAt, state.timeZone);
   const ambiguous =
     status === 'TAKEN' &&
     time >= DIARY_DAY_START &&
@@ -169,10 +163,9 @@ export function DoseDialog({ state, saving, onOpenChange, onSave }: Props) {
                 />
               </div>
             )}
-            {takenAt && (
+            {saved && (
               <p className="text-sm text-gray-600">
-                Saved as {localFromMoment(takenAt, state.timeZone).time} on{' '}
-                {morningAfter(state.date, time, nextMorning)}
+                Saved as {saved.time} on {saved.date}
               </p>
             )}
           </div>
