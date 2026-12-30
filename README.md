@@ -78,6 +78,9 @@ The scoped client also refuses raw SQL and relations that would reach protected 
 | `GET /members/:id/assignments` | Clinic, `ADMIN` | Who a doctor or patient can be assigned to. `PATCH` changes it |
 | `GET /invitations` | Clinic, `ADMIN` | Invitations nobody accepted yet. Admins also send, send again and cancel |
 | `GET /entries` | Clinic, `PATIENT` | The patient's own entries |
+| `POST /entries` | Clinic, `PATIENT` | Adds an entry |
+| `PUT /entries/:id` | Clinic, `PATIENT` | Replaces an entry |
+| `DELETE /entries/:id` | Clinic, `PATIENT` | Deletes an entry |
 | `GET /diary/days/:date` | Clinic, `PATIENT` | One diary day |
 | `GET /symptoms` | Clinic, `PATIENT` | The library and the patient's own symptom names |
 | `GET /patients` | Clinic, `DOCTOR` | The doctor's assigned patients |
@@ -173,8 +176,7 @@ Run `npm run setup` again first; it fixes most problems.
 
 ## Not built yet
 
-- **Entries:** adding, editing and deleting. The API can already read a day.
-- **Diary screens:** the day, calendar and search pages.
+- **Diary screens:** the day, calendar and search pages. The API can already add, edit and delete entries.
 - **Reports:** building a report from the diary, sharing it with a doctor, and the doctor's view of it.
 - **Members:** changing roles, and removing or restoring people. Admins can invite people and assign doctors.
 - **Membership and assignment rules:** those marked **(not enforced yet)** in [`docs/schema.md`](docs/schema.md).

@@ -81,20 +81,20 @@ Links a doctor's membership to a patient's membership in the same clinic. A pati
 
 A patient can have any number of entries per day. A patient at two clinics keeps two separate diaries.
 
-An entry needs at least one of a mood, a note or a symptom. The service checks this **(not enforced yet)**: symptoms are in another table, so a `CHECK` cannot see them.
+An entry needs at least one of a mood, a note or a symptom. The service checks this: symptoms are in another table, so a `CHECK` cannot see them.
 
 **Why a day is stored as well as a moment.** An entry saved at 23:30 in Beirut is already the next day in Melbourne. If the day were worked out from `occurredAt`, entries would jump between days when the patient travels. `localDate` fixes the day when the entry is saved, and `timeZone` lets the screen show the time the patient saw. `Dose` works the same way.
 
-**A diary day runs from 4 am to 4 am** **(not enforced yet)**. An entry or dose at 00:20 on Monday belongs to Sunday, so `localDate` can be the day before the date in `occurredAt` or `takenAt`. Sleep is the exception: its `localDate` is the calendar date the patient woke up. [`diary-design.md`](design/diary-design.md) explains why.
+**A diary day runs from 4 am to 4 am**. An entry or dose at 00:20 on Monday belongs to Sunday, so `localDate` can be the day before the date in `occurredAt` or `takenAt`. Sleep is the exception: its `localDate` is the calendar date the patient woke up. [`diary-design.md`](design/diary-design.md) explains why.
 
 ### Symptom and EntrySymptom: what the patient felt
 
 `Symptom` is a list of names. `EntrySymptom` links one to an entry, with a `severity` from 1 (very mild) to 5 (very severe).
 
 - A symptom with no `clinicId` and no `patientId` is in the **library**, which every patient can pick from. With both, it is **one patient's own**. The database refuses a row with only one of them.
-- Names are unique per owner, ignoring case. The database does not compare a patient's own names with the library's, so the service must look in the library first. Otherwise a patient could add "headache" next to the library's "Headache" and split a count in two **(not enforced yet)**.
-- A symptom appears once per entry. Deleting the entry deletes its `EntrySymptom` rows. A patient's own `Symptom` that no entry uses any more is deleted too, by the service **(not enforced yet)**.
-- An entry may use only library symptoms and the patient's own. The database does not check this, so the service must look the symptom up through the scoped client first **(not enforced yet)**.
+- Names are unique per owner, ignoring case. The database does not compare a patient's own names with the library's, so the service looks in the library first. Otherwise a patient could add "headache" next to the library's "Headache" and split a count in two.
+- A symptom appears once per entry. Deleting the entry deletes its `EntrySymptom` rows. A patient's own `Symptom` that no entry uses any more is deleted too, by the service.
+- An entry may use only library symptoms and the patient's own. The database does not check this, so the service looks the symptom up through the scoped client first.
 
 ### Medication: what the patient takes
 
@@ -188,7 +188,7 @@ Rights come from the roles on the active membership.
 
 The diary is entries, symptoms, medications, doses and sleep. Library symptoms are read-only for everyone. Doctors will see only the reports a patient shares with them.
 
-The scoped client enforces all of this. Today's routes let a patient read their own entries and one diary day, a doctor read their patient list, and admins invite people and assign doctors. Nobody can change a row's clinic or owner (the user of a membership, the doctor and patient of an assignment, the patient of an entry).
+The scoped client enforces all of this. Today's routes let a patient add, edit, delete and read their own entries, a doctor read their patient list, and admins invite people and assign doctors. Nobody can change a row's clinic or owner (the user of a membership, the doctor and patient of an assignment, the patient of an entry).
 
 Anything the caller cannot see should answer 404, the same as something that does not exist.
 

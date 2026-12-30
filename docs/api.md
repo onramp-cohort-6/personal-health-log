@@ -26,6 +26,9 @@ Every route of the API (`apps/api`, <http://localhost:3001> in development). Upd
 | [`GET /diary/days/:date`](#get-diarydaysdate) | `PATIENT` |
 | [`GET /symptoms`](#get-symptoms) | `PATIENT` |
 | [`GET /entries`](#get-entries) | `PATIENT` |
+| [`POST /entries`](#post-entries) | `PATIENT` |
+| [`PUT /entries/:id`](#put-entriesid) | `PATIENT` |
+| [`DELETE /entries/:id`](#delete-entriesid) | `PATIENT` |
 
 ## Rules for every route
 
@@ -64,7 +67,7 @@ Errors use the HTTP status, with a JSON body:
 | 403 | Not an active member of the clinic, lacking the role, or wrong `Origin` |
 | 404 | Not found. A row in another clinic gives the same answer as a missing one, so the API never confirms it exists |
 | 409 | The request conflicts with current data |
-| 429 | Too many requests. The `Retry-After` header or `retryAfter` in the body gives the seconds to wait. All API processes count together, in Redis |
+| 429 | Too many requests. The `Retry-After` header or `retryAfter` in the body gives the seconds to wait. All API processes count together, in Redis. A patient has 300 calls an hour for each route that writes to the diary |
 | 500 | A bug. Details are logged and never returned |
 
 ## Health
@@ -360,6 +363,33 @@ Each entry has `id`, `patientId`, `occurredAt`, `localDate`, `timeZone`, `mood`,
 `note` is `null` when the patient logged only a mood or symptoms.
 
 Newest first, without pages.
+
+### `POST /entries`
+
+*Clinic, `PATIENT`.* Adds an entry. Send the diary day, the clock time and the time zone. An entry holds at most 20 symptoms.
+
+```json
+{
+  "localDate": "2026-12-20",
+  "time": "13:00",
+  "timeZone": "Asia/Beirut",
+  "mood": 2,
+  "note": "Headache after lunch",
+  "symptoms": [{ "symptomId": "a11e…", "severity": 4 }]
+}
+```
+
+A typed name is `{ "name": "Tingling hands", "severity": 2 }`. **201** the saved entry.
+
+**400** no mood, note or symptom; a future time; the same symptom twice. **404** another patient's symptom.
+
+### `PUT /entries/:id`
+
+*Clinic, `PATIENT`.* Replaces the entry. Send `time`, `mood`, `note` and `symptoms`. The date and zone stay as saved. **200** the saved entry. **404** unknown or another patient's.
+
+### `DELETE /entries/:id`
+
+*Clinic, `PATIENT`.* Deletes the entry and its symptoms. **204**. **404** as above.
 
 ## Adding a route
 

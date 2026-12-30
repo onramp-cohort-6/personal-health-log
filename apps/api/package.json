@@ -35,6 +35,7 @@
     "@nestjs/throttler": "^6.8.0",
     "@repo/contracts": "*",
     "@repo/db": "*",
+    "@repo/time": "*",
     "bullmq": "^5.81.6",
     "cookie-parser": "^1.4.7",
     "helmet": "^9.0.0",
@@ -79,6 +80,9 @@
     "transform": {
       "^.+\\.(t|j)s$": "ts-jest"
     },
+    "transformIgnorePatterns": [
+      "node_modules/(?!(temporal-polyfill|temporal-utils|temporal-spec)/)"
+    ],
     "collectCoverageFrom": [
       "**/*.(t|j)s"
     ],
