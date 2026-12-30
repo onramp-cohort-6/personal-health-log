@@ -1,22 +1,21 @@
 import { z } from 'zod';
-import { localDateSchema, localTimeSchema, timeZoneSchema } from '../common';
+import {
+  localDateSchema,
+  localTimeSchema,
+  textSchema,
+  timeZoneSchema,
+} from '../common';
 
-const medicationNameSchema = z
-  .string()
-  .trim()
+const medicationNameSchema = textSchema
   .min(1, 'Enter a medication name')
   .max(60, 'Keep the name to 60 characters or fewer');
 
-const medicationDoseSchema = z
-  .string()
-  .trim()
+const medicationDoseSchema = textSchema
   .max(40, 'Keep the dose to 40 characters or fewer')
   .nullable()
   .optional();
 
-const medicationReasonSchema = z
-  .string()
-  .trim()
+const medicationReasonSchema = textSchema
   .max(80, 'Keep the reason to 80 characters or fewer')
   .nullable()
   .optional();
@@ -25,7 +24,7 @@ const medicationReasonSchema = z
 export const medicationFields = {
   name: medicationNameSchema,
   dose: medicationDoseSchema,
-  times: z.array(localTimeSchema),
+  times: z.array(localTimeSchema).max(12, 'Add at most 12 times'),
   reason: medicationReasonSchema,
 };
 

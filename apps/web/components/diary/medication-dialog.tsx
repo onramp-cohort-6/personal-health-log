@@ -2,7 +2,11 @@
 
 import { useEffect } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
-import { medicationCreateRequestSchema, type DueDose } from '@repo/contracts';
+import {
+  medicationCreateRequestSchema,
+  medicationUpdateRequestSchema,
+  type DueDose,
+} from '@repo/contracts';
 import { momentFromDiaryTime } from '@repo/time';
 import { createMedication, updateMedication } from '@/hooks/use-medications';
 import { browserTimeZone } from '@/hooks/use-today';
@@ -103,25 +107,27 @@ export function MedicationDialog({
       times: parsedTimes,
       reason: values.reason.trim() === '' ? null : values.reason,
     };
+    const refuse = (error: { issues: { message: string }[] }) =>
+      form.setError('root', {
+        message: error.issues[0]?.message ?? 'Check the medication',
+      });
     try {
       if (current) {
-        await updateMedication(
-          clinicId,
-          current.id,
-          {
-            timeZone: browserTimeZone(),
-            updatedAt: new Date(current.updatedAt).toISOString(),
-            ...fields,
-          },
-          reloadDay,
-        );
+        const body = medicationUpdateRequestSchema.safeParse({
+          timeZone: browserTimeZone(),
+          updatedAt: new Date(current.updatedAt).toISOString(),
+          ...fields,
+        });
+        if (!body.success) return refuse(body.error);
+        await updateMedication(clinicId, current.id, body.data, reloadDay);
       } else {
-        const body = medicationCreateRequestSchema.parse({
+        const body = medicationCreateRequestSchema.safeParse({
           localDate: date,
           timeZone: browserTimeZone(),
           ...fields,
         });
-        await createMedication(clinicId, body, reloadDay);
+        if (!body.success) return refuse(body.error);
+        await createMedication(clinicId, body.data, reloadDay);
       }
       onOpenChange(false);
     } catch (error) {
@@ -143,18 +149,19 @@ export function MedicationDialog({
         <form className="space-y-3" onSubmit={submit}>
           <div className="space-y-1">
             <Label htmlFor="med-name">Name</Label>
-            <Input
-              id="med-name"
-              {...form.register('name', { required: true })}
-            />
+            <Input id="med-name" maxLength={60} {...form.register('name')} />
           </div>
           <div className="space-y-1">
             <Label htmlFor="med-dose">Dose</Label>
-            <Input id="med-dose" {...form.register('dose')} />
+            <Input id="med-dose" maxLength={40} {...form.register('dose')} />
           </div>
           <div className="space-y-1">
             <Label htmlFor="med-reason">Reason</Label>
-            <Input id="med-reason" {...form.register('reason')} />
+            <Input
+              id="med-reason"
+              maxLength={80}
+              {...form.register('reason')}
+            />
           </div>
           <div className="space-y-2">
             <p className="text-sm font-medium">Times</p>
@@ -194,6 +201,11 @@ export function MedicationDialog({
               Today&apos;s {missed[0]!.scheduledTime} dose isn&apos;t recorded.
               If you took it, record it before making this change. Otherwise it
               will be saved as the new dose.
+            </p>
+          )}
+          {form.formState.errors.root && (
+            <p role="alert" className="text-sm text-error">
+              {form.formState.errors.root.message}
             </p>
           )}
           <DialogFooter>
