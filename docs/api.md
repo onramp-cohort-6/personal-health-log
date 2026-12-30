@@ -69,14 +69,14 @@ The API checks the caller's membership at that clinic on every request. The head
 Errors use the HTTP status, with a JSON body:
 
 ```json
-{ "statusCode": 403, "message": "You are not a member of this clinic", "error": "Forbidden" }
+{ "statusCode": 403, "message": "You do not have access to this", "error": "Forbidden" }
 ```
 
 | Status | When |
 | --- | --- |
 | 400 | The body or query is invalid (`errors` lists each problem), or `X-Clinic-Id` is missing or not a UUID |
 | 401 | No session, or an expired one. A stale cookie is cleared |
-| 403 | Not an active member of the clinic, lacking the role, or wrong `Origin` |
+| 403 | Not an active member of the clinic, lacking the role, or wrong `Origin`. The answer is the same for each, so it never says why. The reason is in the log of the API |
 | 404 | Not found. A row in another clinic gives the same answer as a missing one, so the API never confirms it exists |
 | 409 | The request conflicts with current data |
 | 429 | Too many requests. The `Retry-After` header or `retryAfter` in the body gives the seconds to wait. All API processes count together, in Redis. A patient has 300 calls an hour for each route that writes to the diary |

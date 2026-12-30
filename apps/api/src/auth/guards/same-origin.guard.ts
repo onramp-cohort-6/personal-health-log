@@ -1,10 +1,11 @@
 import {
   CanActivate,
   ExecutionContext,
-  ForbiddenException,
   Injectable,
+  Logger,
 } from '@nestjs/common';
 import type { Request } from 'express';
+import { NoAccessException } from '../../common';
 
 /**
  * Accepts a request only when its Origin header is the web app (APP_URL).
@@ -13,12 +14,15 @@ import type { Request } from 'express';
  */
 @Injectable()
 export class SameOriginGuard implements CanActivate {
+  private readonly logger = new Logger(SameOriginGuard.name);
+
   canActivate(context: ExecutionContext): boolean {
     const request = context.switchToHttp().getRequest<Request>();
     const allowed = new URL(process.env.APP_URL).origin;
 
     if (request.headers.origin !== allowed) {
-      throw new ForbiddenException('Request origin is not allowed');
+      this.logger.warn('Refused: the Origin is not APP_URL');
+      throw new NoAccessException();
     }
     return true;
   }
