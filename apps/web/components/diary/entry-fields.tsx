@@ -1,5 +1,6 @@
 'use client';
 
+import { Controller, type Control } from 'react-hook-form';
 import type { Mood, SymptomResponse } from '@repo/contracts';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -17,9 +18,8 @@ export interface EntryFieldValues {
   symptoms: ChosenSymptom[];
 }
 
-interface Props {
-  values: EntryFieldValues;
-  onChange: (values: EntryFieldValues) => void;
+interface Props<Request> {
+  control: Control<EntryFieldValues, unknown, Request>;
   symptoms: SymptomResponse[];
   /** On today the time may stay empty, which means "now" */
   timeOptional: boolean;
@@ -28,39 +28,42 @@ interface Props {
 }
 
 /** Mood, note, symptoms and time. Shared by adding and editing. */
-export function EntryFields({
-  values,
-  onChange,
+export function EntryFields<Request>({
+  control,
   symptoms,
   timeOptional,
   idPrefix = 'entry',
-}: Props) {
+}: Props<Request>) {
   const noteId = `${idPrefix}-note`;
   const timeId = `${idPrefix}-time`;
   return (
     <div className="space-y-4">
       <div className="space-y-2">
         <Label>Mood</Label>
-        <MoodPicker
-          value={values.mood}
-          onChange={(mood) => onChange({ ...values, mood })}
+        <Controller
+          control={control}
+          name="mood"
+          render={({ field }) => (
+            <MoodPicker value={field.value} onChange={field.onChange} />
+          )}
         />
       </div>
       <div className="space-y-2">
         <Label htmlFor={noteId}>Note</Label>
-        <Textarea
-          id={noteId}
-          value={values.note}
-          onChange={(e) => onChange({ ...values, note: e.target.value })}
-          maxLength={1000}
-        />
+        <Textarea id={noteId} maxLength={1000} {...control.register('note')} />
       </div>
       <div className="space-y-2">
         <Label>Symptoms</Label>
-        <SymptomPicker
-          library={symptoms}
-          value={values.symptoms}
-          onChange={(next) => onChange({ ...values, symptoms: next })}
+        <Controller
+          control={control}
+          name="symptoms"
+          render={({ field }) => (
+            <SymptomPicker
+              library={symptoms}
+              value={field.value}
+              onChange={field.onChange}
+            />
+          )}
         />
       </div>
       <div className="max-w-40 space-y-2">
@@ -68,9 +71,8 @@ export function EntryFields({
         <Input
           id={timeId}
           type="time"
-          value={values.time}
-          onChange={(e) => onChange({ ...values, time: e.target.value })}
           required={!timeOptional}
+          {...control.register('time')}
         />
         {timeOptional && (
           <p className="text-xs text-gray-600">
@@ -80,6 +82,17 @@ export function EntryFields({
       </div>
     </div>
   );
+}
+
+/** The part of the request that adding and editing share. */
+export function entryRequestFields(values: EntryFieldValues) {
+  return {
+    mood: values.mood,
+    note: values.note.trim() ? values.note : null,
+    symptoms: values.symptoms.map(({ symptomId, name, severity }) =>
+      symptomId ? { symptomId, severity } : { name, severity },
+    ),
+  };
 }
 
 export function hasEntryContent(values: EntryFieldValues): boolean {

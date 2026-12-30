@@ -159,6 +159,12 @@ export function SymptomPicker({ library, value, onChange }: Props) {
         <Input
           value={typed}
           onChange={(e) => setTyped(e.target.value)}
+          onKeyDown={(e) => {
+            // Enter adds the symptom, and does not save the entry
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            addTyped();
+          }}
           placeholder="Add a symptom"
           aria-label="Add a symptom"
           maxLength={40}

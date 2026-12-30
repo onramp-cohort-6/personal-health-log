@@ -1,14 +1,16 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
 import {
   entryUpdateRequestSchema,
   type EntryResponse,
+  type EntryUpdateRequest,
   type SymptomResponse,
 } from '@repo/contracts';
 import { localFromMoment } from '@repo/time';
 import { updateEntry } from '@/hooks/use-entries';
-import { toast } from 'sonner';
+import { firstError, requestResolver } from '@/lib/request-form';
 import { toastError } from '@/lib/toast-error';
 import { Button } from '@/components/ui/button';
 import {
@@ -21,6 +23,7 @@ import {
 } from '@/components/ui/sheet';
 import {
   EntryFields,
+  entryRequestFields,
   hasEntryContent,
   type EntryFieldValues,
 } from '@/components/diary/entry-fields';
@@ -33,7 +36,8 @@ interface Props {
   onOpenChange: (open: boolean) => void;
 }
 
-function valuesFrom(entry: EntryResponse): EntryFieldValues {
+function valuesFrom(entry: EntryResponse | null): EntryFieldValues {
+  if (!entry) return { mood: null, note: '', time: '', symptoms: [] };
   return {
     mood: entry.mood,
     note: entry.note ?? '',
@@ -54,48 +58,30 @@ export function EntryPanel({
   reloadDay,
   onOpenChange,
 }: Props) {
-  const [values, setValues] = useState<EntryFieldValues | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [timeError, setTimeError] = useState<string | null>(null);
+  const form = useForm<EntryFieldValues, unknown, EntryUpdateRequest>({
+    defaultValues: valuesFrom(entry),
+    resolver: requestResolver(entryUpdateRequestSchema, (values) => ({
+      ...entryRequestFields(values),
+      time: values.time,
+    })),
+  });
+  const filled = useWatch({ control: form.control, compute: hasEntryContent });
+  const { errors, isSubmitting: saving } = form.formState;
+  const problem = firstError(errors);
 
   useEffect(() => {
-    setValues(entry ? valuesFrom(entry) : null);
-    setTimeError(null);
-  }, [entry]);
+    if (entry) form.reset(valuesFrom(entry));
+  }, [entry, form]);
 
-  const submit = async () => {
-    if (!entry || !values || !hasEntryContent(values) || saving) return;
-    if (values.time === '') {
-      setTimeError('Enter a time');
-      return;
-    }
-    setTimeError(null);
-
-    const parsed = entryUpdateRequestSchema.safeParse({
-      time: values.time,
-      mood: values.mood,
-      note: values.note.trim() ? values.note : null,
-      symptoms: values.symptoms.map((symptom) =>
-        symptom.symptomId
-          ? { symptomId: symptom.symptomId, severity: symptom.severity }
-          : { name: symptom.name, severity: symptom.severity },
-      ),
-    });
-    if (!parsed.success) {
-      toast.error(parsed.error.issues[0]?.message ?? 'Check the entry');
-      return;
-    }
-
-    setSaving(true);
+  const submit = form.handleSubmit(async (body) => {
+    if (!entry) return;
     try {
-      await updateEntry(clinicId, entry.id, parsed.data, reloadDay);
+      await updateEntry(clinicId, entry.id, body, reloadDay);
       onOpenChange(false);
     } catch (error) {
       toastError(error);
-    } finally {
-      setSaving(false);
     }
-  };
+  });
 
   return (
     <Sheet open={entry !== null} onOpenChange={onOpenChange}>
@@ -106,35 +92,34 @@ export function EntryPanel({
             The date stays as saved. You can change the time.
           </SheetDescription>
         </SheetHeader>
-        {values && (
+        <form className="contents" noValidate onSubmit={submit}>
           <div className="space-y-4 px-4">
             <EntryFields
-              values={values}
-              onChange={setValues}
+              control={form.control}
               symptoms={symptoms}
               timeOptional={false}
               idPrefix="edit-entry"
             />
-            {timeError && <p className="text-sm text-error">{timeError}</p>}
+            {problem && (
+              <p role="alert" className="text-sm text-error">
+                {problem}
+              </p>
+            )}
           </div>
-        )}
-        <SheetFooter>
-          <Button
-            type="button"
-            onClick={submit}
-            disabled={!values || !hasEntryContent(values) || saving}
-          >
-            Save changes
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={saving}
-            onClick={() => onOpenChange(false)}
-          >
-            Cancel
-          </Button>
-        </SheetFooter>
+          <SheetFooter>
+            <Button type="submit" disabled={!filled || saving}>
+              Save changes
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={saving}
+              onClick={() => onOpenChange(false)}
+            >
+              Cancel
+            </Button>
+          </SheetFooter>
+        </form>
       </SheetContent>
     </Sheet>
   );

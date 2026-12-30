@@ -66,7 +66,7 @@ Clinic isolation is enforced in **one place**, the scoped client (`packages/data
 - Protected routes go under `app/(authenticated)/`. The `proxy.ts` middleware short-circuits unauthed access.
 - Data fetching = SWR hooks under `hooks/`, one per resource. Type with `@repo/contracts` types. See `hooks/use-clinics.ts` for the pattern. Clinic-scoped requests send the `X-Clinic-Id` header.
 - API calls go through `lib/api.ts`. Errors become `ApiError` instances — catch in submit handlers and toast.
-- Forms = `react-hook-form` + `zodResolver(<schema from contracts>)`. See `app/login/page.tsx`.
+- Forms = `react-hook-form` + `zodResolver(<schema from contracts>)`. See `app/login/page.tsx`. When the fields differ from the request, such as an empty note that is sent as null, use `requestResolver` from `lib/request-form.ts`, which does the same after turning the fields into the request. See `components/diary/entry-form.tsx`.
 - Tests: `*.test.tsx` in `apps/web/test/`, with Vitest and React Testing Library. Render through `renderPage` from `test/render.tsx`, which fakes the API at `fetch`, so the real hooks run. Every screen needs its loading, empty, error and wrong-role states covered.
 - UI primitives live in `components/ui/` and come from shadcn. **Don't hand-edit them.** Use `npx shadcn@latest add <component>` or the shadcn MCP server (configured in `.mcp.json`).
 - The primitives are built on Base UI (shadcn style `base-nova`), not Radix. To make one element look like another, use `render={<Button />}`, not `asChild`. A link that looks like a button stays a link: `<Link className={buttonVariants()}>`.
