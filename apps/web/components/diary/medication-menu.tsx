@@ -1,6 +1,5 @@
 'use client';
 
-import type { DueDose, WhenNeededDose } from '@repo/contracts';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -8,27 +7,20 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-
-type Row = DueDose | WhenNeededDose;
+import type {
+  ManagedMedication,
+  MedicationAction,
+} from '@/components/diary/medication-actions';
 
 interface Props {
-  row: Row;
+  row: ManagedMedication;
   date: string;
   today: string;
-  onEdit: (row: Row) => void;
-  onStop: (row: Row) => void;
-  onDelete: (row: Row) => void;
+  onAction: (action: MedicationAction) => void;
 }
 
 /** The "⋯" menu. A past day or a stopped medication offers only Delete. */
-export function MedicationMenu({
-  row,
-  date,
-  today,
-  onEdit,
-  onStop,
-  onDelete,
-}: Props) {
+export function MedicationMenu({ row, date, today, onAction }: Props) {
   const canManage = date === today && row.current !== null;
   const label = row.dose ? `${row.name} ${row.dose}` : row.name;
 
@@ -49,10 +41,10 @@ export function MedicationMenu({
       <DropdownMenuContent align="end" className="w-48">
         {canManage && (
           <>
-            <DropdownMenuItem onClick={() => onEdit(row)}>
+            <DropdownMenuItem onClick={() => onAction({ kind: 'edit', row })}>
               Edit
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => onStop(row)}>
+            <DropdownMenuItem onClick={() => onAction({ kind: 'stop', row })}>
               Stop
             </DropdownMenuItem>
           </>
@@ -60,7 +52,7 @@ export function MedicationMenu({
         <DropdownMenuItem
           variant="destructive"
           disabled={!row.canDelete}
-          onClick={() => onDelete(row)}
+          onClick={() => onAction({ kind: 'delete', row })}
         >
           Delete
         </DropdownMenuItem>
