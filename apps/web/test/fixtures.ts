@@ -1,4 +1,5 @@
 import type {
+  DiaryCalendarResponse,
   DiaryDayResponse,
   DueDose,
   EntryResponse,
@@ -116,6 +117,14 @@ export const whenNeededDose = (
   }),
   canDelete: true,
   ...over,
+});
+
+export const diaryCalendar = (
+  month: string,
+  days: DiaryCalendarResponse['days'] = [],
+): DiaryCalendarResponse => ({
+  month,
+  days,
 });
 
 export const diaryDay = (
