@@ -1,15 +1,17 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
 import {
   sleepCreateRequestSchema,
-  sleepUpdateRequestSchema,
+  type SleepCreateRequest,
   type SleepResponse,
 } from '@repo/contracts';
 import { localFromMoment, sleepPeriod } from '@repo/time';
 import { createSleep, updateSleep } from '@/hooks/use-sleep';
 import { browserTimeZone } from '@/hooks/use-today';
 import { formatSleepSpan } from '@/lib/format';
+import { firstError, requestResolver } from '@/lib/request-form';
 import { toastError } from '@/lib/toast-error';
 import { Button } from '@/components/ui/button';
 import {
@@ -22,6 +24,11 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+
+interface SleepFields {
+  bedTime: string;
+  wokeTime: string;
+}
 
 interface Props {
   clinicId: string;
@@ -54,9 +61,17 @@ export function SleepDialog({
   reloadDay,
   onOpenChange,
 }: Props) {
-  const [bedTime, setBedTime] = useState('');
-  const [wokeTime, setWokeTime] = useState('');
-  const [saving, setSaving] = useState(false);
+  const form = useForm<SleepFields, unknown, SleepCreateRequest>({
+    defaultValues: timesFrom(period),
+    resolver: requestResolver(sleepCreateRequestSchema, (times) => ({
+      ...times,
+      localDate: date,
+      timeZone: browserTimeZone(),
+    })),
+  });
+  const { bedTime = '', wokeTime = '' } = useWatch({ control: form.control });
+  const { errors, isSubmitting: saving } = form.formState;
+  const problem = firstError(errors);
   const zone = period?.timeZone ?? browserTimeZone();
   const preview =
     bedTime && wokeTime ? sleepPeriod(date, bedTime, wokeTime, zone) : null;
@@ -65,34 +80,26 @@ export function SleepDialog({
     localFromMoment(new Date(), browserTimeZone()).time < '04:00';
 
   useEffect(() => {
-    const next = timesFrom(period);
-    setBedTime(next.bedTime);
-    setWokeTime(next.wokeTime);
-  }, [period, open]);
+    if (open) form.reset(timesFrom(period));
+  }, [period, open, form]);
 
-  const submit = async () => {
-    if (!preview?.ok || saving) return;
-    setSaving(true);
+  const submit = form.handleSubmit(async (body) => {
     try {
       if (period) {
-        const parsed = sleepUpdateRequestSchema.parse({ bedTime, wokeTime });
-        await updateSleep(clinicId, period.id, parsed, reloadDay);
+        await updateSleep(
+          clinicId,
+          period.id,
+          { bedTime: body.bedTime, wokeTime: body.wokeTime },
+          reloadDay,
+        );
       } else {
-        const parsed = sleepCreateRequestSchema.parse({
-          localDate: date,
-          timeZone: browserTimeZone(),
-          bedTime,
-          wokeTime,
-        });
-        await createSleep(clinicId, parsed, reloadDay);
+        await createSleep(clinicId, body, reloadDay);
       }
       onOpenChange(false);
     } catch (error) {
       toastError(error);
-    } finally {
-      setSaving(false);
     }
-  };
+  });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -103,60 +110,57 @@ export function SleepDialog({
             The day is the date you woke up.
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-3">
-          <div className="space-y-1">
-            <Label htmlFor="sleep-bed">Fell asleep</Label>
-            <Input
-              id="sleep-bed"
-              type="time"
-              value={bedTime}
-              onChange={(e) => setBedTime(e.target.value)}
-            />
+        <form className="contents" onSubmit={submit}>
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <Label htmlFor="sleep-bed">Fell asleep</Label>
+              <Input id="sleep-bed" type="time" {...form.register('bedTime')} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="sleep-woke">Woke up</Label>
+              <Input
+                id="sleep-woke"
+                type="time"
+                {...form.register('wokeTime')}
+              />
+            </div>
+            {preview?.ok && (
+              <p className="text-sm text-gray-600">
+                {formatSleepSpan(
+                  preview.period.bedDate,
+                  preview.period.bedTime,
+                  preview.period.wokeDate,
+                  preview.period.wokeTime,
+                  preview.period.minutes,
+                )}
+              </p>
+            )}
+            {preview && !preview.ok && (
+              <p className="text-sm text-error">{preview.message}</p>
+            )}
+            {problem && (
+              <p role="alert" className="text-sm text-error">
+                {problem}
+              </p>
+            )}
+            {afterMidnight && !period && (
+              <p className="text-sm text-gray-600">{AFTER_MIDNIGHT}</p>
+            )}
           </div>
-          <div className="space-y-1">
-            <Label htmlFor="sleep-woke">Woke up</Label>
-            <Input
-              id="sleep-woke"
-              type="time"
-              value={wokeTime}
-              onChange={(e) => setWokeTime(e.target.value)}
-            />
-          </div>
-          {preview?.ok && (
-            <p className="text-sm text-gray-600">
-              {formatSleepSpan(
-                preview.period.bedDate,
-                preview.period.bedTime,
-                preview.period.wokeDate,
-                preview.period.wokeTime,
-                preview.period.minutes,
-              )}
-            </p>
-          )}
-          {preview && !preview.ok && (
-            <p className="text-sm text-error">{preview.message}</p>
-          )}
-          {afterMidnight && !period && (
-            <p className="text-sm text-gray-600">{AFTER_MIDNIGHT}</p>
-          )}
-        </div>
-        <DialogFooter>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={saving}
-            onClick={() => onOpenChange(false)}
-          >
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            disabled={!preview?.ok || saving}
-            onClick={submit}
-          >
-            Save sleep
-          </Button>
-        </DialogFooter>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={saving}
+              onClick={() => onOpenChange(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={!preview?.ok || saving}>
+              Save sleep
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );
