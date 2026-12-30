@@ -13,6 +13,7 @@ import {
   isMoreThanFourHoursEarly,
   localFromMoment,
   momentFromDoseTime,
+  nextDay,
   previousDay,
 } from '@repo/time';
 import {
@@ -51,6 +52,21 @@ function nowParts() {
 function nextMorningOf(takenAt: DateField, date: string, timeZone: string) {
   const parts = localFromMoment(new Date(takenAt), timeZone);
   return parts.date !== date && parts.time >= '04:00';
+}
+
+/**
+ * The time to save for a dose ticked now. A page left open past 4 am still
+ * shows the day before, so the time then belongs to the next morning. Null
+ * when the page is older than that, and only the patient knows the time.
+ */
+function takenNow(date: string) {
+  const now = nowParts();
+  if (diaryToday(browserTimeZone()) === date) {
+    return { time: now.time, nextMorning: false };
+  }
+  return now.date === nextDay(date)
+    ? { time: now.time, nextMorning: true }
+    : null;
 }
 
 function defaultTakenTime(
@@ -148,7 +164,8 @@ export function MedicationsCard({
   };
 
   const takeDue = (row: DueDose) => {
-    if (date !== today) {
+    const taken = date === today ? takenNow(date) : null;
+    if (!taken) {
       openDoseDialog(
         {
           title: `Taken ${medicationLabel(row.name, row.dose)}`,
@@ -172,7 +189,7 @@ export function MedicationsCard({
       setEarly(row);
       return;
     }
-    void saveDue(row, date, 'TAKEN', nowParts().time);
+    void saveDue(row, date, 'TAKEN', taken.time, taken.nextMorning);
   };
 
   const recordNeeded = (row: WhenNeededDose) => {
@@ -285,7 +302,6 @@ export function MedicationsCard({
                             clinicId,
                             item.record!.id,
                             {
-                              timeZone: browserTimeZone(),
                               status: value.status,
                               ...(value.status === 'TAKEN'
                                 ? {
@@ -352,7 +368,6 @@ export function MedicationsCard({
                             clinicId,
                             recordId,
                             {
-                              timeZone: browserTimeZone(),
                               status: 'TAKEN',
                               time: value.time,
                               nextMorning: value.nextMorning,
@@ -397,7 +412,13 @@ export function MedicationsCard({
         onTonight={() => {
           const row = early;
           setEarly(null);
-          if (row) void saveDue(row, date, 'TAKEN', nowParts().time);
+          if (!row) return;
+          const taken = takenNow(date);
+          if (taken) {
+            void saveDue(row, date, 'TAKEN', taken.time, taken.nextMorning);
+          } else {
+            takeDue(row);
+          }
         }}
         onLastNight={(row) => {
           setEarly(null);
