@@ -6,11 +6,13 @@ import type {
   DoseResponse,
   MedicationResponse,
 } from '@repo/contracts';
-import { diaryToday, previousDay } from '@repo/time';
+import { diaryToday, localFromMoment, previousDay } from '@repo/time';
 import { PrismaService } from './../src/database/prisma.service';
 import { clinicIds, cookieFor, startApp } from './helpers';
 
 const ZONE = 'Asia/Beirut';
+// The diary day starts at 4, so on today this time has always passed
+const PASSED = '04:00';
 const started = () => previousDay(previousDay(diaryToday(ZONE)));
 
 describe('Doses (integration)', () => {
@@ -81,14 +83,14 @@ describe('Doses (integration)', () => {
       await recordDue(med.id, {
         scheduledTime: '08:00',
         status: 'TAKEN',
-        time: '08:05',
+        time: PASSED,
       }).expect(200)
     ).body as DoseResponse;
     const again = (
       await recordDue(med.id, {
         scheduledTime: '08:00',
         status: 'TAKEN',
-        time: '08:05',
+        time: PASSED,
       }).expect(200)
     ).body as DoseResponse;
     expect(again.id).toBe(first.id);
@@ -113,7 +115,7 @@ describe('Doses (integration)', () => {
       await recordDue(med.id, {
         scheduledTime: '08:00',
         status: 'TAKEN',
-        time: '08:05',
+        time: PASSED,
       }).expect(200)
     ).body as DoseResponse;
     const changed = (
@@ -157,7 +159,7 @@ describe('Doses (integration)', () => {
       await http()
         .post(`/medications/${med.id}/doses`)
         .set(rana)
-        .send({ localDate: today(), timeZone: ZONE, time: '09:00' })
+        .send({ localDate: today(), timeZone: ZONE, time: PASSED })
         .expect(201)
     ).body as DoseResponse;
     await http()
@@ -181,14 +183,17 @@ describe('Doses (integration)', () => {
         time: '00:20',
       }).expect(200)
     ).body as DoseResponse;
-    expect(new Date(late.takenAt!).toISOString()).toContain('T22:20:00.000Z');
+    expect(localFromMoment(new Date(late.takenAt!), ZONE)).toEqual({
+      date: today(),
+      time: '00:20',
+    });
 
     const morning = (
       await recordDue(med.id, {
         localDate: previousDay(today()),
         scheduledTime: '08:00',
         status: 'TAKEN',
-        time: '08:30',
+        time: PASSED,
         nextMorning: true,
       }).expect(200)
     ).body as DoseResponse;
@@ -199,7 +204,7 @@ describe('Doses (integration)', () => {
         .send({
           timeZone: ZONE,
           status: 'TAKEN',
-          time: '08:45',
+          time: '04:01',
           nextMorning: true,
         })
         .expect(200)
@@ -213,7 +218,7 @@ describe('Doses (integration)', () => {
       localDate: previousDay(today()),
       scheduledTime: '08:00',
       status: 'TAKEN',
-      time: '08:05',
+      time: PASSED,
     }).expect(200);
 
     const listed = (await day().expect(200)).body as DiaryDayResponse;
@@ -256,7 +261,7 @@ describe('Doses (integration)', () => {
     await recordDue(med.id, {
       scheduledTime: '08:00',
       status: 'TAKEN',
-      time: '08:05',
+      time: PASSED,
     }).expect(409);
 
     const needed = (
@@ -277,8 +282,60 @@ describe('Doses (integration)', () => {
     await http()
       .post(`/medications/${needed.id}/doses`)
       .set(rana)
-      .send({ localDate: today(), timeZone: ZONE, time: '09:00' })
+      .send({ localDate: today(), timeZone: ZONE, time: PASSED })
       .expect(409);
+  });
+
+  it('gives two identical answers at once the same dose', async () => {
+    const med = (await createMed().expect(201)).body as MedicationResponse;
+    const tick = () =>
+      recordDue(med.id, { scheduledTime: '08:00', status: 'SKIPPED' });
+    for (let round = 0; round < 10; round++) {
+      const answers = await Promise.all([tick(), tick()]);
+      expect(answers.map(({ status }) => status)).toEqual([200, 200]);
+      const [one, two] = answers.map(({ body }) => body as DoseResponse);
+      expect(one!.id).toBe(two!.id);
+      await http().delete(`/doses/${one!.id}`).set(rana).expect(204);
+    }
+  }, 30_000);
+
+  it('answers a dose and a stop sent together with a success or a 409', async () => {
+    for (let round = 0; round < 15; round++) {
+      const med = (await createMed({ name: `Race ${round}` }).expect(201))
+        .body as MedicationResponse;
+      const [dose, stopped] = await Promise.all([
+        recordDue(med.id, { scheduledTime: '08:00', status: 'SKIPPED' }),
+        http()
+          .post(`/medications/${med.id}/stop`)
+          .set(rana)
+          .send({ timeZone: ZONE }),
+      ]);
+      expect([200, 409]).toContain(dose.status);
+      expect([204, 409]).toContain(stopped.status);
+    }
+  }, 30_000);
+
+  it('keeps the zone of a dose when it is corrected from another zone', async () => {
+    const med = (await createMed().expect(201)).body as MedicationResponse;
+    const saved = (
+      await recordDue(med.id, {
+        localDate: previousDay(today()),
+        scheduledTime: '08:00',
+        status: 'TAKEN',
+        time: '08:05',
+      }).expect(200)
+    ).body as DoseResponse;
+    const corrected = (
+      await http()
+        .put(`/doses/${saved.id}`)
+        .set(rana)
+        .send({ timeZone: 'America/New_York', status: 'TAKEN', time: '08:30' })
+        .expect(200)
+    ).body as DoseResponse;
+    expect(corrected.timeZone).toBe(ZONE);
+    expect(+new Date(corrected.takenAt!) - +new Date(saved.takenAt!)).toBe(
+      25 * 60_000,
+    );
   });
 
   it('undoes a dose', async () => {

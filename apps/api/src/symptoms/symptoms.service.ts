@@ -5,11 +5,16 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { EntrySymptomRequest, SymptomListResponse } from '@repo/contracts';
-import { requireScope } from '@repo/db';
+import { Prisma, requireScope } from '@repo/db';
 import { escapeLike } from '../common';
 import { SCOPED_DB, type ScopedClient } from '../database/scoped-db';
 
 const GONE = 'This no longer exists. Reload the page.';
+
+/** Postgres refused to delete a row that another row points to. */
+const isStillUsed = (error: unknown) =>
+  error instanceof Prisma.PrismaClientKnownRequestError &&
+  error.code === 'P2003';
 
 export interface ResolvedSymptom {
   id: string;
@@ -68,9 +73,15 @@ export class SymptomsService {
         where: { symptomId: id },
       });
       if (used > 0) continue;
-      await this.db.symptom.deleteMany({
-        where: { id, patientId: membershipId },
-      });
+      try {
+        await this.db.symptom.deleteMany({
+          where: { id, patientId: membershipId },
+        });
+      } catch (error) {
+        // Another entry started to use the name just now, so it stays. The
+        // edit or delete that called this is already saved.
+        if (!isStillUsed(error)) throw error;
+      }
     }
   }
 
