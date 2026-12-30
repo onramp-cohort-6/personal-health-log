@@ -188,7 +188,7 @@ Rights come from the roles on the active membership.
 
 The diary is entries, symptoms, medications, doses and sleep. Library symptoms are read-only for everyone. Doctors will see only the reports a patient shares with them.
 
-The scoped client enforces all of this. Today's routes read a patient's entries and a doctor's patient list, and let admins invite people and assign doctors. Nobody can change a row's clinic or owner (the user of a membership, the doctor and patient of an assignment, the patient of an entry).
+The scoped client enforces all of this. Today's routes let a patient read their own entries and one diary day, a doctor read their patient list, and admins invite people and assign doctors. Nobody can change a row's clinic or owner (the user of a membership, the doctor and patient of an assignment, the patient of an entry).
 
 Anything the caller cannot see should answer 404, the same as something that does not exist.
 

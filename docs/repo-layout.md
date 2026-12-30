@@ -22,7 +22,9 @@ personal-health-log/
 │   │   │   │   └── create-clinic.command.ts    # npm run clinic:create: a clinic and its first admin
 │   │   │   ├── members/                 # A clinic's members and who is assigned to whom, for its admins
 │   │   │   ├── invitations/             # Inviting people, for admins; and opening or accepting a link
-│   │   │   ├── entries/                 # GET /entries: the pattern for a clinic-scoped feature
+│   │   │   ├── entries/                 # GET /entries: the patient's own entries
+│   │   │   ├── symptoms/                # GET /symptoms: the library and the patient's own names
+│   │   │   ├── diary/                   # GET /diary/days/:date: one diary day
 │   │   │   ├── patients/                # GET /patients: a doctor's assigned patients
 │   │   │   ├── database/
 │   │   │   │   ├── prisma.service.ts    # The plain Prisma client: users, sessions, pre-clinic lookups

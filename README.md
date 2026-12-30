@@ -78,6 +78,8 @@ The scoped client also refuses raw SQL and relations that would reach protected 
 | `GET /members/:id/assignments` | Clinic, `ADMIN` | Who a doctor or patient can be assigned to. `PATCH` changes it |
 | `GET /invitations` | Clinic, `ADMIN` | Invitations nobody accepted yet. Admins also send, send again and cancel |
 | `GET /entries` | Clinic, `PATIENT` | The patient's own entries |
+| `GET /diary/days/:date` | Clinic, `PATIENT` | One diary day |
+| `GET /symptoms` | Clinic, `PATIENT` | The library and the patient's own symptom names |
 | `GET /patients` | Clinic, `DOCTOR` | The doctor's assigned patients |
 
 The scope code lives in `packages/database/src/tenancy/`; the API side in `apps/api/src/clinics/`.
@@ -171,7 +173,8 @@ Run `npm run setup` again first; it fixes most problems.
 
 ## Not built yet
 
-- **Entries:** creating, editing and deleting (the API has only `GET /entries`).
+- **Entries:** adding, editing and deleting. The API can already read a day.
+- **Diary screens:** the day, calendar and search pages.
 - **Reports:** building a report from the diary, sharing it with a doctor, and the doctor's view of it.
 - **Members:** changing roles, and removing or restoring people. Admins can invite people and assign doctors.
 - **Membership and assignment rules:** those marked **(not enforced yet)** in [`docs/schema.md`](docs/schema.md).

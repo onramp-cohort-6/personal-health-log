@@ -299,6 +299,7 @@ const GUARDED_RELATIONS = new Set([
   'careAssignments',
   'doctorAssignments',
   'patientAssignments',
+  'symptom',
   'symptoms',
   'customSymptoms',
   'medications',

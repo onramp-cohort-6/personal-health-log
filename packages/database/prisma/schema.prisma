@@ -175,9 +175,10 @@ model ActivityEvent {
 
 // The diary. Every row belongs to one patient's membership at one clinic.
 //
-// localDate is the calendar day the patient means, and timeZone the IANA zone
-// they were in ("Asia/Beirut"). Days are grouped by localDate, never worked out
-// from a timestamp, so a row stays on its day when the patient travels.
+// localDate is the diary day the patient means, which starts at 4 am, and
+// timeZone the IANA zone they were in ("Asia/Beirut"). Days are grouped by
+// localDate, never worked out from a timestamp, so a row stays on its day
+// when the patient travels.
 
 /// One moment in the diary. At least one of mood, note or symptoms is present.
 model Entry {

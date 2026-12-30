@@ -38,7 +38,11 @@ export const entry = (note: string): EntryResponse => ({
   id: '33333333-3333-4333-8333-333333333333',
   patientId: membershipAt(cedar, 'PATIENT').id,
   occurredAt: '2026-09-06T10:30:00.000Z',
+  localDate: '2026-09-06',
+  timeZone: 'Asia/Beirut',
+  mood: null,
   note,
+  symptoms: [],
   createdAt: '2026-09-06T10:30:00.000Z',
   updatedAt: '2026-09-06T10:30:00.000Z',
 });
