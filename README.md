@@ -130,6 +130,7 @@ apps/
 packages/
   database/               Prisma schema, migrations, seed, clinic scope, isolation tests
   contracts/              Zod request and response schemas shared by api and web
+  time/                   Local date, time and zone conversion for the diary
   eslint-config/          Shared ESLint config
   typescript-config/      Shared TypeScript configs
 scripts/                  setup.mjs, init-test-db.sql (creates phl_test)
