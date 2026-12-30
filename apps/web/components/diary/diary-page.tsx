@@ -106,8 +106,9 @@ export function DiaryPage({ clinicId, clinicName }: Props) {
     loadMore,
   } = useDiarySearch(clinicId, searching ? words : '');
 
+  // The calendar stays on the page while the chosen day loads
   const loading =
-    isLoading || symptomsLoading || (view === 'calendar' && calendarLoading);
+    symptomsLoading || (view === 'calendar' ? calendarLoading : isLoading);
   const loadError = error ?? (view === 'calendar' ? calendarError : undefined);
 
   const openEntry = (entry: EntryResponse) => {
@@ -171,13 +172,14 @@ export function DiaryPage({ clinicId, clinicName }: Props) {
         {loadError && <p className="text-sm text-error">{loadError.message}</p>}
         {loading ? (
           <Skeleton className="h-56 rounded-2xl" />
-        ) : view === 'calendar' && calendar && day ? (
+        ) : view === 'calendar' && calendar ? (
           <CalendarView
             clinicId={clinicId}
             date={date}
             today={today}
             calendar={calendar}
             day={day}
+            dayLoading={isLoading}
             symptoms={symptoms ?? []}
             reloadDay={() => Promise.all([mutate(), reloadSymptoms()])}
             reloadCounts={() => reloadCounts()}
@@ -195,7 +197,7 @@ export function DiaryPage({ clinicId, clinicName }: Props) {
               )
             }
           />
-        ) : day ? (
+        ) : view === 'day' && day ? (
           <DayView
             clinicId={clinicId}
             date={date}
