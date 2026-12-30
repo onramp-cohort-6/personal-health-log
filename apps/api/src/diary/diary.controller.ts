@@ -1,7 +1,10 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import {
+  diaryCalendarRequestSchema,
   diaryDayRequestSchema,
   localDateSchema,
+  type DiaryCalendarRequest,
+  type DiaryCalendarResponse,
   type DiaryDayRequest,
   type DiaryDayResponse,
 } from '@repo/contracts';
@@ -21,5 +24,13 @@ export class DiaryController {
     query: DiaryDayRequest,
   ): Promise<DiaryDayResponse> {
     return this.diaryService.day(date, query.timeZone);
+  }
+
+  @Get('calendar')
+  calendar(
+    @Query(new ZodValidationPipe(diaryCalendarRequestSchema))
+    query: DiaryCalendarRequest,
+  ): Promise<DiaryCalendarResponse> {
+    return this.diaryService.calendar(query.month);
   }
 }

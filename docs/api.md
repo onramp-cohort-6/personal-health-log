@@ -24,6 +24,7 @@ Every route of the API (`apps/api`, <http://localhost:3001> in development). Upd
 | [`POST /invitations/accept`](#post-invitationsaccept) | Signed in |
 | [`GET /patients`](#get-patients) | `DOCTOR` |
 | [`GET /diary/days/:date`](#get-diarydaysdate) | `PATIENT` |
+| [`GET /diary/calendar`](#get-diarycalendar) | `PATIENT` |
 | [`GET /symptoms`](#get-symptoms) | `PATIENT` |
 | [`POST /entries`](#post-entries) | `PATIENT` |
 | [`PUT /entries/:id`](#put-entriesid) | `PATIENT` |
@@ -345,6 +346,17 @@ Each sleep period has `id`, `patientId`, `bedAt`, `wokeAt`, `localDate`, `timeZo
 Each medication version has `id`, `patientId`, `name`, `dose`, `times`, `reason`, `startedOn`, `endedOn`, `replacesId`, `createdAt` and `updatedAt`. Empty `times` means when needed. No `endedOn` means current.
 
 Each due dose has `medicationId`, `name`, `dose`, `reason`, `scheduledTime`, `record`, `replacedBy`, `current` and `canDelete`. Each when-needed row has `medicationId`, `name`, `dose`, `reason`, `canRecord`, `records`, `replacedBy`, `current` and `canDelete`. `current` has `id`, `name`, `dose`, `times`, `reason`, `startedOn`, `replacesId` and `updatedAt`, or is null once the medication is stopped.
+
+### `GET /diary/calendar`
+
+*Clinic, `PATIENT`.* The number of entries on each day of a month. Send the month as `month=YYYY-MM`. Days with no entries are left out. Sleep and doses are not counted.
+
+```json
+{
+  "month": "2026-12",
+  "days": [{ "date": "2026-12-20", "count": 2 }]
+}
+```
 
 ### `GET /symptoms`
 

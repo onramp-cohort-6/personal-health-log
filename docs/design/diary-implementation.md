@@ -22,7 +22,7 @@ flowchart TB
     p2["2. Time helper"] --> p3a["3a. Read entries"] --> p3b["3b. Add, edit and delete entries"] --> p6a
     p6a --> p6b["6b. Add an entry"] --> p7a["7a. Edit and delete entries"] --> p7b["7b. Remove the dashboard"] --> p8a["8a. Sleep API"] --> p8b["8b. Sleep on the day"] --> p11a["11a. Record doses on today"]
     p3b --> p9a["9a. Medications API"] --> p9b["9b. Medications API tests"] --> p10a["10a. Due doses on a day"] --> p10b["10b. Record, correct and undo doses"] --> p11a
-    p11a --> p11b["11b. Correct doses and past days"] --> p11c["11c. Add, edit, stop and delete"] --> p12["12. Calendar"] --> p13["13. Search"]
+    p11a --> p11b["11b. Correct doses and past days"] --> p11c["11c. Add, edit, stop and delete"] --> p12a["12a. Calendar counts"] --> p12b["12b. Calendar view"] --> p13["13. Search"]
     p4["4. Demo data"]
 ```
 
@@ -459,13 +459,20 @@ In `apps/web/`:
 - `~ packages/contracts/src/diary/diary-day.response.ts`, `~ apps/api/src/diary/due-doses.ts`: `current` also sends `startedOn` and `replacesId`, so Stop can say when the medication would be removed
 - `~ docs/api.md`, `~ docs/repo-layout.md` (root): the new fields and the medications hook
 
-## PR 12. Calendar
+## PR 12a. Calendar counts
 
-Done when: a month shows its entry counts, and a chosen day shows its summary and its entries, which can be edited there.
+Status: done
+
+Done when: `GET /diary/calendar` returns the number of entries on each day of a month.
 
 - `+ packages/contracts/src/diary/diary-calendar.request.ts`, `+ diary-calendar.response.ts`, `~ diary/index.ts`: a month and its counts
 - `~ apps/api/src/diary/diary.controller.ts`, `~ apps/api/src/diary/diary.service.ts`: `GET /diary/calendar`
 - `+ apps/api/test/diary-calendar.int-spec.ts`: counts, month edges and access
+- `~ docs/api.md`, `~ docs/repo-layout.md` (root): the route
+
+## PR 12b. Calendar view
+
+Done when: a month shows its entry counts, and a chosen day shows its summary and its entries, which can be edited there.
 
 In `apps/web/`:
 - `+ hooks/use-diary-calendar.ts`: loads a month
@@ -476,7 +483,7 @@ In `apps/web/`:
 - `~ hooks/use-entries.ts`: deleting also reloads the counts
 - `~ test/fixtures.ts`, `+ test/calendar-view.test.tsx`: the behaviour above
 
-Docs: `~ docs/api.md`, `~ README.md`, `~ docs/repo-layout.md`
+Docs: `~ README.md`, `~ docs/repo-layout.md`
 
 ## PR 13. Search
 
@@ -500,7 +507,7 @@ Docs: `~ docs/api.md`, `~ README.md`, `~ docs/repo-layout.md`
 
 - Lint, types, unit tests, format, build and integration tests, with the commands to run them in the PR description
 - Screens also in a real browser at phone and desktop width, because jsdom can't check layout
-- Size: PRs 3a, 3b, 6a, 6b, 8, 9, 10 and 11 are the likeliest to pass 1000 lines. If one does, split it. PR 11 is split into 11a, 11b and 11c
+- Size: PRs 3a, 3b, 6a, 6b, 8, 9, 10, 11 and 12 are the likeliest to pass 1000 lines. If one does, split it. PR 11 is split into 11a, 11b and 11c. PR 12 is split into 12a and 12b
 
 ## Not touched
 
