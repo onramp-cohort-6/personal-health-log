@@ -344,7 +344,7 @@ Each sleep period has `id`, `patientId`, `bedAt`, `wokeAt`, `localDate`, `timeZo
 
 Each medication version has `id`, `patientId`, `name`, `dose`, `times`, `reason`, `startedOn`, `endedOn`, `replacesId`, `createdAt` and `updatedAt`. Empty `times` means when needed. No `endedOn` means current.
 
-Each due dose has `medicationId`, `name`, `dose`, `reason`, `scheduledTime`, `record`, `replacedBy`, `current` and `canDelete`. Each when-needed row has `medicationId`, `name`, `dose`, `reason`, `canRecord`, `records`, `replacedBy`, `current` and `canDelete`.
+Each due dose has `medicationId`, `name`, `dose`, `reason`, `scheduledTime`, `record`, `replacedBy`, `current` and `canDelete`. Each when-needed row has `medicationId`, `name`, `dose`, `reason`, `canRecord`, `records`, `replacedBy`, `current` and `canDelete`. `current` has `id`, `name`, `dose`, `times`, `reason`, `startedOn`, `replacesId` and `updatedAt`, or is null once the medication is stopped.
 
 ### `GET /symptoms`
 

@@ -3,6 +3,7 @@
 import type { DateField, DueDose, WhenNeededDose } from '@repo/contracts';
 import { localFromMoment } from '@repo/time';
 import { Button } from '@/components/ui/button';
+import { MedicationMenu } from '@/components/diary/medication-menu';
 
 export function medicationLabel(name: string, dose: string | null) {
   return dose ? `${name} ${dose}` : name;
@@ -26,22 +27,30 @@ export function takenLabel(
 interface DueProps {
   row: DueDose;
   date: string;
+  today: string;
   busy: boolean;
   onTaken: (row: DueDose) => void;
   onSkipped: (row: DueDose) => void;
   onEdit: (row: DueDose) => void;
   onUndo: (row: DueDose) => void;
+  onEditMedication: (row: DueDose | WhenNeededDose) => void;
+  onStop: (row: DueDose | WhenNeededDose) => void;
+  onDelete: (row: DueDose | WhenNeededDose) => void;
 }
 
 /** One scheduled time: Not recorded, or the saved answer. */
 export function DueDoseRow({
   row,
   date,
+  today,
   busy,
   onTaken,
   onSkipped,
   onEdit,
   onUndo,
+  onEditMedication,
+  onStop,
+  onDelete,
 }: DueProps) {
   const label = medicationLabel(row.name, row.dose);
   const status = row.record
@@ -105,6 +114,14 @@ export function DueDoseRow({
             </Button>
           </>
         )}
+        <MedicationMenu
+          row={row}
+          date={date}
+          today={today}
+          onEdit={onEditMedication}
+          onStop={onStop}
+          onDelete={onDelete}
+        />
       </div>
     </li>
   );
@@ -113,20 +130,28 @@ export function DueDoseRow({
 interface NeededProps {
   row: WhenNeededDose;
   date: string;
+  today: string;
   busy: boolean;
   onRecord: (row: WhenNeededDose) => void;
   onEdit: (row: WhenNeededDose, recordId: string) => void;
   onUndo: (row: WhenNeededDose, recordId: string) => void;
+  onEditMedication: (row: DueDose | WhenNeededDose) => void;
+  onStop: (row: DueDose | WhenNeededDose) => void;
+  onDelete: (row: DueDose | WhenNeededDose) => void;
 }
 
 /** One when-needed medication, with each recorded dose. */
 export function WhenNeededRow({
   row,
   date,
+  today,
   busy,
   onRecord,
   onEdit,
   onUndo,
+  onEditMedication,
+  onStop,
+  onDelete,
 }: NeededProps) {
   const label = medicationLabel(row.name, row.dose);
 
@@ -134,17 +159,27 @@ export function WhenNeededRow({
     <li className="space-y-2 px-3 py-2">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm font-medium text-gray-900">{label}</p>
-        {row.canRecord && (
-          <Button
-            type="button"
-            size="sm"
-            disabled={busy}
-            aria-label={`Record ${label}`}
-            onClick={() => onRecord(row)}
-          >
-            Record dose
-          </Button>
-        )}
+        <div className="flex items-center gap-1">
+          {row.canRecord && (
+            <Button
+              type="button"
+              size="sm"
+              disabled={busy}
+              aria-label={`Record ${label}`}
+              onClick={() => onRecord(row)}
+            >
+              Record dose
+            </Button>
+          )}
+          <MedicationMenu
+            row={row}
+            date={date}
+            today={today}
+            onEdit={onEditMedication}
+            onStop={onStop}
+            onDelete={onDelete}
+          />
+        </div>
       </div>
       {row.records.map((record) => (
         <div

@@ -54,7 +54,7 @@ personal-health-log/
 │       │   └── diary/                   # Day view: navigator, entry form, moods, symptoms, sleep,
 │       │                                # medications, doses, entry list, edit panel, and a confirmation
 │       ├── hooks/                       # SWR hooks, one per resource (auth, clinics, entries, sleep,
-│       │                                # doses, diary day, symptoms, invitations, members,
+│       │                                # medications, doses, diary day, symptoms, invitations, members,
 │       │                                # patients), and use-active-clinic
 │       ├── lib/
 │       │   ├── api.ts                   # fetch wrapper: sends the session cookie, turns errors into ApiError

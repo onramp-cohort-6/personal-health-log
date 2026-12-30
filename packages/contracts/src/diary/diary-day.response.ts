@@ -25,6 +25,8 @@ const currentMedicationSchema = z
     dose: z.string().nullable(),
     times: z.array(localTimeSchema),
     reason: z.string().nullable(),
+    startedOn: localDateSchema,
+    replacesId: z.uuid().nullable(),
     updatedAt: dateSchema,
   })
   .nullable();

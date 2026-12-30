@@ -1,0 +1,147 @@
+import { screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { diaryToday } from '@repo/time';
+import ClinicDiaryPage from '../app/(authenticated)/clinics/[clinicId]/diary/page';
+import { cedar, diaryDay, dueDose, headache, membershipAt } from './fixtures';
+import { apiError, renderPage } from './render';
+
+const zone = 'UTC';
+const today = () => diaryToday(zone);
+const MED = '77777777-7777-4777-8777-777777777777';
+
+function renderDiary({
+  day,
+  api = {},
+}: {
+  day: object | (() => object);
+  api?: Record<string, object | ((request: { body: unknown }) => unknown)>;
+}) {
+  return renderPage(<ClinicDiaryPage />, {
+    params: { clinicId: cedar.id },
+    pathname: `/clinics/${cedar.id}/diary`,
+    api: {
+      'GET /clinics': { memberships: [membershipAt(cedar, 'PATIENT')] },
+      [`GET /diary/days/${today()}`]: day,
+      'GET /symptoms': { symptoms: [headache] },
+      ...api,
+    },
+  });
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('Medication dialog', () => {
+  it('adds a medication and reloads the day', async () => {
+    let listed = diaryDay(today());
+    const { user, requests } = renderDiary({
+      day: () => listed,
+      api: {
+        'POST /medications': () => {
+          listed = diaryDay(today(), [], [], [dueDose()]);
+          return { id: MED };
+        },
+      },
+    });
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Add medication' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Add medication',
+    });
+    await user.type(within(dialog).getByLabelText('Name'), 'Propranolol');
+    await user.type(within(dialog).getByLabelText('Dose'), '50 mg');
+    await user.clear(within(dialog).getByLabelText('Time 1'));
+    await user.type(within(dialog).getByLabelText('Time 1'), '08:00');
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Save medication' }),
+    );
+
+    expect(
+      await screen.findByText('Propranolol 50 mg, due 08:00'),
+    ).toBeVisible();
+    expect(requests.find((request) => request.method === 'POST')).toMatchObject(
+      {
+        path: '/medications',
+        body: {
+          localDate: today(),
+          timeZone: zone,
+          name: 'Propranolol',
+          dose: '50 mg',
+          times: ['08:00'],
+          reason: null,
+        },
+      },
+    );
+  });
+
+  it('warns about a dose that is not recorded yet', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(`${today()}T09:00:00.000Z`));
+    const { user } = renderDiary({
+      day: diaryDay(today(), [], [], [dueDose()]),
+    });
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Actions for Propranolol 50 mg',
+      }),
+    );
+    await user.click(await screen.findByRole('menuitem', { name: 'Edit' }));
+    expect(
+      await screen.findByText(/Today's 08:00 dose isn't recorded/),
+    ).toBeVisible();
+  });
+
+  it.each(['Add', 'Edit'])(
+    'says what is wrong before sending: %s',
+    async (action) => {
+      const { user, requests } = renderDiary({
+        day: diaryDay(today(), [], [], [dueDose()]),
+      });
+      if (action === 'Add') {
+        await user.click(
+          await screen.findByRole('button', { name: 'Add medication' }),
+        );
+      } else {
+        await user.click(
+          await screen.findByRole('button', {
+            name: 'Actions for Propranolol 50 mg',
+          }),
+        );
+        await user.click(await screen.findByRole('menuitem', { name: 'Edit' }));
+      }
+      const dialog = await screen.findByRole('dialog');
+      await user.clear(within(dialog).getByLabelText('Name'));
+      await user.click(
+        within(dialog).getByRole('button', { name: 'Save medication' }),
+      );
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+        'Enter a medication name',
+      );
+      expect(requests.some(({ method }) => method !== 'GET')).toBe(false);
+    },
+  );
+
+  it('keeps the form when the save fails', async () => {
+    const { user } = renderDiary({
+      day: diaryDay(today()),
+      api: {
+        'POST /medications': apiError(400, 'Enter a medication name'),
+      },
+    });
+    await user.click(
+      await screen.findByRole('button', { name: 'Add medication' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Add medication',
+    });
+    await user.type(within(dialog).getByLabelText('Name'), 'Propranolol');
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Save medication' }),
+    );
+    expect(await screen.findByText('Enter a medication name')).toBeVisible();
+    expect(within(dialog).getByLabelText('Name')).toHaveValue('Propranolol');
+  });
+});
