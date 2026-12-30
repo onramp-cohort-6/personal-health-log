@@ -20,7 +20,7 @@ The design says what we build and why. This says in what order, and in which fil
 flowchart TB
     p1["1. Web test setup"] --> p5a["5a. Base UI"] --> p5b["5b. Shared layout"] --> p6a["6a. Read a diary day"]
     p2["2. Time helper"] --> p3a["3a. Read entries"] --> p3b["3b. Add, edit and delete entries"] --> p6a
-    p6a --> p6b["6b. Add an entry"] --> p7a["7a. Edit and delete entries"] --> p7b["7b. Remove the dashboard"] --> p8["8. Sleep"] --> p11["11. Medications screen"]
+    p6a --> p6b["6b. Add an entry"] --> p7a["7a. Edit and delete entries"] --> p7b["7b. Remove the dashboard"] --> p8a["8a. Sleep API"] --> p8b["8b. Sleep on the day"] --> p11["11. Medications screen"]
     p3b --> p9["9. Medications API"] --> p10["10. Doses API"] --> p11
     p11 --> p12["12. Calendar"] --> p13["13. Search"]
     p4["4. Demo data"]
@@ -289,9 +289,13 @@ Removing `GET /entries`:
 - `~ apps/api/test/app.e2e-spec.ts`: a new patient lands on the diary
 - `~ docs/api.md`, `~ README.md`, `~ docs/repo-layout.md`, `~ apps/api/README.md`: no longer mention it
 
-## PR 8. Sleep
+## PR 8a. Sleep API
 
-Done when: several sleep periods a day can be added, edited and deleted, and overlaps are refused.
+Status: done
+
+Goal: sleep can be added, edited and deleted over HTTP. The day view waits for PR 8b, because one PR for both is over 1,000 lines.
+
+Done when: a patient can add, edit and delete sleep periods, and overlaps are refused.
 
 - `+ packages/time/src/sleep-period.ts`, `+ packages/time/test/sleep-period.test.ts`, `~ packages/time/src/index.ts`: two times and a wake date become a period and its length, without the 4 am rule. The order is checked after converting, because a skipped time moves forward
 
@@ -301,8 +305,16 @@ In `packages/contracts/src/`:
 
 In `apps/api/`:
 - `+ src/sleep/sleep.controller.ts`, `+ sleep.service.ts`, `+ sleep.module.ts`: add, edit and delete, with 409 for an overlap
-- `~ src/diary/diary.service.ts`, `~ src/app.module.ts`: include sleep
+- `~ src/diary/diary.service.ts`, `~ src/diary/diary.module.ts`, `~ src/app.module.ts`: include sleep
 - `+ test/sleep.int-spec.ts`: midnight, naps, overlaps, two overlapping saves at once (409), both clock-change nights, and access
+
+- `~ apps/web/test/fixtures.ts`: a diary day now includes `sleep`
+
+Docs: `~ docs/api.md`, `~ README.md`, `~ docs/repo-layout.md`, `~ apps/api/README.md`, `~ packages/contracts/README.md`
+
+## PR 8b. Sleep on the day
+
+Done when: several sleep periods a day can be added, edited and deleted on the day view, and overlaps are refused.
 
 In `apps/web/`:
 - `+ hooks/use-sleep.ts`: the three writes
@@ -310,7 +322,7 @@ In `apps/web/`:
 - `~ components/diary/day-view.tsx`, `~ lib/format.ts`: show the card, and write "7 h 30 min"
 - `~ test/fixtures.ts`, `+ test/sleep-card.test.tsx`: the card's behaviour
 
-Docs: `~ docs/api.md`, `~ README.md`, `~ docs/repo-layout.md`, `~ apps/api/README.md`, `~ packages/contracts/README.md`
+- `~ docs/repo-layout.md`: the sleep card and its hook
 
 ## PR 9. Medications API
 
@@ -429,7 +441,7 @@ Docs: `~ docs/api.md`, `~ README.md`, `~ docs/repo-layout.md`
 
 - Lint, types, unit tests, format, build and integration tests, with the commands to run them in the PR description
 - Screens also in a real browser at phone and desktop width, because jsdom can't check layout
-- Size: PRs 3a, 3b, 6a, 6b and 11 are the likeliest to pass 1000 lines. If one does, split it
+- Size: PRs 3a, 3b, 6a, 6b, 8 and 11 are the likeliest to pass 1000 lines. If one does, split it
 
 ## Not touched
 

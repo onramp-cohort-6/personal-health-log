@@ -9,6 +9,7 @@ import { MailModule } from './mail/mail.module';
 import { ClinicsModule } from './clinics/clinics.module';
 import { DiaryModule } from './diary/diary.module';
 import { EntriesModule } from './entries/entries.module';
+import { SleepModule } from './sleep/sleep.module';
 import { InvitationsModule } from './invitations/invitations.module';
 import { MembersModule } from './members/members.module';
 import { PatientsModule } from './patients/patients.module';
@@ -39,6 +40,7 @@ import { validateEnv } from './config/env';
     ClinicsModule,
     DiaryModule,
     EntriesModule,
+    SleepModule,
     InvitationsModule,
     MembersModule,
     PatientsModule,
