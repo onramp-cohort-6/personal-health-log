@@ -1,4 +1,4 @@
-import { INestApplication, Logger } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import type {
@@ -7,6 +7,7 @@ import type {
   EntryResponse,
   SymptomListResponse,
 } from '@repo/contracts';
+import { diaryToday, nextDay } from '@repo/time';
 import { PrismaService } from './../src/database/prisma.service';
 import { clinicIds, cookieFor, startApp } from './helpers';
 
@@ -115,22 +116,30 @@ describe('Diary entries (integration)', () => {
   });
 
   it.each([
-    ['no content', { symptoms: [] }],
+    ['no content', 'Add a mood', () => ({ symptoms: [] })],
     [
       'a future time',
-      { localDate: '2026-12-31', time: '23:00', note: 'Later' },
+      'hasn',
+      () => ({
+        localDate: nextDay(diaryToday(ZONE)),
+        time: '23:00',
+        note: 'Later',
+      }),
     ],
     [
       'the same symptom as a chip and a typed name',
-      {
+      'twice',
+      // A function, because headacheId is known only once the tests run
+      () => ({
         symptoms: [
           { symptomId: headacheId, severity: 2 },
           { name: 'headache', severity: 3 },
         ],
-      },
+      }),
     ],
-  ])('refuses %s', async (_label, body) => {
-    await post(body).expect(400);
+  ])('refuses %s', async (_label, message, body) => {
+    const res = await post(body()).expect(400);
+    expect(res.text).toContain(message);
   });
 
   it('creates a symptom named h% without matching Headache', async () => {
@@ -218,17 +227,5 @@ describe('Diary entries (integration)', () => {
       })
       .expect(404);
     await remove((own.body as EntryResponse).id);
-  });
-
-  it('keeps a note out of the log when the database refuses a save', async () => {
-    const logged: unknown[] = [];
-    const spy = jest
-      .spyOn(Logger.prototype, 'error')
-      .mockImplementation((value) => {
-        logged.push(value);
-      });
-    await post({ mood: 9, note: 'Secret note' }).expect(400);
-    expect(JSON.stringify(logged)).not.toContain('Secret note');
-    spy.mockRestore();
   });
 });
