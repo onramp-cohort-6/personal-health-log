@@ -27,7 +27,7 @@ function renderDiary({
   day,
 }: {
   search?: object | ((request: { body: unknown }) => unknown);
-  day?: object;
+  day?: object | (() => unknown);
 } = {}) {
   return renderPage(<ClinicDiaryPage />, {
     params: { clinicId: cedar.id },
@@ -110,6 +110,80 @@ describe('Diary search', () => {
         container.querySelector('[data-slot="skeleton"]'),
       ).toBeInTheDocument(),
     );
+  });
+
+  it('loads the next page once, and shows a failure', async () => {
+    const [one, two] = [utcEntry('Desk one'), utcEntry('Desk two')];
+    let fail = true;
+    const { user, requests } = renderDiary({
+      search: ({ body }) => {
+        if (!(body as { cursor?: string }).cursor) {
+          return { entries: [one], nextCursor: one.id };
+        }
+        return fail
+          ? apiError(409, 'The results have changed. Search again.')
+          : { entries: [two], nextCursor: null };
+      },
+    });
+    await user.type(await screen.findByLabelText('Search'), 'desk');
+    await vi.advanceTimersByTimeAsync(300);
+    const more = await screen.findByRole('button', { name: 'More results' });
+    await user.click(more);
+    expect(
+      await screen.findByText('The results have changed. Search again.'),
+    ).toBeVisible();
+
+    fail = false;
+    await user.dblClick(more);
+    expect(await screen.findByText('Desk two')).toBeVisible();
+    expect(screen.getAllByText('Desk two')).toHaveLength(1);
+    expect(
+      requests.filter(
+        ({ body }) => (body as { cursor?: string } | undefined)?.cursor,
+      ),
+    ).toHaveLength(2);
+  });
+
+  it('keeps an unsaved entry while searching', async () => {
+    const { user } = renderDiary({ search: diarySearch() });
+    await user.type(await screen.findByLabelText('Note'), 'Half written');
+    await user.type(screen.getByLabelText('Search'), 'desk');
+    await vi.advanceTimersByTimeAsync(300);
+    expect(await screen.findByText('No matching entries')).toBeVisible();
+    expect(screen.getByLabelText('Note')).not.toBeVisible();
+
+    await user.clear(screen.getByLabelText('Search'));
+    expect(screen.getByLabelText('Note')).toBeVisible();
+    expect(screen.getByLabelText('Note')).toHaveValue('Half written');
+  });
+
+  it('keeps an unsaved entry when a reload of the day fails', async () => {
+    let down = false;
+    const { user } = renderDiary({
+      day: () =>
+        down ? apiError(500, 'Internal server error') : diaryDay(today()),
+    });
+    await user.type(await screen.findByLabelText('Note'), 'Half written');
+    down = true;
+    await vi.advanceTimersByTimeAsync(10_000);
+    window.dispatchEvent(new Event('focus'));
+    expect(
+      await screen.findByText('Something went wrong. Please try again.'),
+    ).toBeVisible();
+    expect(screen.getByLabelText('Note')).toHaveValue('Half written');
+  });
+
+  it('says when there are too many words, without asking the API', async () => {
+    const { user, requests } = renderDiary({ search: diarySearch() });
+    await user.type(
+      await screen.findByLabelText('Search'),
+      'a b c d e f g h i j k',
+    );
+    await vi.advanceTimersByTimeAsync(300);
+    expect(
+      await screen.findByText('Search for at most 10 words'),
+    ).toBeVisible();
+    expect(requests.some(({ path }) => path === '/diary/search')).toBe(false);
   });
 
   it('shows an error from the API', async () => {

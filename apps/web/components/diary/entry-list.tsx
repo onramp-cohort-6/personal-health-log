@@ -96,7 +96,9 @@ export function EntryList({
                 </p>
               )}
               {entry.note && (
-                <p className="text-sm text-gray-900">{entry.note}</p>
+                <p className="text-sm break-words whitespace-pre-wrap text-gray-900">
+                  {entry.note}
+                </p>
               )}
               {entry.symptoms.length > 0 && (
                 <div className="flex flex-wrap gap-1">

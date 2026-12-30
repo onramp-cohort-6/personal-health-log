@@ -58,7 +58,7 @@ export function DayView({
     document
       .getElementById(`entry-${highlightedId}`)
       ?.scrollIntoView({ block: 'center' });
-  }, [highlightedId, day.entries]);
+  }, [highlightedId]);
 
   const confirmDelete = async () => {
     if (removing || (!deleting && !deletingSleep)) return;

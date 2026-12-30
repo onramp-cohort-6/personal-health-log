@@ -14,6 +14,7 @@ interface Props {
   today: string;
   entries: EntryResponse[];
   hasMore: boolean;
+  loadingMore: boolean;
   onOpen: (entry: EntryResponse) => void;
   onMore: () => void;
 }
@@ -33,6 +34,7 @@ export function SearchResults({
   today,
   entries,
   hasMore,
+  loadingMore,
   onOpen,
   onMore,
 }: Props) {
@@ -84,7 +86,9 @@ export function SearchResults({
                     </p>
                   )}
                   {entry.note && (
-                    <p className="text-sm text-gray-900">{entry.note}</p>
+                    <p className="text-sm break-words whitespace-pre-wrap text-gray-900">
+                      {entry.note}
+                    </p>
                   )}
                   {entry.symptoms.length > 0 && (
                     <div className="flex flex-wrap gap-1">
@@ -102,7 +106,12 @@ export function SearchResults({
         </section>
       ))}
       {hasMore && (
-        <Button type="button" variant="outline" onClick={onMore}>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={loadingMore}
+          onClick={onMore}
+        >
           More results
         </Button>
       )}
