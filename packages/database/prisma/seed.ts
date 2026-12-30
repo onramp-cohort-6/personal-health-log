@@ -1,5 +1,6 @@
 import { prisma } from '../src/client';
 import { seedDemoData } from './seed-data';
+import { seedHistory } from './seed-history';
 
 async function main() {
   const existing = await prisma.clinic.count();
@@ -10,6 +11,7 @@ async function main() {
     return;
   }
   const result = await seedDemoData(prisma);
+  await seedHistory(prisma, result);
   console.log('Seeded clinics:', result.clinics);
   console.log(
     'Sign in with any seeded email; the link arrives in Mailpit (http://localhost:8025).',
