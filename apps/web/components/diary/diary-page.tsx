@@ -95,6 +95,7 @@ export function DiaryPage({ clinicId, clinicName }: Props) {
   const {
     symptoms,
     isLoading: symptomsLoading,
+    error: symptomsError,
     mutate: reloadSymptoms,
   } = useSymptoms(clinicId);
   const {
@@ -170,6 +171,11 @@ export function DiaryPage({ clinicId, clinicName }: Props) {
       {/* Hidden, not removed, so a half-written entry is still there after */}
       <div hidden={searching} className="space-y-6">
         {loadError && <p className="text-sm text-error">{loadError.message}</p>}
+        {symptomsError && !symptoms && !loadError && (
+          <p className="text-sm text-error">
+            The symptoms did not load. Reload the page to choose from them.
+          </p>
+        )}
         {loading ? (
           <Skeleton className="h-56 rounded-2xl" />
         ) : view === 'calendar' && calendar ? (
