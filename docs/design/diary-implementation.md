@@ -348,6 +348,8 @@ Docs: `~ docs/schema.md` (remove "not enforced yet", add the last-day rule), `~ 
 
 ## PR 9b. Medications API tests
 
+Status: done
+
 Done when: the medication routes are covered over HTTP, including each version branch and the access rules.
 
 - `+ apps/api/test/medications.int-spec.ts`: each branch of that decision, changing only the name or the order of the times, the same time twice, stopping on the first day, 409 for changing or stopping an old or stopped version, 409 for an edit from an out-of-date page, two changes at once, a change and a stop at once, stopping one that started "tomorrow" after a flight west, deleting with and without doses, and access
