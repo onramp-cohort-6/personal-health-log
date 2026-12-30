@@ -139,6 +139,8 @@ Elsewhere:
 
 ## PR 4. Demo data
 
+Status: done
+
 Goal: about 30 days of entries, sleep and doses for Rana, so the screens have something to show.
 
 Done when: after `npm run db:reset`, Rana has about 30 days of entries, sleep and doses, and the existing tests still pass.
