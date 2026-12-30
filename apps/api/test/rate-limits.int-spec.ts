@@ -44,7 +44,10 @@ describe('Rate limits (integration)', () => {
     });
   });
 
-  it.each([['entries', 'post', '/entries', 300]] as const)(
+  it.each([
+    ['entries', 'post', '/entries', 300],
+    ['sleep', 'post', '/sleep', 300],
+  ] as const)(
     'count the calls of each patient: %s',
     async (_label, method, path, limit) => {
       const app = await start();
