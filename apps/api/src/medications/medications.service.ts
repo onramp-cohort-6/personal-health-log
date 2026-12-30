@@ -16,6 +16,7 @@ import { requireScope } from '@repo/db';
 import { diaryToday } from '@repo/time';
 import { dateFromDay, dayFromDate } from '../common';
 import { SCOPED_DB, type ScopedClient } from '../database/scoped-db';
+import { lockMedication } from './lock-medication';
 import {
   decideChange,
   decideStop,
@@ -91,26 +92,6 @@ export class MedicationsService {
   ): Promise<MedicationResponse> {
     this.refuseTimes(body.times);
     const existing = await this.load(id);
-    const versions = await this.chain(existing);
-    const current = this.isCurrent(existing, versions);
-    const lastDoseOn = await this.lastDoseOn(versions);
-    const today = diaryToday(body.timeZone);
-    const day = effectDay(today, dayFromDate(existing.startedOn), lastDoseOn);
-    const decision = decideChange({
-      current,
-      today,
-      startedOn: dayFromDate(existing.startedOn),
-      lastDoseOn,
-      doseOnEffectDay: await this.hasDoseOn(existing.id, day),
-      dose: existing.dose,
-      times: existing.times,
-      nextDose: emptyToNull(body.dose),
-      nextTimes: body.times,
-    });
-    if (decision.kind === 'refuse') {
-      throw new ConflictException(decision.message);
-    }
-
     const expected = new Date(body.updatedAt);
     const name = body.name;
     const dose = emptyToNull(body.dose);
@@ -119,6 +100,29 @@ export class MedicationsService {
 
     const saved = await this.db.$transaction(async (tx) => {
       const db = tx as unknown as ScopedClient;
+      if (!(await lockMedication(db, { id, updatedAt: expected }))) {
+        throw new ConflictException(NOT_CURRENT);
+      }
+      const versions = await this.chain(db, existing);
+      const lastDoseOn = await this.lastDoseOn(db, versions);
+      const startedOn = dayFromDate(existing.startedOn);
+      const today = diaryToday(body.timeZone);
+      const day = effectDay(today, startedOn, lastDoseOn);
+      const decision = decideChange({
+        current: this.isCurrent(existing, versions),
+        today,
+        startedOn,
+        lastDoseOn,
+        doseOnEffectDay: await this.hasDoseOn(db, id, day),
+        dose: existing.dose,
+        times: existing.times,
+        nextDose: dose,
+        nextTimes: times,
+      });
+      if (decision.kind === 'refuse') {
+        throw new ConflictException(decision.message);
+      }
+
       if (decision.kind === 'correct' || decision.kind === 'in-place') {
         const locked = await db.medication.updateMany({
           where: { id, updatedAt: expected, endedOn: null },
@@ -168,22 +172,23 @@ export class MedicationsService {
 
   async stop(id: string, body: MedicationStopRequest): Promise<void> {
     const existing = await this.load(id);
-    const versions = await this.chain(existing);
-    const current = this.isCurrent(existing, versions);
-    const lastDoseOn = await this.lastDoseOn(versions);
-    const decision = decideStop({
-      current,
-      today: diaryToday(body.timeZone),
-      startedOn: dayFromDate(existing.startedOn),
-      lastDoseOn,
-      versionHasDose: await this.versionHasDose(existing.id),
-    });
-    if (decision.kind === 'refuse') {
-      throw new ConflictException(decision.message);
-    }
-
     await this.db.$transaction(async (tx) => {
       const db = tx as unknown as ScopedClient;
+      if (!(await lockMedication(db, existing))) {
+        throw new ConflictException(NOT_CURRENT);
+      }
+      const versions = await this.chain(db, existing);
+      const decision = decideStop({
+        current: this.isCurrent(existing, versions),
+        today: diaryToday(body.timeZone),
+        startedOn: dayFromDate(existing.startedOn),
+        lastDoseOn: await this.lastDoseOn(db, versions),
+        versionHasDose: await this.versionHasDose(db, id),
+      });
+      if (decision.kind === 'refuse') {
+        throw new ConflictException(decision.message);
+      }
+
       if (decision.kind === 'delete') {
         const locked = await db.medication.deleteMany({
           where: { id, endedOn: null },
@@ -202,7 +207,7 @@ export class MedicationsService {
 
   async remove(id: string): Promise<void> {
     const existing = await this.load(id);
-    const versions = await this.chain(existing);
+    const versions = await this.chain(this.db, existing);
     const dose = await this.db.dose.findFirst({
       where: { medicationId: { in: versions.map((row) => row.id) } },
       select: { id: true },
@@ -231,10 +236,13 @@ export class MedicationsService {
     return row;
   }
 
-  private async chain(start: MedicationRow): Promise<MedicationRow[]> {
+  private async chain(
+    db: ScopedClient,
+    start: MedicationRow,
+  ): Promise<MedicationRow[]> {
     let oldest = start;
     while (oldest.replacesId) {
-      oldest = await this.db.medication.findFirstOrThrow({
+      oldest = await db.medication.findFirstOrThrow({
         where: { id: oldest.replacesId },
         select: medicationSelect,
       });
@@ -242,7 +250,7 @@ export class MedicationsService {
     const versions = [oldest];
     let current = oldest;
     while (true) {
-      const next = await this.db.medication.findFirst({
+      const next = await db.medication.findFirst({
         where: { replacesId: current.id },
         select: medicationSelect,
       });
@@ -258,8 +266,11 @@ export class MedicationsService {
     return last.id === row.id && row.endedOn === null;
   }
 
-  private async lastDoseOn(versions: MedicationRow[]): Promise<string | null> {
-    const dose = await this.db.dose.findFirst({
+  private async lastDoseOn(
+    db: ScopedClient,
+    versions: MedicationRow[],
+  ): Promise<string | null> {
+    const dose = await db.dose.findFirst({
       where: { medicationId: { in: versions.map((row) => row.id) } },
       orderBy: { localDate: 'desc' },
       select: { localDate: true },
@@ -267,16 +278,23 @@ export class MedicationsService {
     return dose ? dayFromDate(dose.localDate) : null;
   }
 
-  private async hasDoseOn(medicationId: string, day: string): Promise<boolean> {
-    const dose = await this.db.dose.findFirst({
+  private async hasDoseOn(
+    db: ScopedClient,
+    medicationId: string,
+    day: string,
+  ): Promise<boolean> {
+    const dose = await db.dose.findFirst({
       where: { medicationId, localDate: dateFromDay(day) },
       select: { id: true },
     });
     return dose !== null;
   }
 
-  private async versionHasDose(medicationId: string): Promise<boolean> {
-    const dose = await this.db.dose.findFirst({
+  private async versionHasDose(
+    db: ScopedClient,
+    medicationId: string,
+  ): Promise<boolean> {
+    const dose = await db.dose.findFirst({
       where: { medicationId },
       select: { id: true },
     });

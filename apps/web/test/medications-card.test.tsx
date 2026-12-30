@@ -100,6 +100,60 @@ describe('Medications on the day view', () => {
     });
   });
 
+  it.each([
+    ['2026-12-21T00:30:00.000Z', { time: '00:30', nextMorning: false }],
+    ['2026-12-21T04:02:00.000Z', { time: '04:02', nextMorning: true }],
+  ])(
+    'saves a dose ticked late on a page left open: %s',
+    async (later, expected) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.setSystemTime(new Date('2026-12-20T23:10:00.000Z'));
+      const { user, requests } = renderDiary({
+        day: diaryDay(
+          '2026-12-20',
+          [],
+          [],
+          [dueDose({ scheduledTime: '23:00' })],
+        ),
+        api: { [`PUT /medications/${MED}/doses/due`]: { id: DOSE } },
+      });
+      const taken = await screen.findByRole('button', {
+        name: 'Taken Propranolol 50 mg 23:00',
+      });
+
+      vi.setSystemTime(new Date(later));
+      await user.click(taken);
+      await waitFor(() =>
+        expect(
+          requests.find((request) => request.method === 'PUT')?.body,
+        ).toMatchObject({ localDate: '2026-12-20', ...expected }),
+      );
+    },
+  );
+
+  it('asks for the time on a page left open for days', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-20T23:10:00.000Z'));
+    const { user, requests } = renderDiary({
+      day: diaryDay(
+        '2026-12-20',
+        [],
+        [],
+        [dueDose({ scheduledTime: '23:00' })],
+      ),
+    });
+    const taken = await screen.findByRole('button', {
+      name: 'Taken Propranolol 50 mg 23:00',
+    });
+
+    vi.setSystemTime(new Date('2026-12-23T09:00:00.000Z'));
+    await user.click(taken);
+    expect(await screen.findByRole('dialog')).toHaveTextContent(
+      'Enter the time it was taken',
+    );
+    expect(requests.some((request) => request.method === 'PUT')).toBe(false);
+  });
+
   it('records a due dose as skipped', async () => {
     const row = dueDose();
     let listed = diaryDay(today(), [], [], [row]);

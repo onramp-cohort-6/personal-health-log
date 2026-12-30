@@ -181,6 +181,41 @@ describe('dosesForDay', () => {
     ]);
   });
 
+  it('keeps a when-needed dose recorded before a change that day', () => {
+    const day = new Date('2026-12-20T00:00:00.000Z');
+    const first = med({ id: 'm1', dose: '200 mg', times: [], endedOn: day });
+    const second = med({
+      id: 'm2',
+      dose: '400 mg',
+      times: [],
+      startedOn: day,
+      replacesId: 'm1',
+    });
+    const list = (doses: DoseDayRow[]) =>
+      dosesForDay({
+        date: '2026-12-20',
+        today: '2026-12-20',
+        timeZone: ZONE,
+        medications: [first, second],
+        doses,
+        dosesOnAnyDay: new Set(doses.map((row) => row.medicationId)),
+      }).whenNeeded;
+
+    const taken = dose({ id: 'd1', medicationId: 'm1', scheduledTime: null });
+    expect(list([taken])).toMatchObject([
+      {
+        medicationId: 'm1',
+        dose: '200 mg',
+        canRecord: false,
+        records: [{ id: 'd1' }],
+        replacedBy: { dose: '400 mg' },
+      },
+      { medicationId: 'm2', dose: '400 mg', canRecord: true, records: [] },
+    ]);
+    // Without a dose there is nothing to show for the old version
+    expect(list([])).toMatchObject([{ medicationId: 'm2' }]);
+  });
+
   it('ignores a first-day time that had already passed', () => {
     const started = med({
       id: 'm1',

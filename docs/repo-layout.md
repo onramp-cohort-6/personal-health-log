@@ -72,7 +72,8 @@ personal-health-log/
 │   │   │   │                            # sign-in
 │   │   │   ├── migrations/              # SQL migrations, applied in order, never edited after merge
 │   │   │   ├── seed.ts                  # npm run db:seed: loads the demo data unless clinics exist
-│   │   │   └── seed-data.ts             # Demo data: two clinics, six people, assignments and entries
+│   │   │   ├── seed-data.ts             # Demo data: two clinics, six people, assignments and entries
+│   │   │   └── seed-history.ts          # About 30 days of entries, sleep and doses for Rana
 │   │   ├── src/
 │   │   │   ├── client.ts                # The plain Prisma client, for the seed, tests and scripts
 │   │   │   ├── index.ts                 # What @repo/db exports

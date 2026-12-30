@@ -94,6 +94,36 @@ describe('Medication dialog', () => {
     ).toBeVisible();
   });
 
+  it.each(['Add', 'Edit'])(
+    'says what is wrong before sending: %s',
+    async (action) => {
+      const { user, requests } = renderDiary({
+        day: diaryDay(today(), [], [], [dueDose()]),
+      });
+      if (action === 'Add') {
+        await user.click(
+          await screen.findByRole('button', { name: 'Add medication' }),
+        );
+      } else {
+        await user.click(
+          await screen.findByRole('button', {
+            name: 'Actions for Propranolol 50 mg',
+          }),
+        );
+        await user.click(await screen.findByRole('menuitem', { name: 'Edit' }));
+      }
+      const dialog = await screen.findByRole('dialog');
+      await user.clear(within(dialog).getByLabelText('Name'));
+      await user.click(
+        within(dialog).getByRole('button', { name: 'Save medication' }),
+      );
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+        'Enter a medication name',
+      );
+      expect(requests.some(({ method }) => method !== 'GET')).toBe(false);
+    },
+  );
+
   it('keeps the form when the save fails', async () => {
     const { user } = renderDiary({
       day: diaryDay(today()),
