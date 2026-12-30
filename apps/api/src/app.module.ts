@@ -11,6 +11,7 @@ import { DiaryModule } from './diary/diary.module';
 import { EntriesModule } from './entries/entries.module';
 import { SleepModule } from './sleep/sleep.module';
 import { MedicationsModule } from './medications/medications.module';
+import { DosesModule } from './doses/doses.module';
 import { InvitationsModule } from './invitations/invitations.module';
 import { MembersModule } from './members/members.module';
 import { PatientsModule } from './patients/patients.module';
@@ -43,6 +44,7 @@ import { validateEnv } from './config/env';
     EntriesModule,
     SleepModule,
     MedicationsModule,
+    DosesModule,
     InvitationsModule,
     MembersModule,
     PatientsModule,

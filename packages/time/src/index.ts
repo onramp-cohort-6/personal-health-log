@@ -17,3 +17,13 @@ export {
   type SleepPeriod,
   type SleepPeriodResult,
 } from './sleep-period';
+export {
+  calendarDateOfDose,
+  diaryMinutes,
+  dueTimesAfterChange,
+  isMoreThanFourHoursEarly,
+  momentFromDoseTime,
+  nearestTime,
+  timeDistance,
+  type RecordedDose,
+} from './dose-time';

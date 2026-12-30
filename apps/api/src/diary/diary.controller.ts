@@ -18,8 +18,8 @@ export class DiaryController {
   day(
     @Param('date', new ZodValidationPipe(localDateSchema)) date: string,
     @Query(new ZodValidationPipe(diaryDayRequestSchema))
-    _query: DiaryDayRequest,
+    query: DiaryDayRequest,
   ): Promise<DiaryDayResponse> {
-    return this.diaryService.day(date);
+    return this.diaryService.day(date, query.timeZone);
   }
 }
