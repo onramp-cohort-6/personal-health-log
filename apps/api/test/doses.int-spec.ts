@@ -338,6 +338,18 @@ describe('Doses (integration)', () => {
     );
   });
 
+  it('records the doses of a past first day, after adding a medication again', async () => {
+    const first = previousDay(today());
+    const med = (await createMed({ localDate: first }).expect(201))
+      .body as MedicationResponse;
+    await recordDue(med.id, {
+      localDate: first,
+      scheduledTime: '08:00',
+      status: 'TAKEN',
+      time: '08:05',
+    }).expect(200);
+  });
+
   it('undoes a dose', async () => {
     const med = (await createMed().expect(201)).body as MedicationResponse;
     const saved = (

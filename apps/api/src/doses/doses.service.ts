@@ -77,7 +77,6 @@ export class DosesService {
     return dosesForDay({
       date,
       today: diaryToday(timeZone),
-      timeZone,
       medications,
       doses,
       dosesOnAnyDay: new Set(any.map((row) => row.medicationId)),

@@ -41,7 +41,6 @@ describe('dosesForDay', () => {
     const { due } = dosesForDay({
       date: '2026-12-20',
       today: '2026-12-20',
-      timeZone: ZONE,
       medications: [med({ id: 'm1' })],
       doses: [],
       dosesOnAnyDay: new Set(),
@@ -69,7 +68,6 @@ describe('dosesForDay', () => {
     const { due } = dosesForDay({
       date: '2026-12-20',
       today: '2026-12-20',
-      timeZone: ZONE,
       medications: [first, second],
       doses: [dose({ id: 'd1', medicationId: 'm1' })],
       dosesOnAnyDay: new Set(['m1']),
@@ -110,7 +108,6 @@ describe('dosesForDay', () => {
     const { due } = dosesForDay({
       date: '2026-12-20',
       today: '2026-12-20',
-      timeZone: ZONE,
       medications: [first, second, third],
       doses: [
         dose({ id: 'd1', medicationId: 'm1' }),
@@ -141,7 +138,6 @@ describe('dosesForDay', () => {
     const result = dosesForDay({
       date: '2026-12-20',
       today: '2026-12-20',
-      timeZone: ZONE,
       medications: [first, second],
       doses: [dose({ id: 'd1', medicationId: 'm1' })],
       dosesOnAnyDay: new Set(['m1']),
@@ -159,7 +155,6 @@ describe('dosesForDay', () => {
     const today = dosesForDay({
       date: '2026-12-20',
       today: '2026-12-20',
-      timeZone: ZONE,
       medications: [stopped],
       doses: [dose({ id: 'd1', medicationId: 'm1' })],
       dosesOnAnyDay: new Set(['m1']),
@@ -170,7 +165,6 @@ describe('dosesForDay', () => {
     const later = dosesForDay({
       date: '2026-12-20',
       today: '2026-12-21',
-      timeZone: ZONE,
       medications: [stopped],
       doses: [dose({ id: 'd1', medicationId: 'm1' })],
       dosesOnAnyDay: new Set(['m1']),
@@ -195,7 +189,6 @@ describe('dosesForDay', () => {
       dosesForDay({
         date: '2026-12-20',
         today: '2026-12-20',
-        timeZone: ZONE,
         medications: [first, second],
         doses,
         dosesOnAnyDay: new Set(doses.map((row) => row.medicationId)),
@@ -216,7 +209,7 @@ describe('dosesForDay', () => {
     expect(list([])).toMatchObject([{ medicationId: 'm2' }]);
   });
 
-  it('ignores a first-day time that had already passed', () => {
+  it('lists a first-day time that had already passed, so it can be recorded', () => {
     const started = med({
       id: 'm1',
       startedOn: new Date('2026-12-20T00:00:00.000Z'),
@@ -225,11 +218,10 @@ describe('dosesForDay', () => {
     const { due } = dosesForDay({
       date: '2026-12-20',
       today: '2026-12-20',
-      timeZone: ZONE,
       medications: [started],
       doses: [],
       dosesOnAnyDay: new Set(),
     });
-    expect(due.map((row) => row.scheduledTime)).toEqual(['20:00']);
+    expect(due.map((row) => row.scheduledTime)).toEqual(['08:00', '20:00']);
   });
 });

@@ -1,10 +1,5 @@
 import type { DueDose, WhenNeededDose } from '@repo/contracts';
-import {
-  diaryDayOf,
-  diaryMinutes,
-  dueTimesAfterChange,
-  momentFromDiaryTime,
-} from '@repo/time';
+import { diaryMinutes, dueTimesAfterChange } from '@repo/time';
 import { dayFromDate } from '../common';
 
 export type MedicationDayRow = {
@@ -33,7 +28,6 @@ export type DoseDayRow = {
 export function dosesForDay(input: {
   date: string;
   today: string;
-  timeZone: string;
   medications: MedicationDayRow[];
   doses: DoseDayRow[];
   dosesOnAnyDay: Set<string>;
@@ -132,9 +126,6 @@ export function dosesForDay(input: {
 
     if (!stopToday) {
       for (const time of stillDue) {
-        if (ignoredFirstDay(last, input.date, time, input.timeZone, dayDoses)) {
-          continue;
-        }
         due.push({
           medicationId: last.id,
           name: last.name,
@@ -285,20 +276,6 @@ function chainsOf(rows: MedicationDayRow[]): MedicationDayRow[][] {
   });
 }
 
-function ignoredFirstDay(
-  version: MedicationDayRow,
-  date: string,
-  time: string,
-  timeZone: string,
-  dayDoses: DoseDayRow[],
-): boolean {
-  if (version.replacesId) return false;
-  if (dayFromDate(version.startedOn) !== date) return false;
-  if (dayDoses.some((dose) => dose.scheduledTime === time)) return false;
-  const due = momentFromDiaryTime(date, time, timeZone);
-  return due.getTime() < version.createdAt.getTime();
-}
-
 function uniqueTimes(times: string[]): string[] {
   return [...new Set(times)];
 }
@@ -307,8 +284,4 @@ function byDue(a: DueDose, b: DueDose): number {
   const byName = a.name.localeCompare(b.name);
   if (byName !== 0) return byName;
   return diaryMinutes(a.scheduledTime) - diaryMinutes(b.scheduledTime);
-}
-
-export function diaryTodayOf(timeZone: string, now: Date = new Date()): string {
-  return diaryDayOf(now, timeZone);
 }

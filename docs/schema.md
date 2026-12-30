@@ -130,7 +130,7 @@ An entry needs at least one of a mood, a note or a symptom. The service checks t
 - "Late" is not stored: it is the gap between `scheduledTime` and `takenAt`.
 - Figures are worked out day by day, against the version that applied on that day. A due dose counts as "not recorded" only once its time has passed.
 - A crossover day is left out of that medication's taken, skipped and not recorded figures, and a report says so. Its doses stay in the diary. When-needed doses are only counted, never due, so they always count.
-- On a medication's first day, a time that had already passed when the medication was added (`createdAt`) and has no recorded dose is ignored, because it was never due. Everything else that day counts. This does not apply to a new version after a dose change.
+- On a medication's first day, a time that had already passed when the medication was added (`createdAt`) and has no recorded dose is left out of the figures, because it may never have been due. The diary still lists it, so that a dose taken before can be recorded, also after a medication was deleted and added again. Everything else that day counts. This does not apply to a new version after a dose change.
 - Doses are separate from entries. A day's screen shows both by `localDate`.
 
 ### SleepRecord: one period of sleep
