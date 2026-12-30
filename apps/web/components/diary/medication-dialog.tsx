@@ -12,6 +12,7 @@ import {
 import { momentFromDiaryTime } from '@repo/time';
 import { createMedication, updateMedication } from '@/hooks/use-medications';
 import { browserTimeZone } from '@/hooks/use-today';
+import { formatDiaryDay } from '@/lib/format';
 import { firstError, requestResolver } from '@/lib/request-form';
 import { toastError } from '@/lib/toast-error';
 import { Button } from '@/components/ui/button';
@@ -143,7 +144,8 @@ export function MedicationDialog({
             {current ? 'Edit medication' : 'Add medication'}
           </DialogTitle>
           <DialogDescription>
-            Empty times means when needed. The start day is the day on screen.
+            Empty times means when needed.
+            {!current && ` Start day: ${formatDiaryDay(date, today)}.`}
           </DialogDescription>
         </DialogHeader>
         <form className="space-y-3" onSubmit={submit}>

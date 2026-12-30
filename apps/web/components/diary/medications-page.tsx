@@ -1,8 +1,11 @@
 'use client';
 
+import { useState } from 'react';
 import type { MedicationListResponse } from '@repo/contracts';
+import { useDiaryDay } from '@/hooks/use-diary-day';
 import { useMedications } from '@/hooks/use-medications';
 import { useToday } from '@/hooks/use-today';
+import { Button } from '@/components/ui/button';
 import {
   Empty,
   EmptyDescription,
@@ -10,6 +13,10 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+  MedicationActions,
+  type MedicationAction,
+} from '@/components/diary/medication-actions';
 import { MedicationItem } from '@/components/diary/medication-item';
 import { PageHeader } from '@/components/page-header';
 
@@ -25,7 +32,10 @@ const isCurrent = ({ versions }: Medication) => versions[0]?.endedOn === null;
 /** Everything the patient takes or took. Doses are recorded in the diary. */
 export function MedicationsPage({ clinicId, clinicName }: Props) {
   const today = useToday();
-  const { medications, error, isLoading } = useMedications(clinicId);
+  const { medications, error, isLoading, mutate } = useMedications(clinicId);
+  // Only to warn about doses that are not recorded: the list works without it
+  const { day, mutate: reloadDay } = useDiaryDay(clinicId, today);
+  const [action, setAction] = useState<MedicationAction | null>(null);
 
   const section = (title: string, shown: Medication[]) => (
     <section className="space-y-2">
@@ -39,6 +49,7 @@ export function MedicationsPage({ clinicId, clinicName }: Props) {
             key={medication.versions.at(-1)!.id}
             today={today}
             medication={medication}
+            onAction={setAction}
           />
         ))}
       </ul>
@@ -52,6 +63,15 @@ export function MedicationsPage({ clinicId, clinicName }: Props) {
       <PageHeader
         title="Medications"
         description={`${clinicName} · Only you can see what you take.`}
+        action={
+          <Button
+            type="button"
+            disabled={!medications}
+            onClick={() => setAction({ kind: 'add' })}
+          >
+            Add medication
+          </Button>
+        }
       />
       {error && (
         <p role="alert" className="text-sm text-error">
@@ -71,6 +91,15 @@ export function MedicationsPage({ clinicId, clinicName }: Props) {
       )}
       {current.length > 0 && section('Taking now', current)}
       {stopped.length > 0 && section('Stopped', stopped)}
+      <MedicationActions
+        clinicId={clinicId}
+        date={today}
+        today={today}
+        due={day?.due ?? []}
+        action={action}
+        reload={() => Promise.all([mutate(), reloadDay()])}
+        onClose={() => setAction(null)}
+      />
     </div>
   );
 }

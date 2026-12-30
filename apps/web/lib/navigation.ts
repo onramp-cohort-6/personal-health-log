@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { BookOpen, Building2, Users, UsersRound } from 'lucide-react';
+import { BookOpen, Building2, Pill, Users, UsersRound } from 'lucide-react';
 import type { MembershipResponse } from '@repo/contracts';
 
 export interface NavItem {
@@ -21,6 +21,11 @@ export function navItems(
     const base = `/clinics/${active.clinic.id}`;
     if (active.roles.includes('PATIENT')) {
       items.push({ title: 'Diary', url: `${base}/diary`, icon: BookOpen });
+      items.push({
+        title: 'Medications',
+        url: `${base}/medications`,
+        icon: Pill,
+      });
     }
     if (active.roles.includes('DOCTOR')) {
       items.push({

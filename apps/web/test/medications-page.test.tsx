@@ -1,8 +1,15 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Role } from '@repo/contracts';
 import ClinicMedicationsPage from '../app/(authenticated)/clinics/[clinicId]/medications/page';
-import { cedar, harbour, medication, membershipAt } from './fixtures';
+import {
+  cedar,
+  diaryDay,
+  dueDose,
+  harbour,
+  medication,
+  membershipAt,
+} from './fixtures';
 import { apiError, pending, renderPage } from './render';
 
 const TODAY = '2026-12-20';
@@ -39,6 +46,7 @@ const open = (
       ...(role === 'PATIENT' &&
         clinicId === cedar.id && {
           'GET /medications': LIST,
+          [`GET /diary/days/${TODAY}`]: diaryDay(TODAY, [], [], [dueDose()]),
         }),
       ...api,
     },
@@ -74,12 +82,50 @@ describe('The Medications page', () => {
     );
   });
 
-  it('says when there are none', async () => {
-    open({ 'GET /medications': { medications: [] } });
+  it('stops one, after a warning about a dose that is not recorded', async () => {
+    const { user, requests } = open({
+      [`POST /medications/${medication().id}/stop`]: new Response(null, {
+        status: 204,
+      }),
+    });
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Actions for Propranolol 50 mg',
+      }),
+    );
+    await user.click(await screen.findByRole('menuitem', { name: 'Stop' }));
+    expect(
+      await screen.findByText(/Today's 08:00 dose isn't recorded/),
+    ).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Stop' }));
+    // The list is loaded again afterwards
+    await waitFor(() =>
+      expect(
+        requests.filter(({ path }) => path === '/medications'),
+      ).toHaveLength(2),
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('offers only Delete for a stopped one', async () => {
+    const { user } = open();
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Actions for Amoxicillin 500 mg',
+      }),
+    );
+    const items = await screen.findAllByRole('menuitem');
+    expect(items.map((item) => item.textContent)).toEqual(['Delete']);
+  });
+
+  it('says when there are none, and adds one from today', async () => {
+    const { user } = open({ 'GET /medications': { medications: [] } });
     expect(
       await screen.findByText('You take nothing at the moment'),
     ).toBeVisible();
     expect(screen.queryByText('Stopped')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add medication' }));
+    expect(await screen.findByText(/Start day: Today\./)).toBeVisible();
   });
 
   it('shows a placeholder until the list arrives', async () => {
@@ -88,6 +134,9 @@ describe('The Medications page', () => {
       await screen.findByRole('heading', { name: 'Medications' }),
     ).toBeVisible();
     expect(container.querySelector('[data-slot="skeleton"]')).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Add medication' }),
+    ).toBeDisabled();
   });
 
   it('says what went wrong', async () => {
