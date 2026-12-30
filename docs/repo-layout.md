@@ -47,11 +47,12 @@ personal-health-log/
 │       │   ├── (authenticated)/         # Signed-in pages, with the side menu and header
 │       │   │   ├── dashboard/           # Landing page: goes to the last clinic; a doctor at several picks one
 │       │   │   ├── clinics/[clinicId]/  # Sends each role to its home: diary/ for patients,
-│       │   │   │                        # patients/ for doctors, members/ for other admins
+│       │   │   │                        # patients/ for doctors, members/ for other admins;
+│       │   │   │                        # medications/ lists what a patient takes and took
 │       │   │   └── settings/            # Placeholder
 │       │   └── layout.tsx               # Root layout: font, SWR provider, toasts
 │       ├── components/                  # Side menu, header, dialogs; ui/ holds shadcn components (do not hand-edit)
-│       │   └── diary/                   # Day, Calendar and Search: navigator, entry form, moods, symptoms,
+│       │   └── diary/                   # Day, Calendar, Search and Medications: navigator, entry form, moods, symptoms,
 │       │                                # sleep, medications, doses, month grid, day summary, search results,
 │       │                                # entry list, edit panel, and a confirmation
 │       ├── hooks/                       # SWR hooks, one per resource (auth, clinics, entries, sleep,
