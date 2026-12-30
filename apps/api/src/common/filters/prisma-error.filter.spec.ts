@@ -1,6 +1,7 @@
 import { Controller, Get, INestApplication, Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Prisma } from '@repo/db';
+import { inspect } from 'node:util';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { PrismaErrorFilter } from './prisma-error.filter';
@@ -30,16 +31,29 @@ class ThrowingController {
   check() {
     throw prismaError('P2039', { code: '23514' });
   }
+  @Get('unknown')
+  unknown() {
+    throw new Prisma.PrismaClientUnknownRequestError('Headache after lunch', {
+      clientVersion: 'test',
+    });
+  }
+  @Get('invalid')
+  invalid() {
+    throw new Prisma.PrismaClientValidationError('Headache after lunch', {
+      clientVersion: 'test',
+    });
+  }
 }
 
 describe('PrismaErrorFilter', () => {
   let app: INestApplication<App>;
-  let logged: unknown[];
+  let logged: string[];
 
   beforeAll(async () => {
     logged = [];
     jest.spyOn(Logger.prototype, 'error').mockImplementation((value) => {
-      logged.push(value);
+      // inspect, not JSON: JSON leaves out the message of an Error
+      logged.push(inspect(value));
     });
     const module = await Test.createTestingModule({
       controllers: [ThrowingController],
@@ -67,9 +81,16 @@ describe('PrismaErrorFilter', () => {
     await request(app.getHttpServer()).get('/overlap').expect(409);
   });
 
-  it('leaves a failed CHECK as 500, and logs no note', async () => {
-    const res = await request(app.getHttpServer()).get('/check').expect(500);
-    expect(res.text).not.toContain('Headache');
-    expect(JSON.stringify(logged)).not.toContain('Headache');
-  });
+  it.each(['check', 'unknown', 'invalid'])(
+    'leaves another database error (%s) as 500, and logs no note',
+    async (route) => {
+      logged.length = 0;
+      const res = await request(app.getHttpServer())
+        .get(`/${route}?words=Headache`)
+        .expect(500);
+      expect(res.text).not.toContain('Headache');
+      expect(logged.join()).toContain(`GET /${route}`);
+      expect(logged.join()).not.toContain('Headache');
+    },
+  );
 });
