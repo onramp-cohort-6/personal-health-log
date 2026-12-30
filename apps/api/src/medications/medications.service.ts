@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import type {
   MedicationCreateRequest,
+  MedicationListResponse,
   MedicationResponse,
   MedicationStopRequest,
   MedicationUpdateRequest,
@@ -63,6 +64,29 @@ export class MedicationsService {
   private readonly logger = new Logger(MedicationsService.name);
 
   constructor(@Inject(SCOPED_DB) private readonly db: ScopedClient) {}
+
+  /** The current ones by name, then the stopped ones, last stopped first. */
+  async list(): Promise<MedicationListResponse> {
+    const rows = await this.db.medication.findMany({
+      select: medicationSelect,
+    });
+    const doses = await this.db.dose.groupBy({ by: ['medicationId'] });
+    const recorded = new Set(doses.map((group) => group.medicationId));
+    const medications = groupVersions(rows).map((versions) => ({
+      versions: versions.map(toResponse),
+      canDelete: !versions.some((version) => recorded.has(version.id)),
+    }));
+    type Listed = (typeof medications)[number];
+    // A current one sorts as if it ended after every other
+    const end = ({ versions }: Listed) => versions[0]!.endedOn ?? '9999';
+    const name = ({ versions }: Listed) => versions[0]!.name;
+    return {
+      medications: medications.sort(
+        (a, b) =>
+          end(b).localeCompare(end(a)) || name(a).localeCompare(name(b)),
+      ),
+    };
+  }
 
   async create(body: MedicationCreateRequest): Promise<MedicationResponse> {
     this.refuseTimes(body.times);
@@ -330,6 +354,23 @@ export class MedicationsService {
       data: { name, reason },
     });
   }
+}
+
+/** The versions of each medication together, newest first. */
+function groupVersions(rows: MedicationRow[]): MedicationRow[][] {
+  const older = new Map(rows.map((row) => [row.id, row]));
+  const replaced = new Set(rows.map((row) => row.replacesId));
+  return rows
+    .filter((row) => !replaced.has(row.id))
+    .map((newest) => {
+      const versions = [newest];
+      let next = newest.replacesId && older.get(newest.replacesId);
+      while (next) {
+        versions.push(next);
+        next = next.replacesId && older.get(next.replacesId);
+      }
+      return versions;
+    });
 }
 
 function toResponse(row: MedicationRow): MedicationResponse {

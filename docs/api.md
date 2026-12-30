@@ -33,6 +33,7 @@ Every route of the API (`apps/api`, <http://localhost:3001> in development). Upd
 | [`POST /sleep`](#post-sleep) | `PATIENT` |
 | [`PUT /sleep/:id`](#put-sleepid) | `PATIENT` |
 | [`DELETE /sleep/:id`](#delete-sleepid) | `PATIENT` |
+| [`GET /medications`](#get-medications) | `PATIENT` |
 | [`POST /medications`](#post-medications) | `PATIENT` |
 | [`PUT /medications/:id`](#put-medicationsid) | `PATIENT` |
 | [`DELETE /medications/:id`](#delete-medicationsid) | `PATIENT` |
@@ -440,6 +441,16 @@ If falling asleep is later than waking, the patient went to bed the evening befo
 ### `DELETE /sleep/:id`
 
 *Clinic, `PATIENT`.* Deletes the period. **204**. **404** as above.
+
+### `GET /medications`
+
+*Clinic, `PATIENT`.* Every medication of the patient: the current ones by name, then the stopped ones, last stopped first.
+
+```json
+{ "medications": [{ "versions": [{ "id": "c7e1…", "dose": "100 mg", "startedOn": "2026-12-20", "endedOn": null }], "canDelete": false }] }
+```
+
+`versions` are newest first, each like the answer of `POST /medications`. `canDelete` is false once any version has a recorded dose.
 
 ### `POST /medications`
 

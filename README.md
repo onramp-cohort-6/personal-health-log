@@ -86,6 +86,7 @@ The scoped client also refuses raw SQL and relations that would reach protected 
 | `POST /sleep` | Clinic, `PATIENT` | Adds a sleep period |
 | `PUT /sleep/:id` | Clinic, `PATIENT` | Replaces a sleep period |
 | `DELETE /sleep/:id` | Clinic, `PATIENT` | Deletes a sleep period |
+| `GET /medications` | Clinic, `PATIENT` | Current and stopped medications, with earlier doses |
 | `POST /medications` | Clinic, `PATIENT` | Adds a medication |
 | `PUT /medications/:id` | Clinic, `PATIENT` | Corrects or changes a medication |
 | `DELETE /medications/:id` | Clinic, `PATIENT` | Deletes a medication with no recorded doses |
