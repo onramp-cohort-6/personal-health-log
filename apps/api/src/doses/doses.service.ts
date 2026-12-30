@@ -19,6 +19,7 @@ import { diaryToday, momentFromDoseTime } from '@repo/time';
 import { dateFromDay, dayFromDate, refuseFuture } from '../common';
 import { SCOPED_DB, type ScopedClient } from '../database/scoped-db';
 import { dosesForDay, offersDue, offersWhenNeeded } from '../diary/due-doses';
+import { lockMedication } from '../medications/lock-medication';
 
 const GONE = 'This no longer exists. Reload the page.';
 const NOT_ON_LIST = 'This dose is no longer on the list. Reload the page.';
@@ -63,15 +64,16 @@ export class DosesService {
   async listDay(
     date: string,
     timeZone: string,
+    db: ScopedClient = this.db,
   ): Promise<{ due: DueDose[]; whenNeeded: WhenNeededDose[] }> {
-    const medications = await this.db.medication.findMany({
+    const medications = await db.medication.findMany({
       select: medicationSelect,
     });
-    const doses = await this.db.dose.findMany({
+    const doses = await db.dose.findMany({
       where: { localDate: dateFromDay(date) },
       select: doseSelect,
     });
-    const any = await this.db.dose.findMany({
+    const any = await db.dose.findMany({
       select: { medicationId: true },
     });
     return dosesForDay({
@@ -96,40 +98,40 @@ export class DosesService {
       body.time,
       body.nextMorning,
     );
-    const existing = await this.db.dose.findFirst({
-      where: {
-        medicationId,
-        localDate: dateFromDay(body.localDate),
-        scheduledTime: body.scheduledTime,
-      },
-      select: doseSelect,
-    });
-    if (existing) {
-      if (existing.status === body.status) return toResponse(existing);
-      throw new ConflictException(OTHER_ANSWER);
-    }
-
-    const day = await this.listDay(body.localDate, body.timeZone);
-    if (!offersDue(day.due, medicationId, body.scheduledTime)) {
-      throw new ConflictException(NOT_ON_LIST);
-    }
-
+    const localDate = dateFromDay(body.localDate);
     const { clinicId, membershipId } = requireScope();
-    const created = await this.db.dose.create({
-      data: {
-        clinicId,
-        patientId: membershipId,
-        medicationId,
-        localDate: dateFromDay(body.localDate),
-        scheduledTime: body.scheduledTime,
-        status: body.status,
-        takenAt,
-        timeZone: body.timeZone,
-      },
-      select: doseSelect,
+    const saved = await this.db.$transaction(async (tx) => {
+      const db = tx as unknown as ScopedClient;
+      await this.lock(db, medicationId);
+      const existing = await db.dose.findFirst({
+        where: { medicationId, localDate, scheduledTime: body.scheduledTime },
+        select: doseSelect,
+      });
+      if (existing) {
+        if (existing.status === body.status) return existing;
+        throw new ConflictException(OTHER_ANSWER);
+      }
+
+      const day = await this.listDay(body.localDate, body.timeZone, db);
+      if (!offersDue(day.due, medicationId, body.scheduledTime)) {
+        throw new ConflictException(NOT_ON_LIST);
+      }
+      return db.dose.create({
+        data: {
+          clinicId,
+          patientId: membershipId,
+          medicationId,
+          localDate,
+          scheduledTime: body.scheduledTime,
+          status: body.status,
+          takenAt,
+          timeZone: body.timeZone,
+        },
+        select: doseSelect,
+      });
     });
-    this.logger.log(`Dose ${created.id} saved`);
-    return toResponse(created);
+    this.logger.log(`Dose ${saved.id} saved`);
+    return toResponse(saved);
   }
 
   async recordWhenNeeded(
@@ -145,24 +147,27 @@ export class DosesService {
     );
     refuseFuture(takenAt);
 
-    const day = await this.listDay(body.localDate, body.timeZone);
-    if (!offersWhenNeeded(day.whenNeeded, medicationId)) {
-      throw new ConflictException(NOT_ON_LIST);
-    }
-
     const { clinicId, membershipId } = requireScope();
-    const created = await this.db.dose.create({
-      data: {
-        clinicId,
-        patientId: membershipId,
-        medicationId,
-        localDate: dateFromDay(body.localDate),
-        scheduledTime: null,
-        status: 'TAKEN',
-        takenAt,
-        timeZone: body.timeZone,
-      },
-      select: doseSelect,
+    const created = await this.db.$transaction(async (tx) => {
+      const db = tx as unknown as ScopedClient;
+      await this.lock(db, medicationId);
+      const day = await this.listDay(body.localDate, body.timeZone, db);
+      if (!offersWhenNeeded(day.whenNeeded, medicationId)) {
+        throw new ConflictException(NOT_ON_LIST);
+      }
+      return db.dose.create({
+        data: {
+          clinicId,
+          patientId: membershipId,
+          medicationId,
+          localDate: dateFromDay(body.localDate),
+          scheduledTime: null,
+          status: 'TAKEN',
+          takenAt,
+          timeZone: body.timeZone,
+        },
+        select: doseSelect,
+      });
     });
     this.logger.log(`Dose ${created.id} saved`);
     return toResponse(created);
@@ -183,7 +188,7 @@ export class DosesService {
     );
     const updated = await this.db.dose.update({
       where: { id },
-      data: { status: body.status, takenAt, timeZone: body.timeZone },
+      data: { status: body.status, takenAt },
       select: doseSelect,
     });
     this.logger.log(`Dose ${updated.id} saved`);
@@ -194,6 +199,17 @@ export class DosesService {
     await this.load(id);
     await this.db.dose.delete({ where: { id } });
     this.logger.log(`Dose ${id} deleted`);
+  }
+
+  /** The medication cannot change until the dose is saved, or refused. */
+  private async lock(db: ScopedClient, medicationId: string): Promise<void> {
+    const medication = await db.medication.findFirst({
+      where: { id: medicationId },
+      select: { id: true, updatedAt: true },
+    });
+    if (!medication || !(await lockMedication(db, medication))) {
+      throw new ConflictException(NOT_ON_LIST);
+    }
   }
 
   private takenAt(

@@ -8,7 +8,9 @@ import {
   ParseUUIDPipe,
   Post,
   Put,
+  UseGuards,
 } from '@nestjs/common';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import {
   doseDueRequestSchema,
   doseUpdateRequestSchema,
@@ -20,10 +22,16 @@ import {
 } from '@repo/contracts';
 import { ClinicScoped } from '../clinics';
 import { ZodValidationPipe } from '../common/pipes';
+import { ThrottlePerUser } from '../common/throttle-per-user.decorator';
 import { DosesService } from './doses.service';
+
+/** For each patient and route: far more than anyone types in an hour. */
+const WRITES_PER_HOUR = 300;
 
 @Controller()
 @ClinicScoped('PATIENT')
+@UseGuards(ThrottlerGuard)
+@ThrottlePerUser(WRITES_PER_HOUR)
 export class DosesController {
   constructor(private readonly dosesService: DosesService) {}
 

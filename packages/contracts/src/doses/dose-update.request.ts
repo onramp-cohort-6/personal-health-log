@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { localTimeSchema, timeZoneSchema } from '../common';
+import { localTimeSchema } from '../common';
 import { doseStatusSchema } from './dose-status';
 
 /**
@@ -7,7 +7,6 @@ import { doseStatusSchema } from './dose-status';
  * dose can only change its time.
  */
 export const doseUpdateRequestSchema = z.object({
-  timeZone: timeZoneSchema,
   status: doseStatusSchema,
   time: localTimeSchema.optional(),
   nextMorning: z.boolean().optional(),
