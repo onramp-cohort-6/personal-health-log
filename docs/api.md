@@ -462,7 +462,7 @@ If falling asleep is later than waking, the patient went to bed the evening befo
 
 ### `PUT /doses/:id`
 
-*Clinic, `PATIENT`.* Corrects the time, or switches between taken and skipped. The date stays as saved. A correction keeps the medication version. **200** the saved dose. **400** skipping a when-needed dose. **404** unknown or another patient's.
+*Clinic, `PATIENT`.* Corrects the time, or switches between taken and skipped. Send `status`, and `time` and `nextMorning` for a taken dose. The date and zone stay as saved. A correction keeps the medication version. **200** the saved dose. **400** skipping a when-needed dose. **404** unknown or another patient's.
 
 ### `DELETE /doses/:id`
 

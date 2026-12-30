@@ -281,6 +281,58 @@ describe('Doses (integration)', () => {
       .expect(409);
   });
 
+  it('gives two identical answers at once the same dose', async () => {
+    const med = (await createMed().expect(201)).body as MedicationResponse;
+    const tick = () =>
+      recordDue(med.id, { scheduledTime: '08:00', status: 'SKIPPED' });
+    for (let round = 0; round < 10; round++) {
+      const answers = await Promise.all([tick(), tick()]);
+      expect(answers.map(({ status }) => status)).toEqual([200, 200]);
+      const [one, two] = answers.map(({ body }) => body as DoseResponse);
+      expect(one!.id).toBe(two!.id);
+      await http().delete(`/doses/${one!.id}`).set(rana).expect(204);
+    }
+  }, 30_000);
+
+  it('answers a dose and a stop sent together with a success or a 409', async () => {
+    for (let round = 0; round < 15; round++) {
+      const med = (await createMed({ name: `Race ${round}` }).expect(201))
+        .body as MedicationResponse;
+      const [dose, stopped] = await Promise.all([
+        recordDue(med.id, { scheduledTime: '08:00', status: 'SKIPPED' }),
+        http()
+          .post(`/medications/${med.id}/stop`)
+          .set(rana)
+          .send({ timeZone: ZONE }),
+      ]);
+      expect([200, 409]).toContain(dose.status);
+      expect([204, 409]).toContain(stopped.status);
+    }
+  }, 30_000);
+
+  it('keeps the zone of a dose when it is corrected from another zone', async () => {
+    const med = (await createMed().expect(201)).body as MedicationResponse;
+    const saved = (
+      await recordDue(med.id, {
+        localDate: previousDay(today()),
+        scheduledTime: '08:00',
+        status: 'TAKEN',
+        time: '08:05',
+      }).expect(200)
+    ).body as DoseResponse;
+    const corrected = (
+      await http()
+        .put(`/doses/${saved.id}`)
+        .set(rana)
+        .send({ timeZone: 'America/New_York', status: 'TAKEN', time: '08:30' })
+        .expect(200)
+    ).body as DoseResponse;
+    expect(corrected.timeZone).toBe(ZONE);
+    expect(+new Date(corrected.takenAt!) - +new Date(saved.takenAt!)).toBe(
+      25 * 60_000,
+    );
+  });
+
   it('undoes a dose', async () => {
     const med = (await createMed().expect(201)).body as MedicationResponse;
     const saved = (
