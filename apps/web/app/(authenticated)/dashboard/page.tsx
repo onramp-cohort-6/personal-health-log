@@ -76,10 +76,10 @@ export default function DashboardPage() {
                 <div className="flex gap-4">
                   {m.roles.includes('PATIENT') && (
                     <Link
-                      href={`/clinics/${m.clinic.id}`}
+                      href={`/clinics/${m.clinic.id}/diary`}
                       className={linkClass}
                     >
-                      My dashboard
+                      My diary
                     </Link>
                   )}
                   {m.roles.includes('DOCTOR') && (

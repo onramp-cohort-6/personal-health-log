@@ -2,7 +2,6 @@ import {
   Body,
   Controller,
   Delete,
-  Get,
   HttpCode,
   HttpStatus,
   Param,
@@ -16,7 +15,6 @@ import {
   entryCreateRequestSchema,
   entryUpdateRequestSchema,
   type EntryCreateRequest,
-  type EntryListResponse,
   type EntryResponse,
   type EntryUpdateRequest,
 } from '@repo/contracts';
@@ -34,11 +32,6 @@ const WRITES_PER_HOUR = 300;
 @ThrottlePerUser(WRITES_PER_HOUR)
 export class EntriesController {
   constructor(private readonly entriesService: EntriesService) {}
-
-  @Get()
-  list(): Promise<EntryListResponse> {
-    return this.entriesService.list();
-  }
 
   @Post()
   create(

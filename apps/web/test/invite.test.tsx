@@ -66,7 +66,7 @@ describe('InvitePage', () => {
     await user.click(screen.getByRole('button', { name: /create account/i }));
 
     await waitFor(() =>
-      expect(router.replace).toHaveBeenCalledWith(`/clinics/${cedar.id}`),
+      expect(router.replace).toHaveBeenCalledWith(`/clinics/${cedar.id}/diary`),
     );
     // Signing in empties the cache; that must not look like a broken link
     expect(screen.queryByText(/can't be opened/)).not.toBeInTheDocument();
@@ -99,7 +99,7 @@ describe('InvitePage', () => {
       await screen.findByRole('button', { name: 'Accept invitation' }),
     );
     await waitFor(() =>
-      expect(router.replace).toHaveBeenCalledWith(`/clinics/${cedar.id}`),
+      expect(router.replace).toHaveBeenCalledWith(`/clinics/${cedar.id}/diary`),
     );
   });
 

@@ -77,7 +77,6 @@ The scoped client also refuses raw SQL and relations that would reach protected 
 | `GET /members` | Clinic, `ADMIN` | The clinic's members, for its admins |
 | `GET /members/:id/assignments` | Clinic, `ADMIN` | Who a doctor or patient can be assigned to. `PATCH` changes it |
 | `GET /invitations` | Clinic, `ADMIN` | Invitations nobody accepted yet. Admins also send, send again and cancel |
-| `GET /entries` | Clinic, `PATIENT` | The patient's own entries |
 | `POST /entries` | Clinic, `PATIENT` | Adds an entry |
 | `PUT /entries/:id` | Clinic, `PATIENT` | Replaces an entry |
 | `DELETE /entries/:id` | Clinic, `PATIENT` | Deletes an entry |
