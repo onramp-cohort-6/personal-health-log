@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import type { DiaryDayResponse, SleepResponse } from '@repo/contracts';
+import { diaryToday, nextDay } from '@repo/time';
 import { PrismaService } from './../src/database/prisma.service';
 import { clinicIds, cookieFor, startApp } from './helpers';
 
@@ -136,7 +137,11 @@ describe('Sleep (integration)', () => {
     ['two equal times', { bedTime: '07:00', wokeTime: '07:00' }],
     [
       'a future wake time',
-      { localDate: '2026-12-31', bedTime: '23:00', wokeTime: '07:00' },
+      {
+        localDate: nextDay(diaryToday(ZONE)),
+        bedTime: '23:00',
+        wokeTime: '07:00',
+      },
     ],
   ])('refuses %s', async (_label, body) => {
     await post(body).expect(400);
