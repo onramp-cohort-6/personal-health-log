@@ -226,6 +226,8 @@ In `apps/web/`:
 
 ## PR 6b. Day view: add an entry
 
+Status: done
+
 Goal: a patient adds an entry on the day view. Depends on PR 6a.
 
 Done when: a patient can add an entry with their own symptoms.
@@ -239,6 +241,7 @@ In `apps/web/`:
 - `+ components/diary/entry-fields.tsx`: the fields, shared with editing
 - `+ components/diary/mood-picker.tsx`, `+ components/diary/symptom-picker.tsx`: moods, and symptoms with severity
 - `~ components/diary/day-view.tsx`: show the form
+- `~ components/diary/diary-page.tsx`: load the symptom chips, and reload them with the day after a save
 - `+ components/ui/textarea.tsx`: added by shadcn, not hand-written
 - `~ test/api-client.test.tsx`: `PUT` and a save with no answer
 - `~ test/diary-day.test.tsx`: adding, saving at 04:02 from a page opened before 4 am, and a failed save and one with no answer, which both keep the text. The second also reloads the day

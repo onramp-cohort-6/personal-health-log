@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useDiaryDay } from '@/hooks/use-diary-day';
+import { useSymptoms } from '@/hooks/use-symptoms';
 import { useToday } from '@/hooks/use-today';
 import { PageHeader } from '@/components/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -42,17 +43,30 @@ export function DiaryPage({ clinicId, clinicName }: Props) {
     }
   }, [clinicId, requested, router, today]);
 
-  const { day, isLoading, error } = useDiaryDay(clinicId, date);
+  const { day, isLoading, error, mutate } = useDiaryDay(clinicId, date);
+  const {
+    symptoms,
+    isLoading: symptomsLoading,
+    mutate: reloadSymptoms,
+  } = useSymptoms(clinicId);
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <PageHeader title="Diary" description={clinicName} />
-      {isLoading ? (
+      {isLoading || symptomsLoading ? (
         <Skeleton className="h-56 rounded-2xl" />
       ) : error ? (
         <p className="text-sm text-error">{error.message}</p>
       ) : day ? (
-        <DayView clinicId={clinicId} date={date} today={today} day={day} />
+        <DayView
+          clinicId={clinicId}
+          date={date}
+          today={today}
+          day={day}
+          symptoms={symptoms ?? []}
+          reloadDay={() => Promise.all([mutate(), reloadSymptoms()])}
+          onSaved={() => undefined}
+        />
       ) : null}
     </div>
   );
