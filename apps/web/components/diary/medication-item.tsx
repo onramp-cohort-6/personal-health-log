@@ -13,7 +13,7 @@ interface Props {
   onAction: (action: MedicationAction) => void;
 }
 
-const scheduleOf = ({ times }: MedicationResponse) =>
+export const scheduleOf = ({ times }: MedicationResponse) =>
   times.length > 0 ? `Every day at ${times.join(', ')}` : 'When needed';
 
 /** One medication: its schedule, since when, and the doses before it. */

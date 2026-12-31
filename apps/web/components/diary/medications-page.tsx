@@ -96,6 +96,7 @@ export function MedicationsPage({ clinicId, clinicName }: Props) {
         date={today}
         today={today}
         due={day?.due ?? []}
+        medications={medications}
         action={action}
         reload={() => Promise.all([mutate(), reloadDay()])}
         onClose={() => setAction(null)}

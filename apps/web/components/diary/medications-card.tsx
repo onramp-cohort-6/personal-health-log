@@ -22,6 +22,7 @@ import {
   recordWhenNeededDose,
   updateDose,
 } from '@/hooks/use-doses';
+import { useMedications } from '@/hooks/use-medications';
 import { browserTimeZone } from '@/hooks/use-today';
 import { toastError } from '@/lib/toast-error';
 import { Button } from '@/components/ui/button';
@@ -107,6 +108,10 @@ export function MedicationsCard({
 }: Props) {
   const [busy, setBusy] = useState(false);
   const [action, setAction] = useState<MedicationAction | null>(null);
+  // Loaded only to add one, to warn when the patient already takes it
+  const { medications } = useMedications(
+    action?.kind === 'add' ? clinicId : null,
+  );
   const [doseDialog, setDoseDialog] = useState<DoseDialogState | null>(null);
   const [doseSave, setDoseSave] = useState<
     | ((value: {
@@ -407,6 +412,7 @@ export function MedicationsCard({
         date={date}
         today={today}
         due={day.due}
+        medications={medications}
         action={action}
         reload={reloadDay}
         onClose={() => setAction(null)}

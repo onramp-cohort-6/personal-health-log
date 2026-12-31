@@ -350,6 +350,14 @@ describe('Medications (integration)', () => {
     expect((refused.body as { message: string }).message).toMatch(/doses/);
   });
 
+  it('deletes only the chosen one of a medication added twice', async () => {
+    const first = (await create().expect(201)).body as MedicationResponse;
+    const second = (await create().expect(201)).body as MedicationResponse;
+    await remove(second.id).expect(204);
+    const left = await prisma.medication.findMany({ select: { id: true } });
+    expect(left).toEqual([{ id: first.id }]);
+  });
+
   it.each([
     ['a doctor', 'saab@clinics.test'],
     ['an admin', 'haddad@cedar.test'],

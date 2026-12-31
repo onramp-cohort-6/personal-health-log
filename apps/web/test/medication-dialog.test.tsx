@@ -1,8 +1,15 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { diaryToday } from '@repo/time';
 import ClinicDiaryPage from '../app/(authenticated)/clinics/[clinicId]/diary/page';
-import { cedar, diaryDay, dueDose, headache, membershipAt } from './fixtures';
+import {
+  cedar,
+  diaryDay,
+  dueDose,
+  headache,
+  medication,
+  membershipAt,
+} from './fixtures';
 import { apiError, renderPage } from './render';
 
 const zone = 'UTC';
@@ -23,6 +30,7 @@ function renderDiary({
       'GET /clinics': { memberships: [membershipAt(cedar, 'PATIENT')] },
       [`GET /diary/days/${today()}`]: day,
       'GET /symptoms': { symptoms: [headache] },
+      'GET /medications': { medications: [] },
       ...api,
     },
   });
@@ -123,6 +131,55 @@ describe('Medication dialog', () => {
       expect(requests.some(({ method }) => method !== 'GET')).toBe(false);
     },
   );
+
+  it.each([
+    ['taken', null, true],
+    ['stopped', '2026-12-01', false],
+  ])('asks before adding one twice: %s', async (_label, endedOn, asks) => {
+    const { user, requests } = renderDiary({
+      day: diaryDay(today()),
+      api: {
+        'GET /medications': {
+          medications: [
+            { versions: [medication({ endedOn })], canDelete: true },
+          ],
+        },
+        'POST /medications': { id: MED },
+      },
+    });
+    const added = () => requests.filter(({ method }) => method === 'POST');
+    const button = await screen.findByRole('button', {
+      name: 'Add medication',
+    });
+    // The list is loaded only once the patient adds something
+    expect(requests.some(({ path }) => path === '/medications')).toBe(false);
+    await user.click(button);
+    const name = await screen.findByLabelText('Name');
+    await user.type(name, ' propranolol ');
+    const save = screen.getByRole('button', { name: 'Save medication' });
+    await user.click(save);
+
+    if (asks) {
+      const question = await screen.findByRole('dialog', {
+        name: 'You already take Propranolol 50 mg',
+      });
+      expect(question).toHaveTextContent(
+        'Every day at 08:00, 20:00. Add it anyway?',
+      );
+      await user.click(
+        within(question).getByRole('button', { name: 'Cancel' }),
+      );
+      await waitFor(() => expect(question).not.toBeInTheDocument());
+      expect(name).toHaveValue(' propranolol ');
+      expect(added()).toHaveLength(0);
+      await user.click(save);
+      await user.click(
+        await screen.findByRole('button', { name: 'Add anyway' }),
+      );
+    }
+    await waitFor(() => expect(name).not.toBeInTheDocument());
+    expect(added()).toHaveLength(1);
+  });
 
   it('keeps the form when the save fails', async () => {
     const { user } = renderDiary({
