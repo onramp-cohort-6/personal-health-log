@@ -5,6 +5,7 @@ export const NOT_CURRENT = 'This medication has changed. Reload the page.';
 export type ChangeDecision =
   | { kind: 'correct' }
   | { kind: 'in-place' }
+  | { kind: 'reopen' }
   | { kind: 'clean'; oldEndsOn: string; newStartsOn: string }
   | { kind: 'crossover'; newStartsOn: string }
   | { kind: 'refuse'; message: string };
@@ -52,7 +53,8 @@ export function hasDuplicateTimes(times: string[]): boolean {
 
 /**
  * What a change does to the current version.
- * Name and reason can change without starting a new version.
+ * Name and reason can change without starting a new version. Undoing a change
+ * that was never used reopens the version before it.
  */
 export function decideChange(input: {
   current: boolean;
@@ -60,6 +62,8 @@ export function decideChange(input: {
   startedOn: string;
   lastDoseOn: string | null;
   doseOnEffectDay: boolean;
+  /** The version this one took over from */
+  previous: { dose: string | null; times: string[] } | null;
   dose: string | null;
   times: string[];
   nextDose: string | null;
@@ -74,7 +78,13 @@ export function decideChange(input: {
   if (input.doseOnEffectDay) {
     return { kind: 'crossover', newStartsOn: day };
   }
-  if (input.startedOn === day) return { kind: 'in-place' };
+  if (input.startedOn === day) {
+    const { previous, nextDose, nextTimes } = input;
+    const undone =
+      previous !== null &&
+      sameSchedule(previous.dose, previous.times, nextDose, nextTimes);
+    return { kind: undone ? 'reopen' : 'in-place' };
+  }
   return {
     kind: 'clean',
     oldEndsOn: previousDay(day),

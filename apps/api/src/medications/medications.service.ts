@@ -108,12 +108,14 @@ export class MedicationsService {
       const startedOn = dayFromDate(existing.startedOn);
       const today = diaryToday(body.timeZone);
       const day = effectDay(today, startedOn, lastDoseOn);
+      const previous = versions.at(-2) ?? null;
       const decision = decideChange({
         current: this.isCurrent(existing, versions),
         today,
         startedOn,
         lastDoseOn,
         doseOnEffectDay: await this.hasDoseOn(db, id, day),
+        previous,
         dose: existing.dose,
         times: existing.times,
         nextDose: dose,
@@ -121,6 +123,19 @@ export class MedicationsService {
       });
       if (decision.kind === 'refuse') {
         throw new ConflictException(decision.message);
+      }
+
+      if (decision.kind === 'reopen') {
+        const removed = await db.medication.deleteMany({
+          where: { id, updatedAt: expected, endedOn: null },
+        });
+        if (removed.count !== 1) throw new ConflictException(NOT_CURRENT);
+        await this.writeNameAndReason(db, versions, id, name, reason);
+        return db.medication.update({
+          where: { id: previous!.id },
+          data: { endedOn: null },
+          select: medicationSelect,
+        });
       }
 
       if (decision.kind === 'correct' || decision.kind === 'in-place') {

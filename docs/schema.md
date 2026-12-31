@@ -109,7 +109,7 @@ An entry needs at least one of a mood, a note or a symptom. The service checks t
 - The patient creates and edits their own medications. Doctors and admins never see them.
 - Changing the dose or the times ends the row and adds a new version, linked by `replacesId`. Old doses then still point to the dose and times they were taken under. Correcting the name or the reason edits every version, and starts no new one.
 - The new version starts on the day of the change, and the old one ends the day before. If a dose was already recorded that day, the old version ends on that day too, so both apply to it: a **crossover day**.
-- A version that started today and has no recorded doses is edited in place, because it cannot end before it starts.
+- A version that started today and has no recorded doses is edited in place, because it cannot end before it starts. If the edit brings back the dose and times of the version before it, that version is reopened and the unused one is deleted, so an undone change leaves no trace.
 - A change or a stop takes effect today, or on the start date or last recorded dose if that is later. After a flight west, that can be a day later than today.
 - Stopping sets `endedOn` to that day. A version that started on that day and has no recorded dose is deleted instead. If it replaced an older version, that one keeps the end date it already has. The last day of a stopped medication is left out of reports, because the table does not say whether that day was complete.
 - The link is what lets a report group the versions of one medication. Matching by name would break on a corrected spelling, or on two medications with the same name.
