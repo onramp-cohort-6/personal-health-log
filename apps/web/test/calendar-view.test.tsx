@@ -82,6 +82,14 @@ describe('Calendar view', () => {
     ).toBeInTheDocument();
   });
 
+  it('does not go back before the first month the diary accepts', async () => {
+    renderCalendar({ date: '1900-01-15' });
+    expect(
+      await screen.findByRole('button', { name: 'Previous month' }),
+    ).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Next month' })).toBeEnabled();
+  });
+
   it('shows entry counts, marks today, and closes later days', async () => {
     const shown = today();
     renderCalendar({
