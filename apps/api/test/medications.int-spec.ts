@@ -164,13 +164,14 @@ describe('Medications (integration)', () => {
     await change(cleared, { instructions: 'x'.repeat(201) }).expect(400);
   });
 
-  it('corrects the name and the reason on every version along with a new dose', async () => {
+  it('corrects the name, the instructions and the reason on every version along with a new dose', async () => {
     const first = (
       await create({ localDate: previousDay(today()) }).expect(201)
     ).body as MedicationResponse;
     const changed = (
       await change(first, {
         name: 'Inderal',
+        instructions: 'Before bed',
         dose: '80 mg',
         reason: 'Migraine',
       }).expect(200)
@@ -181,6 +182,7 @@ describe('Medications (integration)', () => {
     });
     expect(old).toMatchObject({
       name: 'Inderal',
+      instructions: 'Before bed',
       dose: '40 mg',
       reason: 'Migraine',
     });
