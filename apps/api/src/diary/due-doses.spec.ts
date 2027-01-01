@@ -12,6 +12,7 @@ function med(
   return {
     name: 'Propranolol',
     dose: '50 mg',
+    instructions: null,
     times: ['08:00', '20:00'],
     reason: null,
     startedOn: new Date('2026-12-10T00:00:00.000Z'),

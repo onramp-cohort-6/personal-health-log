@@ -244,18 +244,19 @@ model EntrySymptom {
 /// and starts a new one that points back to it, so past doses keep the details
 /// they were taken under.
 model Medication {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  clinicId   String    @map("clinic_id") @db.Uuid
-  patientId  String    @map("patient_id") @db.Uuid
-  name       String
-  dose       String? // as the patient writes it: "40 mg"
-  times      String[] // local times due each day, "HH:mm"; empty = taken when needed
-  reason     String? // what a when-needed medication is for
-  startedOn  DateTime  @map("started_on") @db.Date
-  endedOn    DateTime? @map("ended_on") @db.Date // last day it applies; null = current
-  replacesId String?   @map("replaces_id") @db.Uuid // the version this one took over from
-  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  clinicId     String    @map("clinic_id") @db.Uuid
+  patientId    String    @map("patient_id") @db.Uuid
+  name         String
+  dose         String? // as the patient writes it: "40 mg"
+  instructions String? // how to take it, as the patient writes it: "after a meal"
+  times        String[] // local times due each day, "HH:mm"; empty = taken when needed
+  reason       String? // what a when-needed medication is for
+  startedOn    DateTime  @map("started_on") @db.Date
+  endedOn      DateTime? @map("ended_on") @db.Date // last day it applies; null = current
+  replacesId   String?   @map("replaces_id") @db.Uuid // the version this one took over from
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   clinic  Clinic     @relation(fields: [clinicId], references: [id])
   patient Membership @relation(fields: [clinicId, patientId], references: [clinicId, id])

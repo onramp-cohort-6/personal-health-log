@@ -15,6 +15,11 @@ const medicationDoseSchema = textSchema
   .nullable()
   .optional();
 
+const medicationInstructionsSchema = textSchema
+  .max(200, 'Keep the instructions to 200 characters or fewer')
+  .nullable()
+  .optional();
+
 const medicationReasonSchema = textSchema
   .max(80, 'Keep the reason to 80 characters or fewer')
   .nullable()
@@ -24,6 +29,7 @@ const medicationReasonSchema = textSchema
 export const medicationFields = {
   name: medicationNameSchema,
   dose: medicationDoseSchema,
+  instructions: medicationInstructionsSchema,
   times: z.array(localTimeSchema).max(12, 'Add at most 12 times'),
   reason: medicationReasonSchema,
 };

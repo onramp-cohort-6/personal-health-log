@@ -6,6 +6,7 @@ export type MedicationDayRow = {
   id: string;
   name: string;
   dose: string | null;
+  instructions: string | null;
   times: string[];
   reason: string | null;
   startedOn: Date;
@@ -64,6 +65,7 @@ export function dosesForDay(input: {
           medicationId: version.id,
           name: version.name,
           dose: version.dose,
+          instructions: version.instructions,
           reason: version.reason,
           canRecord: false,
           records,
@@ -76,6 +78,7 @@ export function dosesForDay(input: {
         medicationId: last.id,
         name: last.name,
         dose: last.dose,
+        instructions: last.instructions,
         reason: last.reason,
         canRecord: last.endedOn === null,
         records: neededRecords(last, dayDoses),
@@ -130,6 +133,7 @@ export function dosesForDay(input: {
           medicationId: last.id,
           name: last.name,
           dose: last.dose,
+          instructions: last.instructions,
           reason: last.reason,
           scheduledTime: time,
           record: null,
@@ -146,6 +150,7 @@ export function dosesForDay(input: {
           medicationId: version.id,
           name: version.name,
           dose: version.dose,
+          instructions: version.instructions,
           reason: version.reason,
           canRecord: false,
           records: neededRecords(version, dayDoses),
@@ -212,6 +217,7 @@ function recordedDueRows(
       medicationId: version.id,
       name: version.name,
       dose: version.dose,
+      instructions: version.instructions,
       reason: version.reason,
       scheduledTime: dose.scheduledTime!,
       record: {
@@ -244,6 +250,7 @@ function currentOf(chain: MedicationDayRow[]): DueDose['current'] {
     id: last.id,
     name: last.name,
     dose: last.dose,
+    instructions: last.instructions,
     times: last.times,
     reason: last.reason,
     startedOn: dayFromDate(last.startedOn),

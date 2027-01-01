@@ -33,6 +33,7 @@ const medicationSelect = {
   id: true,
   name: true,
   dose: true,
+  instructions: true,
   times: true,
   reason: true,
   startedOn: true,

@@ -53,8 +53,8 @@ export function hasDuplicateTimes(times: string[]): boolean {
 
 /**
  * What a change does to the current version.
- * Name and reason can change without starting a new version. Undoing a change
- * that was never used reopens the version before it.
+ * Name, instructions and reason can change without starting a new version.
+ * Undoing a change that was never used reopens the version before it.
  */
 export function decideChange(input: {
   current: boolean;

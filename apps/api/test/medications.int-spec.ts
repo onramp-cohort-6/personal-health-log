@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import type {
+  DiaryDayResponse,
   MedicationListResponse,
   MedicationResponse,
 } from '@repo/contracts';
@@ -45,6 +46,7 @@ describe('Medications (integration)', () => {
         dose: row.dose,
         times: row.times,
         reason: row.reason,
+        instructions: row.instructions,
         ...body,
       });
 
@@ -119,6 +121,47 @@ describe('Medications (integration)', () => {
     });
     expect(old.name).toBe('Inderal');
     expect(old.dose).toBe('40 mg');
+  });
+
+  it('saves the instructions, and edits them on every version', async () => {
+    const first = (
+      await create({
+        localDate: previousDay(today()),
+        instructions: ' After a meal ',
+      }).expect(201)
+    ).body as MedicationResponse;
+    expect(first.instructions).toBe('After a meal');
+
+    // A new dose keeps them, and new instructions start no new version
+    const changed = (await change(first, { dose: '80 mg' }).expect(200))
+      .body as MedicationResponse;
+    expect(changed.id).not.toBe(first.id);
+    expect(changed.instructions).toBe('After a meal');
+    const edited = (
+      await change(changed, { instructions: 'Before bed' }).expect(200)
+    ).body as MedicationResponse;
+    expect(edited.id).toBe(changed.id);
+    const { medications } = (
+      await http().get('/medications').set(rana).expect(200)
+    ).body as MedicationListResponse;
+    expect(
+      medications[0]!.versions.map(({ instructions }) => instructions),
+    ).toEqual(['Before bed', 'Before bed']);
+
+    const zone = encodeURIComponent(ZONE);
+    const shown = (
+      await http()
+        .get(`/diary/days/${today()}?timeZone=${zone}`)
+        .set(rana)
+        .expect(200)
+    ).body as DiaryDayResponse;
+    expect(shown.due[0]!.instructions).toBe('Before bed');
+    expect(shown.due[0]!.current!.instructions).toBe('Before bed');
+
+    const cleared = (await change(edited, { instructions: '  ' }).expect(200))
+      .body as MedicationResponse;
+    expect(cleared.instructions).toBeNull();
+    await change(cleared, { instructions: 'x'.repeat(201) }).expect(400);
   });
 
   it('treats the same times in another order as no change', async () => {

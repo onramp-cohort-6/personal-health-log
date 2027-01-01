@@ -101,13 +101,14 @@ An entry needs at least one of a mood, a note or a symptom. The service checks t
 | Field                  | Meaning                                                            |
 | ---------------------- | ------------------------------------------------------------------ |
 | `name`, `dose`         | As the patient writes them: "Propranolol", "40 mg"                 |
+| `instructions`         | How to take it, as the patient writes it: "after a meal"           |
 | `times`                | Local times it is due each day, `HH:mm`. Empty means "when needed" |
 | `reason`               | What a when-needed medication is for                               |
 | `startedOn`, `endedOn` | The first and last day it applies. No `endedOn` means current      |
 | `replacesId`           | The version this one took over from. Empty for the first version   |
 
 - The patient creates and edits their own medications. Doctors and admins never see them.
-- Changing the dose or the times ends the row and adds a new version, linked by `replacesId`. Old doses then still point to the dose and times they were taken under. Correcting the name or the reason edits every version, and starts no new one.
+- Changing the dose or the times ends the row and adds a new version, linked by `replacesId`. Old doses then still point to the dose and times they were taken under. Correcting the name, the instructions or the reason edits every version, and starts no new one.
 - The new version starts on the day of the change, and the old one ends the day before. If a dose was already recorded that day, the old version ends on that day too, so both apply to it: a **crossover day**.
 - A version that started today and has no recorded doses is edited in place, because it cannot end before it starts. If the edit brings back the dose and times of the version before it, that version is reopened and the unused one is deleted, so an undone change leaves no trace.
 - A change or a stop takes effect today, or on the start date or last recorded dose if that is later. After a flight west, that can be a day later than today.

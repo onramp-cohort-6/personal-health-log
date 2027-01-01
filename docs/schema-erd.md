@@ -115,6 +115,7 @@ erDiagram
         uuid patientId FK "Membership.id"
         text name
         text dose "optional"
+        text instructions "optional"
         text[] times "HH:mm, empty = when needed"
         text reason "optional"
         date startedOn

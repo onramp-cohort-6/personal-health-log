@@ -23,6 +23,7 @@ const currentMedicationSchema = z
     id: z.uuid(),
     name: z.string(),
     dose: z.string().nullable(),
+    instructions: z.string().nullable(),
     times: z.array(localTimeSchema),
     reason: z.string().nullable(),
     startedOn: localDateSchema,
@@ -35,6 +36,7 @@ const dueDoseSchema = z.object({
   medicationId: z.uuid(),
   name: z.string(),
   dose: z.string().nullable(),
+  instructions: z.string().nullable(),
   reason: z.string().nullable(),
   scheduledTime: localTimeSchema,
   record: doseRecordSchema.nullable(),
@@ -47,6 +49,7 @@ const whenNeededDoseSchema = z.object({
   medicationId: z.uuid(),
   name: z.string(),
   dose: z.string().nullable(),
+  instructions: z.string().nullable(),
   reason: z.string().nullable(),
   canRecord: z.boolean(),
   records: z.array(
