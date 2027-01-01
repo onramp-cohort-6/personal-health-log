@@ -75,10 +75,11 @@ describe('Medications on the day view', () => {
         [whenNeededDose({ instructions: 'On an empty stomach' })],
       ),
     });
-    expect(
-      await screen.findByText('Propranolol 50 mg, due 20:00'),
-    ).toBeVisible();
-    expect(screen.getAllByText('After a meal')).toHaveLength(1);
+    const row = (time: string) =>
+      screen.getByText(`Propranolol 50 mg, due ${time}`).closest('li');
+    await screen.findByText('Propranolol 50 mg, due 20:00');
+    expect(row('08:00')).toHaveTextContent('After a meal');
+    expect(row('20:00')).not.toHaveTextContent('After a meal');
     expect(screen.getByText('On an empty stomach')).toBeVisible();
   });
 
