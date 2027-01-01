@@ -11,7 +11,7 @@ import {
   medicationCurrent,
   membershipAt,
 } from './fixtures';
-import { apiError, renderPage } from './render';
+import { apiError, pending, renderPage } from './render';
 
 const zone = 'UTC';
 const today = () => diaryToday(zone);
@@ -218,6 +218,64 @@ describe('Medication dialog', () => {
     }
     await waitFor(() => expect(name).not.toBeInTheDocument());
     expect(added()).toHaveLength(1);
+  });
+
+  it('adds nothing until the list to compare it with has loaded', async () => {
+    let down = true;
+    const { user, requests } = renderDiary({
+      day: diaryDay(today()),
+      api: {
+        'GET /medications': () =>
+          down
+            ? apiError(500, 'Internal server error')
+            : { medications: [{ versions: [medication()], canDelete: true }] },
+      },
+    });
+    await user.click(
+      await screen.findByRole('button', { name: 'Add medication' }),
+    );
+    const name = await screen.findByLabelText('Name');
+    await user.type(name, 'Propranolol{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Your medications did not load',
+    );
+    const save = screen.getByRole('button', { name: 'Save medication' });
+    expect(save).toBeDisabled();
+
+    down = false;
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(save).toBeEnabled());
+    expect(name).toHaveValue('Propranolol');
+    await user.click(save);
+    expect(
+      await screen.findByRole('dialog', {
+        name: 'You already take Propranolol 50 mg',
+      }),
+    ).toBeVisible();
+    expect(requests.some(({ method }) => method === 'POST')).toBe(false);
+  });
+
+  it('compares with a fresh list each time, not with the one from before', async () => {
+    let loads = 0;
+    const { user } = renderDiary({
+      day: diaryDay(today()),
+      api: {
+        'GET /medications': () =>
+          (loads += 1) === 1 ? { medications: [] } : pending,
+      },
+    });
+    const open = async () => {
+      await user.click(
+        await screen.findByRole('button', { name: 'Add medication' }),
+      );
+      return screen.findByRole('button', { name: 'Save medication' });
+    };
+    const save = await open();
+    await waitFor(() => expect(save).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(save).not.toBeInTheDocument());
+
+    expect(await open()).toBeDisabled();
   });
 
   it('keeps the form when the save fails', async () => {

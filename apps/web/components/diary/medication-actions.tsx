@@ -29,6 +29,9 @@ interface Props {
   due: DueDose[];
   /** Everything the patient takes, to warn before adding one twice */
   medications: MedicationListResponse['medications'] | undefined;
+  /** Why that list is missing, and how to load it again */
+  listError?: Error;
+  reloadList?: () => Promise<unknown>;
   action: MedicationAction | null;
   reload: () => Promise<unknown>;
   onClose: () => void;
@@ -66,6 +69,8 @@ export function MedicationActions({
   today,
   due,
   medications,
+  listError,
+  reloadList,
   action,
   reload,
   onClose,
@@ -99,6 +104,8 @@ export function MedicationActions({
         current={action?.kind === 'edit' ? action.row.current : null}
         due={due}
         medications={medications}
+        listError={listError}
+        reloadList={reloadList}
         reloadDay={reload}
         onOpenChange={close}
       />

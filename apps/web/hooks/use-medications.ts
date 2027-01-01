@@ -15,7 +15,7 @@ import { apiDelete, apiPost, apiPut, clinicFetcher } from '@/lib/api';
  * null to skip the request.
  */
 export function useMedications(clinicId: string | null) {
-  const { data, error, isLoading, mutate } = useSWR<
+  const { data, error, isLoading, isValidating, mutate } = useSWR<
     MedicationListResponse,
     Error,
     [string, string] | null
@@ -24,7 +24,14 @@ export function useMedications(clinicId: string | null) {
     // Always load on opening: a dose recorded a second ago changes the list
     dedupingInterval: 0,
   });
-  return { medications: data?.medications, error, isLoading, mutate };
+  return {
+    medications: data?.medications,
+    error,
+    isLoading,
+    /** True while a fetch is in flight, including a refresh of cached data */
+    isValidating,
+    mutate,
+  };
 }
 
 /** Adds a medication, then reloads the day. */

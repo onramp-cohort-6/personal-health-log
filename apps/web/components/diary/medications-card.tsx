@@ -109,9 +109,7 @@ export function MedicationsCard({
   const [busy, setBusy] = useState(false);
   const [action, setAction] = useState<MedicationAction | null>(null);
   // Loaded only to add one, to warn when the patient already takes it
-  const { medications } = useMedications(
-    action?.kind === 'add' ? clinicId : null,
-  );
+  const taken = useMedications(action?.kind === 'add' ? clinicId : null);
   const [doseDialog, setDoseDialog] = useState<DoseDialogState | null>(null);
   const [doseSave, setDoseSave] = useState<
     | ((value: {
@@ -412,7 +410,11 @@ export function MedicationsCard({
         date={date}
         today={today}
         due={day.due}
-        medications={medications}
+        medications={
+          taken.isValidating || taken.error ? undefined : taken.medications
+        }
+        listError={taken.error}
+        reloadList={taken.mutate}
         action={action}
         reload={reloadDay}
         onClose={() => setAction(null)}

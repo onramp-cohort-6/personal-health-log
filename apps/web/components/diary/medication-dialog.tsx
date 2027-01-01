@@ -42,7 +42,10 @@ interface Props {
   open: boolean;
   current: Current | null;
   due: DueDose[];
+  /** Missing while it loads, or when that failed. Adding waits for it. */
   medications: MedicationListResponse['medications'] | undefined;
+  listError?: Error;
+  reloadList?: () => Promise<unknown>;
   reloadDay: () => Promise<unknown>;
   onOpenChange: (open: boolean) => void;
 }
@@ -112,6 +115,8 @@ export function MedicationDialog({
   current,
   due,
   medications,
+  listError,
+  reloadList,
   reloadDay,
   onOpenChange,
 }: Props) {
@@ -135,6 +140,7 @@ export function MedicationDialog({
   const problem = firstError(form.formState.errors);
   const times = useFieldArray({ control: form.control, name: 'times' });
   const saving = form.formState.isSubmitting;
+  const waiting = !current && !medications;
   const missed =
     current && date === today ? unrecordedPassed(due, current.id, today) : [];
 
@@ -250,6 +256,22 @@ export function MedicationDialog({
               {problem}
             </p>
           )}
+          {waiting && listError && (
+            <div className="flex flex-wrap items-center gap-3">
+              <p role="alert" className="text-sm text-error">
+                Your medications did not load. They are needed to check that you
+                don&apos;t add one twice.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void reloadList?.()}
+              >
+                Try again
+              </Button>
+            </div>
+          )}
           <DialogFooter>
             <Button
               type="button"
@@ -259,7 +281,7 @@ export function MedicationDialog({
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={saving}>
+            <Button type="submit" disabled={saving || waiting}>
               Save medication
             </Button>
           </DialogFooter>
