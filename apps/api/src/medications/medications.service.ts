@@ -154,7 +154,7 @@ export class MedicationsService {
           where: { id, updatedAt: expected, endedOn: null },
         });
         if (removed.count !== 1) throw new ConflictException(NOT_CURRENT);
-        await this.writeNameAndReason(db, versions, id, name, reason);
+        await this.writeNameAndReason(db, versions, name, reason);
         return db.medication.update({
           where: { id: previous!.id },
           data: { endedOn: null },
@@ -166,14 +166,12 @@ export class MedicationsService {
         const locked = await db.medication.updateMany({
           where: { id, updatedAt: expected, endedOn: null },
           data: {
-            name,
             dose: decision.kind === 'in-place' ? dose : existing.dose,
             times: decision.kind === 'in-place' ? times : existing.times,
-            reason,
           },
         });
         if (locked.count !== 1) throw new ConflictException(NOT_CURRENT);
-        await this.writeNameAndReason(db, versions, id, name, reason);
+        await this.writeNameAndReason(db, versions, name, reason);
         return db.medication.findFirstOrThrow({
           where: { id },
           select: medicationSelect,
@@ -189,7 +187,7 @@ export class MedicationsService {
         data: { endedOn: dateFromDay(oldEndsOn) },
       });
       if (locked.count !== 1) throw new ConflictException(NOT_CURRENT);
-      await this.writeNameAndReason(db, versions, id, name, reason);
+      await this.writeNameAndReason(db, versions, name, reason);
       const { clinicId, membershipId } = requireScope();
       return db.medication.create({
         data: {
@@ -340,17 +338,15 @@ export class MedicationsService {
     return dose !== null;
   }
 
+  /** Every version has the same name and reason. */
   private async writeNameAndReason(
     db: ScopedClient,
     versions: MedicationRow[],
-    exceptId: string,
     name: string,
     reason: string | null,
   ) {
-    const ids = versions.map((row) => row.id).filter((id) => id !== exceptId);
-    if (ids.length === 0) return;
     await db.medication.updateMany({
-      where: { id: { in: ids } },
+      where: { id: { in: versions.map((row) => row.id) } },
       data: { name, reason },
     });
   }
