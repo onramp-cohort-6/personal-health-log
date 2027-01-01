@@ -63,6 +63,8 @@ export function DiaryPage({ clinicId, clinicName }: Props) {
   const month = date.slice(0, 7);
   const [query, setQuery] = useState('');
   const [showingResults, setShowingResults] = useState(false);
+  // Counts up when the entry in the address is opened again from the results
+  const [reopened, setReopened] = useState(0);
   const words = useDebouncedValue(query.trim(), 300);
   const searching = showingResults && words.length > 0;
 
@@ -114,6 +116,7 @@ export function DiaryPage({ clinicId, clinicName }: Props) {
 
   const openEntry = (entry: EntryResponse) => {
     setShowingResults(false);
+    if (entry.id === highlightedId) setReopened((count) => count + 1);
     router.push(diaryHref(clinicId, entry.localDate, today, 'day', entry.id));
   };
 
@@ -205,6 +208,7 @@ export function DiaryPage({ clinicId, clinicName }: Props) {
           />
         ) : view === 'day' && day ? (
           <DayView
+            key={date} // so a half-written entry is never saved on another day
             clinicId={clinicId}
             date={date}
             today={today}
@@ -213,6 +217,7 @@ export function DiaryPage({ clinicId, clinicName }: Props) {
             reloadDay={() => Promise.all([mutate(), reloadSymptoms()])}
             onSaved={() => undefined}
             highlightedId={highlightedId}
+            reopened={reopened}
             onBackToResults={
               query.trim()
                 ? () => {

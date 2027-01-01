@@ -211,6 +211,21 @@ describe('Diary entries (integration)', () => {
     await remove(b!.id);
   });
 
+  it('finds an own symptom that was saved with more spaces', async () => {
+    const { id, clinicId } = await prisma.membership.findFirstOrThrow({
+      where: { clinicId: clinics.cedar, user: { email: 'rana@example.test' } },
+    });
+    const old = await prisma.symptom.create({
+      data: { name: 'Jaw   tightness', clinicId, patientId: id },
+    });
+    const created = await post({
+      symptoms: [{ name: 'jaw tightness', severity: 2 }],
+    }).expect(201);
+    const entry = created.body as EntryResponse;
+    expect(entry.symptoms[0]!.symptomId).toBe(old.id);
+    await remove(entry.id);
+  });
+
   it('creates a symptom named h% without matching Headache', async () => {
     const created = await post({
       symptoms: [{ name: 'h%', severity: 1 }],

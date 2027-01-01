@@ -56,7 +56,7 @@ export function MedicationItem({
         />
       </div>
       {earlier.length > 0 && (
-        <details className="text-sm text-gray-600">
+        <details className="text-sm break-words text-gray-600">
           <summary className="cursor-pointer py-1 font-medium">
             Earlier doses ({earlier.length})
           </summary>

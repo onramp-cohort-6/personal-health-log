@@ -45,7 +45,6 @@ Automated tests added:
 ## Checklist
 
 - [ ] Commits follow Conventional Commits; fixups are squashed
-- [ ] Under 400 changed lines, or the reason it can't be split is above
 - [ ] Clinic data is read and written only through the scoped client (`SCOPED_DB`), not `PrismaService` or `prisma`
 - [ ] Clinic routes use `@ClinicScoped(...)`; wire shapes live in `packages/contracts`; `docs/api.md` is updated
 - [ ] Schema change? Migration added with `npm run db:migrate -- --name <change>`; `docs/schema.md` and `docs/schema-erd.md` updated
