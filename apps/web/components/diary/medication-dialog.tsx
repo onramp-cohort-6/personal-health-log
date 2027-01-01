@@ -50,12 +50,19 @@ interface Props {
 type FormValues = {
   name: string;
   dose: string;
+  instructions: string;
   times: { time: string }[];
   reason: string;
 };
 
 function emptyForm(): FormValues {
-  return { name: '', dose: '', times: [{ time: '' }], reason: '' };
+  return {
+    name: '',
+    dose: '',
+    instructions: '',
+    times: [{ time: '' }],
+    reason: '',
+  };
 }
 
 function fromCurrent(current: Current | null): FormValues {
@@ -63,6 +70,7 @@ function fromCurrent(current: Current | null): FormValues {
   return {
     name: current.name,
     dose: current.dose ?? '',
+    instructions: current.instructions ?? '',
     times:
       current.times.length > 0
         ? current.times.map((time) => ({ time }))
@@ -78,6 +86,8 @@ function requestFields(values: FormValues) {
     timeZone: browserTimeZone(),
     name: values.name,
     dose: values.dose.trim() === '' ? null : values.dose,
+    instructions:
+      values.instructions.trim() === '' ? null : values.instructions,
     times: values.times.map((item) => item.time).filter((time) => time !== ''),
     reason: values.reason.trim() === '' ? null : values.reason,
   };
@@ -182,6 +192,15 @@ export function MedicationDialog({
           <div className="space-y-1">
             <Label htmlFor="med-dose">Dose</Label>
             <Input id="med-dose" maxLength={40} {...form.register('dose')} />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="med-instructions">Instructions</Label>
+            <Input
+              id="med-instructions"
+              maxLength={200}
+              placeholder="For example: after a meal"
+              {...form.register('instructions')}
+            />
           </div>
           <div className="space-y-1">
             <Label htmlFor="med-reason">Reason</Label>

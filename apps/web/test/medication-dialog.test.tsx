@@ -8,6 +8,7 @@ import {
   dueDose,
   headache,
   medication,
+  medicationCurrent,
   membershipAt,
 } from './fixtures';
 import { apiError, renderPage } from './render';
@@ -61,6 +62,10 @@ describe('Medication dialog', () => {
     });
     await user.type(within(dialog).getByLabelText('Name'), 'Propranolol');
     await user.type(within(dialog).getByLabelText('Dose'), '50 mg');
+    await user.type(
+      within(dialog).getByLabelText('Instructions'),
+      'After a meal',
+    );
     await user.clear(within(dialog).getByLabelText('Time 1'));
     await user.type(within(dialog).getByLabelText('Time 1'), '08:00');
     await user.click(
@@ -78,9 +83,43 @@ describe('Medication dialog', () => {
           timeZone: zone,
           name: 'Propranolol',
           dose: '50 mg',
+          instructions: 'After a meal',
           times: ['08:00'],
           reason: null,
         },
+      },
+    );
+  });
+
+  it('edits the instructions, and sends null once they are empty', async () => {
+    const { user, requests } = renderDiary({
+      day: diaryDay(
+        today(),
+        [],
+        [],
+        [
+          dueDose({
+            current: medicationCurrent({ instructions: 'After a meal' }),
+          }),
+        ],
+      ),
+      api: { [`PUT /medications/${MED}`]: { id: MED } },
+    });
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Actions for Propranolol 50 mg',
+      }),
+    );
+    await user.click(await screen.findByRole('menuitem', { name: 'Edit' }));
+    const field = await screen.findByLabelText('Instructions');
+    expect(field).toHaveValue('After a meal');
+    await user.clear(field);
+    await user.click(screen.getByRole('button', { name: 'Save medication' }));
+    await waitFor(() => expect(field).not.toBeInTheDocument());
+    expect(requests.find(({ method }) => method === 'PUT')?.body).toMatchObject(
+      {
+        name: 'Propranolol',
+        instructions: null,
       },
     );
   });

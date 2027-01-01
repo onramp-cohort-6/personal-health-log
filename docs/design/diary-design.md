@@ -190,18 +190,18 @@ This dose is due tonight at 20:00.
 
 "It was last night's" records the dose under Sunday, after asking for the time as on any past day, starting from 20:00. That choice is left out when last night's dose is already recorded, or was never due. The same check runs when the patient types a time on a past day: 08:30 for Sunday's 20:00 dose could mean either morning, so the app asks which one. The request to the API then says that the time is on the morning after, because on Sunday's diary day 08:30 would otherwise mean Sunday morning.
 
-**Adding a medication** starts it on the day on screen. The name and dose are free text, as in the prototype, so the app cannot tell when two names mean the same medicine.
+**Adding a medication** starts it on the day on screen. The name and dose are free text, as in the prototype, so the app cannot tell when two names mean the same medicine. The instructions are free text too, such as "after a meal". They are not in the prototype. The day shows them under each dose still to record.
 
 **Managing medications** goes beyond the prototype, which can only add them. Each row has a "⋯" button that opens a menu. What it offers depends on the day on screen:
 
 | Action                  | Today                       | A past day                  |
 | ----------------------- | --------------------------- | --------------------------- |
-| Edit the name or reason | Yes                         | No                          |
+| Edit the name, instructions or reason | Yes | No |
 | Edit the dose or times  | Yes                         | No                          |
 | Stop                    | Yes                         | No                          |
 | Delete                  | Only if no dose is recorded | Only if no dose is recorded |
 
-- **Edit the name or reason:** corrects it in place, on every version of that medication, so a report does not show two spellings.
+- **Edit the name, instructions or reason:** corrects it in place, on every version of that medication, so a report does not show two spellings.
 - **Edit the dose or times:** ends the current version and starts a new one today. Past doses keep the details they were taken under. The form is sent whole, and the server compares it with the current version, so correcting only the name starts nothing new. The same times in another order are not a change, and the same time twice is refused.
 - **Stop:** nothing more is due from now on, including doses still to come today. Past days do not change. If a dose is already recorded today, today is the medication's last day, and the dose stays in the diary. Reports always leave out the last day of a stopped medication, because the table does not say whether that day was complete. Counting it could show a missed dose that was never due. Switching to a different medication works the same way: the patient stops one and adds the other. A version that started today and has no recorded dose is deleted instead, because it was never taken and the database refuses an end date before the start date. If it replaced an older version, that one stays, with the end date it already has.
 - **Delete:** removes the medication with all its versions, and only if none of them has a recorded dose. This keeps one click from wiping months of history. Otherwise Delete is greyed out, with "Has recorded doses" in small grey text underneath. The server sends whether a medication can be deleted along with the day, because the page has loaded only that day's doses. The API checks again when Delete is pressed.
@@ -403,7 +403,7 @@ The forms check the same shared rules before sending, so those rules carry their
 
 **When no answer arrives at all,** the save may still have worked. The page keeps what was typed, reloads the day once it can, and says "We couldn't tell whether this was saved. Check the list before trying again." A patient who saves again anyway can end up with a second entry, when-needed dose or medication, and can remove it. A scheduled dose and a period of sleep cannot be saved twice, because the database refuses it.
 
-**Text limits** follow the prototype: 1000 characters for a note, 40 for a symptom, 60 for a medication name, 40 for a dose and 80 for a reason.
+**Text limits** follow the prototype: 1000 characters for a note, 40 for a symptom, 60 for a medication name, 40 for a dose and 80 for a reason. Instructions, which the prototype does not have, get 200.
 
 **Logs** never contain notes, symptoms, medication names or search words, only row IDs. This is why search is a `POST`: servers often log the addresses they are asked for.
 

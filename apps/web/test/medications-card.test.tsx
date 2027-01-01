@@ -52,6 +52,36 @@ describe('Medications on the day view', () => {
     expect(screen.getByText('No when-needed medications')).toBeVisible();
   });
 
+  it('shows the instructions until the dose is recorded', async () => {
+    const record = {
+      id: DOSE,
+      status: 'SKIPPED' as const,
+      takenAt: null,
+      timeZone: zone,
+    };
+    renderDiary({
+      day: diaryDay(
+        today(),
+        [],
+        [],
+        [
+          dueDose({ instructions: 'After a meal' }),
+          dueDose({
+            instructions: 'After a meal',
+            scheduledTime: '20:00',
+            record,
+          }),
+        ],
+        [whenNeededDose({ instructions: 'On an empty stomach' })],
+      ),
+    });
+    expect(
+      await screen.findByText('Propranolol 50 mg, due 20:00'),
+    ).toBeVisible();
+    expect(screen.getAllByText('After a meal')).toHaveLength(1);
+    expect(screen.getByText('On an empty stomach')).toBeVisible();
+  });
+
   it('records a due dose as taken with the current time', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(new Date(`${today()}T08:05:00.000Z`));

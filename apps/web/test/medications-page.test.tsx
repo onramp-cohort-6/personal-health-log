@@ -29,7 +29,10 @@ const antibiotic = medication({
 });
 const LIST = {
   medications: [
-    { versions: [medication(), earlier], canDelete: false },
+    {
+      versions: [medication({ instructions: 'After a meal' }), earlier],
+      canDelete: false,
+    },
     { versions: [antibiotic], canDelete: true },
   ],
 };
@@ -67,6 +70,7 @@ describe('The Medications page', () => {
     const now = await screen.findByRole('list', { name: 'Taking now' });
     expect(now).toHaveTextContent('Propranolol 50 mg');
     expect(now).toHaveTextContent('Every day at 08:00, 20:00');
+    expect(within(now).getByText('After a meal')).toBeVisible();
     expect(now).toHaveTextContent('Since 1 Nov 2025');
     expect(within(now).getByText('Earlier doses (1)')).toBeVisible();
     expect(now).toHaveTextContent(

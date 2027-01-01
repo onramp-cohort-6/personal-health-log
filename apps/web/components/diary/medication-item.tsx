@@ -35,6 +35,7 @@ export function MedicationItem({
             {medicationLabel(newest.name, newest.dose)}
           </p>
           <p>{scheduleOf(newest)}</p>
+          {newest.instructions && <p>{newest.instructions}</p>}
           {newest.reason && <p>For {newest.reason}</p>}
           <p>
             {newest.endedOn

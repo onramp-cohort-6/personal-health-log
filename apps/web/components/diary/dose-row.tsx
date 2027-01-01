@@ -58,10 +58,13 @@ export function DueDoseRow({
 
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 px-3 py-2">
-      <div>
+      <div className="min-w-0 break-words">
         <p className="text-sm font-medium text-gray-900">
           {label}, due {row.scheduledTime}
         </p>
+        {!row.record && row.instructions && (
+          <p className="text-sm text-gray-600">{row.instructions}</p>
+        )}
         <p className="text-sm text-gray-600">{status}</p>
       </div>
       <div className="flex flex-wrap items-center gap-1">
@@ -149,7 +152,12 @@ export function WhenNeededRow({
   return (
     <li className="space-y-2 px-3 py-2">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm font-medium text-gray-900">{label}</p>
+        <div className="min-w-0 break-words">
+          <p className="text-sm font-medium text-gray-900">{label}</p>
+          {row.canRecord && row.instructions && (
+            <p className="text-sm text-gray-600">{row.instructions}</p>
+          )}
+        </div>
         <div className="flex items-center gap-1">
           {row.canRecord && (
             <Button
