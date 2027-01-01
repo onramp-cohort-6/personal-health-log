@@ -26,8 +26,6 @@ flowchart TB
     p4["4. Demo data"]
 ```
 
-**Size:** CI fails a pull request above 1000 changed lines and warns above 400.
-
 ## PR 1. Web test setup
 
 Status: done

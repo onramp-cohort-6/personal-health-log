@@ -158,7 +158,7 @@ docs/                     Design docs and developer guides
 
 ## Quality gates
 
-There are no local git hooks. CI (`.github/workflows/ci.yml`) runs on every pull request: lint, type check, unit and screen tests, format check and build, then `npm run setup` from a clean checkout, `npm run dev`, a check that every schema change has a migration, and the integration tests. A separate job runs the browser tests. It also checks that merged migrations are unchanged, that commit messages follow [Conventional Commits](https://www.conventionalcommits.org/), and the size of the pull request (a warning over 400 changed lines, a failure over 1,000). To run the same checks before pushing:
+There are no local git hooks. CI (`.github/workflows/ci.yml`) runs on every pull request: lint, type check, unit and screen tests, format check and build, then `npm run setup` from a clean checkout, `npm run dev`, a check that every schema change has a migration, and the integration tests. A separate job runs the browser tests. It also checks that merged migrations are unchanged and that commit messages follow [Conventional Commits](https://www.conventionalcommits.org/). To run the same checks before pushing:
 
 ```bash
 npm run lint
