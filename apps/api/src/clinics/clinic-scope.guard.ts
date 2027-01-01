@@ -2,13 +2,14 @@ import {
   BadRequestException,
   CanActivate,
   ExecutionContext,
-  ForbiddenException,
   Injectable,
+  Logger,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { z } from 'zod';
 import { findActiveMembership, type Role, type Scope } from '@repo/db';
 import { PrismaService } from '../database/prisma.service';
+import { NoAccessException } from '../common';
 import type { AuthenticatedRequest } from '../auth/guards/auth.guard';
 import { CLINIC_HEADER, CLINIC_ROLES_KEY } from './clinic-scope.constants';
 
@@ -25,6 +26,8 @@ const clinicIdSchema = z.uuid();
  */
 @Injectable()
 export class ClinicScopeGuard implements CanActivate {
+  private readonly logger = new Logger(ClinicScopeGuard.name);
+
   constructor(
     private readonly reflector: Reflector,
     private readonly prisma: PrismaService,
@@ -34,7 +37,8 @@ export class ClinicScopeGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<ScopedRequest>();
     const user = request.user;
     if (!user) {
-      throw new ForbiddenException('No signed-in user');
+      this.logger.warn('Refused: no signed-in user');
+      throw new NoAccessException();
     }
 
     const parsed = clinicIdSchema.safeParse(request.headers[CLINIC_HEADER]);
@@ -50,7 +54,8 @@ export class ClinicScopeGuard implements CanActivate {
       parsed.data,
     );
     if (!membership) {
-      throw new ForbiddenException('You are not a member of this clinic');
+      this.logger.warn('Refused: not an active member of the clinic');
+      throw new NoAccessException();
     }
 
     const required =
@@ -62,9 +67,8 @@ export class ClinicScopeGuard implements CanActivate {
       required.length > 0 &&
       !required.some((role) => membership.roles.includes(role))
     ) {
-      throw new ForbiddenException(
-        `Requires one of these roles at this clinic: ${required.join(', ')}`,
-      );
+      this.logger.warn(`Refused: needs the role ${required.join(' or ')}`);
+      throw new NoAccessException();
     }
 
     request.scope = {

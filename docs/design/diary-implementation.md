@@ -389,7 +389,7 @@ canDelete: boolean
 In `apps/api/`:
 - `+ src/doses/doses.service.ts`, `+ doses.module.ts`: lists the day's due and when-needed doses, with one more query for `canDelete`
 - `+ src/diary/due-doses.ts`, `+ src/diary/due-doses.spec.ts`: works out what's due on a day, including crossover days, three versions in one day, switching to or from when needed, and a stopped medication's last day, both on the day and afterwards
-- `~ src/diary/diary.service.ts`, `~ src/diary/diary.controller.ts`, `~ src/diary/diary.module.ts`, `~ src/app.module.ts`: include doses. The day uses the browser's time zone for today, a stopped medication's last day, and a first day's times that had already passed
+- `~ src/diary/diary.service.ts`, `~ src/diary/diary.controller.ts`, `~ src/diary/diary.module.ts`, `~ src/app.module.ts`: include doses. The day uses the browser's time zone for today, a stopped medication's last day, and a first day's times that had already passed, which are listed so that they can be recorded
 
 In `apps/web/`:
 - `~ test/fixtures.ts`: the sample days get the new fields, or the type check fails. Only if PR 6 is merged first

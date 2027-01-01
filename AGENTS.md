@@ -54,7 +54,7 @@ Clinic isolation is enforced in **one place**, the scoped client (`packages/data
 - Routes that act in a clinic use `@ClinicScoped()` (from `src/clinics/`), optionally with roles: `@ClinicScoped('DOCTOR')`. The client sends `X-Clinic-Id`; the guard checks it against the user's active membership (400 if missing, 403 if not a member or lacking the role) and the handler runs in that clinic's scope. See `src/entries/` for the pattern.
 - Cookie-based sessions (`phl_session`, `HttpOnly`, 7-day TTL). Magic-link auth only — no passwords.
 - Async work goes through BullMQ. See `src/mail/` for the canonical pattern: constants → module → service → processor.
-- Errors: throw NestJS exceptions (`NotFoundException`, `UnauthorizedException`, `BadRequestException`). Don't return error envelopes.
+- Errors: throw NestJS exceptions (`NotFoundException`, `UnauthorizedException`, `BadRequestException`). Don't return error envelopes. For a 403, log the reason and throw `NoAccessException` (from `src/common/`), which never tells the caller why.
 - Environment variables are validated at startup in `src/config/env.ts`. Add new ones there, in `env.d.ts`, in `.env.example`, and in `turbo.json`.
 - Tests: `*.spec.ts` next to the code (mock `PrismaService`), `test/*.int-spec.ts` for integration tests over HTTP. They run against their own database (`phl_api_test`, re-seeded per run) and Redis database number, never against dev data. CI runs both.
 - Browser tests (e2e): `test/*.e2e-spec.ts`, with Playwright, run by `npm run test:e2e`. They start the real web app and API on the API's test database. Keep them to whole journeys, such as inviting someone who then joins; test the rules themselves in the integration tests.

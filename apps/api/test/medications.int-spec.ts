@@ -118,6 +118,28 @@ describe('Medications (integration)', () => {
     expect(old.dose).toBe('40 mg');
   });
 
+  it('corrects the name and the reason on every version along with a new dose', async () => {
+    const first = (
+      await create({ localDate: previousDay(today()) }).expect(201)
+    ).body as MedicationResponse;
+    const changed = (
+      await change(first, {
+        name: 'Inderal',
+        dose: '80 mg',
+        reason: 'Migraine',
+      }).expect(200)
+    ).body as MedicationResponse;
+    expect(changed.replacesId).toBe(first.id);
+    const old = await prisma.medication.findUniqueOrThrow({
+      where: { id: first.id },
+    });
+    expect(old).toMatchObject({
+      name: 'Inderal',
+      dose: '40 mg',
+      reason: 'Migraine',
+    });
+  });
+
   it('treats the same times in another order as no change', async () => {
     const first = (
       await create({ localDate: previousDay(today()) }).expect(201)
@@ -187,6 +209,25 @@ describe('Medications (integration)', () => {
       where: { id: second.id },
     });
     expect(day(ended.endedOn)).toBe(today());
+  });
+
+  it('undoes a change without a trace, unless a dose was taken', async () => {
+    const first = (
+      await create({ localDate: previousDay(today()) }).expect(201)
+    ).body as MedicationResponse;
+    await recordDose(first.id, today());
+    const to = async (row: MedicationResponse, dose: string) =>
+      (await change(row, { dose, name: 'Inderal' }).expect(200))
+        .body as MedicationResponse;
+    const undone = await to(await to(first, '80 mg'), '40 mg');
+    expect(undone).toMatchObject({ id: first.id, name: 'Inderal' });
+    expect(undone.endedOn).toBeNull();
+    expect(await prisma.medication.count()).toBe(1);
+
+    const taken = await to(undone, '80 mg');
+    await recordDose(taken.id, today());
+    expect((await to(taken, '40 mg')).replacesId).toBe(taken.id);
+    expect(await prisma.medication.count()).toBe(3);
   });
 
   it('refuses the same time twice, and a day that has not happened', async () => {

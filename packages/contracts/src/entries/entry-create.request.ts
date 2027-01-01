@@ -13,7 +13,9 @@ const severitySchema = z
   .min(1, 'Choose a severity from 1 to 5')
   .max(5, 'Choose a severity from 1 to 5');
 
+/** Two spaces in a row become one, so that they do not make a second symptom */
 const symptomNameSchema = textSchema
+  .overwrite((name) => name.replace(/\s+/g, ' '))
   .min(1, 'Enter a symptom name')
   .max(40, 'Keep the symptom to 40 characters or fewer');
 

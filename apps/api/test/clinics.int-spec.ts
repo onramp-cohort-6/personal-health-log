@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
@@ -95,6 +96,23 @@ describe('Clinic scope (integration)', () => {
       .set('Cookie', await cookieFor(app, email))
       .set('X-Clinic-Id', clinics.harbour!)
       .expect(403);
+  });
+
+  it.each([
+    ['a doctor', 'saab@clinics.test', 'harbour'],
+    ['somebody from another clinic', 'rana@example.test', 'harbour'],
+    ['a clinic that does not exist', 'rana@example.test', 'none'],
+  ])('a refusal does not say why: %s', async (_label, email, clinic) => {
+    const res = await request(app.getHttpServer())
+      .get('/symptoms')
+      .set('Cookie', await cookieFor(app, email))
+      .set('X-Clinic-Id', clinics[clinic] ?? randomUUID())
+      .expect(403);
+    expect(res.body).toEqual({
+      statusCode: 403,
+      message: 'You do not have access to this',
+      error: 'Forbidden',
+    });
   });
 
   it("GET /patients lists the doctor's own patients, without diary data", async () => {

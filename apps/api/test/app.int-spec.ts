@@ -98,7 +98,11 @@ describe('App (integration)', () => {
       .post('/auth/magic-link')
       .set('Origin', 'https://evil.example')
       .send({ email: 'rana@example.test' })
-      .expect(403);
+      .expect(403, {
+        message: 'You do not have access to this',
+        error: 'Forbidden',
+        statusCode: 403,
+      });
   });
 
   it('POST /auth/magic-link/verify refuses a malformed token', () => {

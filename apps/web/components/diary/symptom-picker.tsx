@@ -22,8 +22,10 @@ interface Props {
 
 const SEVERITIES = [1, 2, 3, 4, 5];
 
+const oneSpace = (name: string) => name.trim().replace(/\s+/g, ' ');
+
 function sameName(a: string, b: string) {
-  return a.trim().toLowerCase() === b.trim().toLowerCase();
+  return oneSpace(a).toLowerCase() === oneSpace(b).toLowerCase();
 }
 
 /** Chips for the library and the patient's own names, plus a typed name. */
@@ -65,7 +67,7 @@ export function SymptomPicker({ library, value, onChange }: Props) {
   };
 
   const addTyped = () => {
-    const name = typed.trim();
+    const name = oneSpace(typed);
     if (!name) return;
     const existing = library.find((symptom) => sameName(symptom.name, name));
     if (existing) {

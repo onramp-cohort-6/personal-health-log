@@ -109,7 +109,7 @@ An entry needs at least one of a mood, a note or a symptom. The service checks t
 - The patient creates and edits their own medications. Doctors and admins never see them.
 - Changing the dose or the times ends the row and adds a new version, linked by `replacesId`. Old doses then still point to the dose and times they were taken under. Correcting the name or the reason edits every version, and starts no new one.
 - The new version starts on the day of the change, and the old one ends the day before. If a dose was already recorded that day, the old version ends on that day too, so both apply to it: a **crossover day**.
-- A version that started today and has no recorded doses is edited in place, because it cannot end before it starts.
+- A version that started today and has no recorded doses is edited in place, because it cannot end before it starts. If the edit brings back the dose and times of the version before it, that version is reopened and the unused one is deleted, so an undone change leaves no trace.
 - A change or a stop takes effect today, or on the start date or last recorded dose if that is later. After a flight west, that can be a day later than today.
 - Stopping sets `endedOn` to that day. A version that started on that day and has no recorded dose is deleted instead. If it replaced an older version, that one keeps the end date it already has. The last day of a stopped medication is left out of reports, because the table does not say whether that day was complete.
 - The link is what lets a report group the versions of one medication. Matching by name would break on a corrected spelling, or on two medications with the same name.
@@ -130,7 +130,7 @@ An entry needs at least one of a mood, a note or a symptom. The service checks t
 - "Late" is not stored: it is the gap between `scheduledTime` and `takenAt`.
 - Figures are worked out day by day, against the version that applied on that day. A due dose counts as "not recorded" only once its time has passed.
 - A crossover day is left out of that medication's taken, skipped and not recorded figures, and a report says so. Its doses stay in the diary. When-needed doses are only counted, never due, so they always count.
-- On a medication's first day, a time that had already passed when the medication was added (`createdAt`) and has no recorded dose is ignored, because it was never due. Everything else that day counts. This does not apply to a new version after a dose change.
+- On a medication's first day, a time that had already passed when the medication was added (`createdAt`) and has no recorded dose is left out of the figures, because it may never have been due. The diary still lists it, so that a dose taken before can be recorded, also after a medication was deleted and added again. Everything else that day counts. This does not apply to a new version after a dose change.
 - Doses are separate from entries. A day's screen shows both by `localDate`.
 
 ### SleepRecord: one period of sleep

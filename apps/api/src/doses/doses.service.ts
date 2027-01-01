@@ -73,13 +73,10 @@ export class DosesService {
       where: { localDate: dateFromDay(date) },
       select: doseSelect,
     });
-    const any = await db.dose.findMany({
-      select: { medicationId: true },
-    });
+    const any = await db.dose.groupBy({ by: ['medicationId'] });
     return dosesForDay({
       date,
       today: diaryToday(timeZone),
-      timeZone,
       medications,
       doses,
       dosesOnAnyDay: new Set(any.map((row) => row.medicationId)),

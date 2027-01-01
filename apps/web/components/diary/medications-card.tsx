@@ -140,7 +140,7 @@ export function MedicationsCard({
         status: DoseStatus;
         time: string;
         nextMorning: boolean;
-      }) => Promise<void>)
+      }) => Promise<boolean>)
     | null
   >(null);
   const [early, setEarly] = useState<DueDose | null>(null);
@@ -152,13 +152,16 @@ export function MedicationsCard({
   const [stopping, setStopping] = useState<Row | null>(null);
   const [deleting, setDeleting] = useState<Row | null>(null);
 
+  /** Answers whether it worked, so that a dialog can stay open if not */
   const run = async (work: () => Promise<void>) => {
-    if (busy) return;
+    if (busy) return false;
     setBusy(true);
     try {
       await work();
+      return true;
     } catch (error) {
       toastError(error);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -192,7 +195,7 @@ export function MedicationsCard({
       status: DoseStatus;
       time: string;
       nextMorning: boolean;
-    }) => Promise<void>,
+    }) => Promise<boolean>,
   ) => {
     setDoseSave(() => save);
     setDoseDialog(state);
@@ -466,11 +469,10 @@ export function MedicationsCard({
             setDoseSave(null);
           }
         }}
-        onSave={(value) => {
-          const save = doseSave;
+        onSave={async (value) => {
+          if (!(await doseSave?.(value))) return;
           setDoseDialog(null);
           setDoseSave(null);
-          if (save) void save(value);
         }}
       />
       <EarlyDoseDialog

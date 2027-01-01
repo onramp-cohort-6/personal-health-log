@@ -108,12 +108,14 @@ export class MedicationsService {
       const startedOn = dayFromDate(existing.startedOn);
       const today = diaryToday(body.timeZone);
       const day = effectDay(today, startedOn, lastDoseOn);
+      const previous = versions.at(-2) ?? null;
       const decision = decideChange({
         current: this.isCurrent(existing, versions),
         today,
         startedOn,
         lastDoseOn,
         doseOnEffectDay: await this.hasDoseOn(db, id, day),
+        previous,
         dose: existing.dose,
         times: existing.times,
         nextDose: dose,
@@ -123,18 +125,29 @@ export class MedicationsService {
         throw new ConflictException(decision.message);
       }
 
+      if (decision.kind === 'reopen') {
+        const removed = await db.medication.deleteMany({
+          where: { id, updatedAt: expected, endedOn: null },
+        });
+        if (removed.count !== 1) throw new ConflictException(NOT_CURRENT);
+        await this.writeNameAndReason(db, versions, name, reason);
+        return db.medication.update({
+          where: { id: previous!.id },
+          data: { endedOn: null },
+          select: medicationSelect,
+        });
+      }
+
       if (decision.kind === 'correct' || decision.kind === 'in-place') {
         const locked = await db.medication.updateMany({
           where: { id, updatedAt: expected, endedOn: null },
           data: {
-            name,
             dose: decision.kind === 'in-place' ? dose : existing.dose,
             times: decision.kind === 'in-place' ? times : existing.times,
-            reason,
           },
         });
         if (locked.count !== 1) throw new ConflictException(NOT_CURRENT);
-        await this.writeNameAndReason(db, versions, id, name, reason);
+        await this.writeNameAndReason(db, versions, name, reason);
         return db.medication.findFirstOrThrow({
           where: { id },
           select: medicationSelect,
@@ -150,7 +163,7 @@ export class MedicationsService {
         data: { endedOn: dateFromDay(oldEndsOn) },
       });
       if (locked.count !== 1) throw new ConflictException(NOT_CURRENT);
-      await this.writeNameAndReason(db, versions, id, name, reason);
+      await this.writeNameAndReason(db, versions, name, reason);
       const { clinicId, membershipId } = requireScope();
       return db.medication.create({
         data: {
@@ -301,17 +314,15 @@ export class MedicationsService {
     return dose !== null;
   }
 
+  /** Every version has the same name and reason. */
   private async writeNameAndReason(
     db: ScopedClient,
     versions: MedicationRow[],
-    exceptId: string,
     name: string,
     reason: string | null,
   ) {
-    const ids = versions.map((row) => row.id).filter((id) => id !== exceptId);
-    if (ids.length === 0) return;
     await db.medication.updateMany({
-      where: { id: { in: ids } },
+      where: { id: { in: versions.map((row) => row.id) } },
       data: { name, reason },
     });
   }

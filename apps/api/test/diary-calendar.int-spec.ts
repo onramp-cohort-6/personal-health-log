@@ -123,6 +123,8 @@ describe('Diary calendar (integration)', () => {
     await http().get('/diary/calendar').set(rana).expect(400);
     await calendar('2026-13').expect(400);
     await calendar('November').expect(400);
+    await calendar('0000-01').expect(400);
+    await calendar('1899-12').expect(400);
   });
 
   it.each([

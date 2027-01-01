@@ -6,6 +6,7 @@ const base = {
   startedOn: '2026-12-10',
   lastDoseOn: null as string | null,
   doseOnEffectDay: false,
+  previous: null,
   dose: '50 mg',
   times: ['08:00', '20:00'],
   nextDose: '100 mg',
@@ -35,6 +36,15 @@ describe('decideChange', () => {
     expect(decideChange({ ...base, startedOn: '2026-12-20' })).toEqual({
       kind: 'in-place',
     });
+  });
+
+  it('reopens the version before when an unused change is undone', () => {
+    const previous = { dose: '100 mg', times: ['20:00', '08:00'] };
+    const unused = { ...base, startedOn: '2026-12-20', previous };
+    expect(decideChange(unused).kind).toBe('reopen');
+    expect(decideChange({ ...unused, nextDose: '75 mg' }).kind).toBe(
+      'in-place',
+    );
   });
 
   it('ends yesterday and starts today when no dose is recorded today', () => {

@@ -199,6 +199,33 @@ describe('Diary entries (integration)', () => {
     }
   }, 30_000);
 
+  it('finds a symptom typed with more spaces than before', async () => {
+    const symptoms = (name: string) => [{ name, severity: 2 }];
+    const first = await post({ symptoms: symptoms('Back pain') }).expect(201);
+    const second = await post({ symptoms: symptoms('back   pain') }).expect(
+      201,
+    );
+    const [a, b] = [first, second].map((res) => res.body as EntryResponse);
+    expect(b!.symptoms[0]!.symptomId).toBe(a!.symptoms[0]!.symptomId);
+    await remove(a!.id);
+    await remove(b!.id);
+  });
+
+  it('finds an own symptom that was saved with more spaces', async () => {
+    const { id, clinicId } = await prisma.membership.findFirstOrThrow({
+      where: { clinicId: clinics.cedar, user: { email: 'rana@example.test' } },
+    });
+    const old = await prisma.symptom.create({
+      data: { name: 'Jaw   tightness', clinicId, patientId: id },
+    });
+    const created = await post({
+      symptoms: [{ name: 'jaw tightness', severity: 2 }],
+    }).expect(201);
+    const entry = created.body as EntryResponse;
+    expect(entry.symptoms[0]!.symptomId).toBe(old.id);
+    await remove(entry.id);
+  });
+
   it('creates a symptom named h% without matching Headache', async () => {
     const created = await post({
       symptoms: [{ name: 'h%', severity: 1 }],
