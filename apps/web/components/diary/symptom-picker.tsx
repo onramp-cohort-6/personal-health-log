@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import type { SymptomResponse } from '@repo/contracts';
+import { oneSpace, sameName } from '@/lib/same-name';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -21,12 +22,6 @@ interface Props {
 }
 
 const SEVERITIES = [1, 2, 3, 4, 5];
-
-const oneSpace = (name: string) => name.trim().replace(/\s+/g, ' ');
-
-function sameName(a: string, b: string) {
-  return oneSpace(a).toLowerCase() === oneSpace(b).toLowerCase();
-}
 
 /** Chips for the library and the patient's own names, plus a typed name. */
 export function SymptomPicker({ library, value, onChange }: Props) {

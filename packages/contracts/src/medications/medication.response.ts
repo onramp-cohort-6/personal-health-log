@@ -7,6 +7,7 @@ export const medicationResponseSchema = z.object({
   patientId: z.uuid(),
   name: z.string(),
   dose: z.string().nullable(),
+  instructions: z.string().nullable(),
   times: z.array(localTimeSchema),
   reason: z.string().nullable(),
   startedOn: localDateSchema,

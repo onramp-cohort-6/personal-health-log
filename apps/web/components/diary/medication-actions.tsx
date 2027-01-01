@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { DueDose } from '@repo/contracts';
+import type { DueDose, MedicationListResponse } from '@repo/contracts';
 import { momentFromDiaryTime } from '@repo/time';
 import { deleteMedication, stopMedication } from '@/hooks/use-medications';
 import { browserTimeZone } from '@/hooks/use-today';
@@ -27,6 +27,11 @@ interface Props {
   today: string;
   /** Today's doses, to warn about one that is not recorded */
   due: DueDose[];
+  /** Everything the patient takes, to warn before adding one twice */
+  medications: MedicationListResponse['medications'] | undefined;
+  /** Why that list is missing, and how to load it again */
+  listError?: Error;
+  reloadList?: () => Promise<unknown>;
   action: MedicationAction | null;
   reload: () => Promise<unknown>;
   onClose: () => void;
@@ -63,6 +68,9 @@ export function MedicationActions({
   date,
   today,
   due,
+  medications,
+  listError,
+  reloadList,
   action,
   reload,
   onClose,
@@ -95,6 +103,9 @@ export function MedicationActions({
         open={action?.kind === 'add' || action?.kind === 'edit'}
         current={action?.kind === 'edit' ? action.row.current : null}
         due={due}
+        medications={medications}
+        listError={listError}
+        reloadList={reloadList}
         reloadDay={reload}
         onOpenChange={close}
       />

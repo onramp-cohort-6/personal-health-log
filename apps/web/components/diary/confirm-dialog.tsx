@@ -16,17 +16,20 @@ interface Props {
   description: string;
   confirmLabel: string;
   confirming?: boolean;
+  /** Something that can be undone needs no red button */
+  destructive?: boolean;
   onConfirm: () => void;
   onOpenChange: (open: boolean) => void;
 }
 
-/** Asks before something that cannot be undone. */
+/** Asks before something the patient may not want. */
 export function ConfirmDialog({
   open,
   title,
   description,
   confirmLabel,
   confirming = false,
+  destructive = true,
   onConfirm,
   onOpenChange,
 }: Props) {
@@ -48,7 +51,7 @@ export function ConfirmDialog({
           </Button>
           <Button
             type="button"
-            variant="destructive"
+            variant={destructive ? 'destructive' : 'default'}
             disabled={confirming}
             onClick={onConfirm}
           >

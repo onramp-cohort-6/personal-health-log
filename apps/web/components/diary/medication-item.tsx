@@ -15,7 +15,7 @@ interface Props {
   onAction: (action: MedicationAction) => void;
 }
 
-const scheduleOf = ({ times }: MedicationResponse) =>
+export const scheduleOf = ({ times }: MedicationResponse) =>
   times.length > 0 ? `Every day at ${times.join(', ')}` : 'When needed';
 
 /** One medication: its schedule, since when, and the doses before it. */
@@ -38,6 +38,7 @@ export function MedicationItem({
             {medicationLabel(newest.name, newest.dose)}
           </p>
           <p>{scheduleOf(newest)}</p>
+          {newest.instructions && <p>{newest.instructions}</p>}
           {newest.reason && <p>For {newest.reason}</p>}
           <p>
             {newest.endedOn

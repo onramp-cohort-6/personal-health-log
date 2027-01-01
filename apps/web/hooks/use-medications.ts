@@ -10,18 +10,28 @@ import type {
 import { afterSave } from '@/lib/after-save';
 import { apiDelete, apiPost, apiPut, clinicFetcher } from '@/lib/api';
 
-/** Every medication of the patient at one clinic, current and stopped */
-export function useMedications(clinicId: string) {
-  const { data, error, isLoading, mutate } = useSWR<
+/**
+ * Every medication of the patient at one clinic, current and stopped. Pass
+ * null to skip the request.
+ */
+export function useMedications(clinicId: string | null) {
+  const { data, error, isLoading, isValidating, mutate } = useSWR<
     MedicationListResponse,
     Error,
-    [string, string]
-  >(['/medications', clinicId], clinicFetcher, {
+    [string, string] | null
+  >(clinicId ? ['/medications', clinicId] : null, clinicFetcher, {
     revalidateOnFocus: true,
     // Always load on opening: a dose recorded a second ago changes the list
     dedupingInterval: 0,
   });
-  return { medications: data?.medications, error, isLoading, mutate };
+  return {
+    medications: data?.medications,
+    error,
+    isLoading,
+    /** True while a fetch is in flight, including a refresh of cached data */
+    isValidating,
+    mutate,
+  };
 }
 
 /** Adds a medication, then reloads the day. */

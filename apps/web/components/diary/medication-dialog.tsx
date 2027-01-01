@@ -1,12 +1,14 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 import {
   medicationCreateRequestSchema,
   medicationUpdateRequestSchema,
   type DueDose,
   type MedicationCreateRequest,
+  type MedicationListResponse,
+  type MedicationResponse,
   type MedicationUpdateRequest,
 } from '@repo/contracts';
 import { momentFromDiaryTime } from '@repo/time';
@@ -14,7 +16,11 @@ import { createMedication, updateMedication } from '@/hooks/use-medications';
 import { browserTimeZone } from '@/hooks/use-today';
 import { formatDiaryDay } from '@/lib/format';
 import { firstError, requestResolver } from '@/lib/request-form';
+import { sameName } from '@/lib/same-name';
 import { toastError } from '@/lib/toast-error';
+import { ConfirmDialog } from '@/components/diary/confirm-dialog';
+import { medicationLabel } from '@/components/diary/dose-row';
+import { scheduleOf } from '@/components/diary/medication-item';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -36,6 +42,10 @@ interface Props {
   open: boolean;
   current: Current | null;
   due: DueDose[];
+  /** Missing while it loads, or when that failed. Adding waits for it. */
+  medications: MedicationListResponse['medications'] | undefined;
+  listError?: Error;
+  reloadList?: () => Promise<unknown>;
   reloadDay: () => Promise<unknown>;
   onOpenChange: (open: boolean) => void;
 }
@@ -43,12 +53,19 @@ interface Props {
 type FormValues = {
   name: string;
   dose: string;
+  instructions: string;
   times: { time: string }[];
   reason: string;
 };
 
 function emptyForm(): FormValues {
-  return { name: '', dose: '', times: [{ time: '' }], reason: '' };
+  return {
+    name: '',
+    dose: '',
+    instructions: '',
+    times: [{ time: '' }],
+    reason: '',
+  };
 }
 
 function fromCurrent(current: Current | null): FormValues {
@@ -56,6 +73,7 @@ function fromCurrent(current: Current | null): FormValues {
   return {
     name: current.name,
     dose: current.dose ?? '',
+    instructions: current.instructions ?? '',
     times:
       current.times.length > 0
         ? current.times.map((time) => ({ time }))
@@ -71,6 +89,8 @@ function requestFields(values: FormValues) {
     timeZone: browserTimeZone(),
     name: values.name,
     dose: values.dose.trim() === '' ? null : values.dose,
+    instructions:
+      values.instructions.trim() === '' ? null : values.instructions,
     times: values.times.map((item) => item.time).filter((time) => time !== ''),
     reason: values.reason.trim() === '' ? null : values.reason,
   };
@@ -94,6 +114,9 @@ export function MedicationDialog({
   open,
   current,
   due,
+  medications,
+  listError,
+  reloadList,
   reloadDay,
   onOpenChange,
 }: Props) {
@@ -109,9 +132,15 @@ export function MedicationDialog({
           localDate: date,
         })),
   });
+  const [twice, setTwice] = useState<{
+    body: MedicationCreateRequest;
+    taken: MedicationResponse;
+  } | null>(null);
+  const [adding, setAdding] = useState(false);
   const problem = firstError(form.formState.errors);
   const times = useFieldArray({ control: form.control, name: 'times' });
   const saving = form.formState.isSubmitting;
+  const waiting = !current && !medications;
   const missed =
     current && date === today ? unrecordedPassed(due, current.id, today) : [];
 
@@ -119,17 +148,30 @@ export function MedicationDialog({
     if (open) form.reset(fromCurrent(current));
   }, [open, current, form]);
 
+  const add = async (body: MedicationCreateRequest) => {
+    try {
+      await createMedication(clinicId, body, reloadDay);
+      onOpenChange(false);
+    } catch (error) {
+      toastError(error);
+    }
+  };
+
   const submit = form.handleSubmit(async (body) => {
     if (new Set(body.times).size !== body.times.length) {
       form.setError('times', { message: 'The same time twice is refused.' });
       return;
     }
+    if (!('updatedAt' in body)) {
+      const taken = medications
+        ?.map(({ versions }) => versions[0]!)
+        .find((row) => !row.endedOn && sameName(row.name, body.name));
+      if (taken) setTwice({ body, taken });
+      else await add(body);
+      return;
+    }
     try {
-      if ('updatedAt' in body) {
-        await updateMedication(clinicId, current!.id, body, reloadDay);
-      } else {
-        await createMedication(clinicId, body, reloadDay);
-      }
+      await updateMedication(clinicId, current!.id, body, reloadDay);
       onOpenChange(false);
     } catch (error) {
       toastError(error);
@@ -156,6 +198,15 @@ export function MedicationDialog({
           <div className="space-y-1">
             <Label htmlFor="med-dose">Dose</Label>
             <Input id="med-dose" maxLength={40} {...form.register('dose')} />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="med-instructions">Instructions</Label>
+            <Input
+              id="med-instructions"
+              maxLength={200}
+              placeholder="For example: after a meal"
+              {...form.register('instructions')}
+            />
           </div>
           <div className="space-y-1">
             <Label htmlFor="med-reason">Reason</Label>
@@ -205,6 +256,22 @@ export function MedicationDialog({
               {problem}
             </p>
           )}
+          {waiting && listError && (
+            <div className="flex flex-wrap items-center gap-3">
+              <p role="alert" className="text-sm text-error">
+                Your medications did not load. They are needed to check that you
+                don&apos;t add one twice.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void reloadList?.()}
+              >
+                Try again
+              </Button>
+            </div>
+          )}
           <DialogFooter>
             <Button
               type="button"
@@ -214,12 +281,34 @@ export function MedicationDialog({
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={saving}>
+            <Button type="submit" disabled={saving || waiting}>
               Save medication
             </Button>
           </DialogFooter>
         </form>
       </DialogContent>
+      <ConfirmDialog
+        open={twice !== null}
+        title={
+          twice
+            ? `You already take ${medicationLabel(twice.taken.name, twice.taken.dose)}`
+            : ''
+        }
+        description={twice ? `${scheduleOf(twice.taken)}. Add it anyway?` : ''}
+        confirmLabel="Add anyway"
+        confirming={adding}
+        destructive={false}
+        onConfirm={async () => {
+          if (!twice || adding) return;
+          setAdding(true);
+          await add(twice.body);
+          setAdding(false);
+          setTwice(null);
+        }}
+        onOpenChange={(next) => {
+          if (!next && !adding) setTwice(null);
+        }}
+      />
     </Dialog>
   );
 }

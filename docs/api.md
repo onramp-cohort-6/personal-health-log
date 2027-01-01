@@ -345,9 +345,9 @@ Each entry has `id`, `patientId`, `occurredAt`, `localDate`, `timeZone`, `mood`,
 
 Each sleep period has `id`, `patientId`, `bedAt`, `wokeAt`, `localDate`, `timeZone`, `createdAt` and `updatedAt`. `localDate` is the day the patient woke up.
 
-Each medication version has `id`, `patientId`, `name`, `dose`, `times`, `reason`, `startedOn`, `endedOn`, `replacesId`, `createdAt` and `updatedAt`. Empty `times` means when needed. No `endedOn` means current.
+Each medication version has `id`, `patientId`, `name`, `dose`, `instructions`, `times`, `reason`, `startedOn`, `endedOn`, `replacesId`, `createdAt` and `updatedAt`. Empty `times` means when needed. No `endedOn` means current.
 
-Each due dose has `medicationId`, `name`, `dose`, `reason`, `scheduledTime`, `record`, `replacedBy`, `current` and `canDelete`. Each when-needed row has `medicationId`, `name`, `dose`, `reason`, `canRecord`, `records`, `replacedBy`, `current` and `canDelete`. `current` has `id`, `name`, `dose`, `times`, `reason`, `startedOn`, `replacesId` and `updatedAt`, or is null once the medication is stopped.
+Each due dose has `medicationId`, `name`, `dose`, `instructions`, `reason`, `scheduledTime`, `record`, `replacedBy`, `current` and `canDelete`. Each when-needed row has `medicationId`, `name`, `dose`, `instructions`, `reason`, `canRecord`, `records`, `replacedBy`, `current` and `canDelete`. `current` has `id`, `name`, `dose`, `instructions`, `times`, `reason`, `startedOn`, `replacesId` and `updatedAt`, or is null once the medication is stopped.
 
 ### `GET /diary/calendar`
 
@@ -462,6 +462,7 @@ If falling asleep is later than waking, the patient went to bed the evening befo
   "timeZone": "Asia/Beirut",
   "name": "Propranolol",
   "dose": "40 mg",
+  "instructions": "after a meal",
   "times": ["08:00", "20:00"],
   "reason": null
 }
@@ -471,7 +472,7 @@ If falling asleep is later than waking, the patient went to bed the evening befo
 
 ### `PUT /medications/:id`
 
-*Clinic, `PATIENT`.* Sends the whole form, plus `timeZone` and the `updatedAt` the page loaded. Correcting the name or the reason edits every version. Changing the dose or the times starts a new version today, or on the start date or last recorded dose if that is later. The same times in another order start nothing new.
+*Clinic, `PATIENT`.* Sends the whole form, plus `timeZone` and the `updatedAt` the page loaded. Correcting the name, the instructions or the reason edits every version. Changing the dose or the times starts a new version today, or on the start date or last recorded dose if that is later. The same times in another order start nothing new.
 
 **200** the current version. **404** unknown or another patient's. **409** a version that is not current, a stopped medication, or an edit from an out-of-date page.
 
