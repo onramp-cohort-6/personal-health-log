@@ -25,7 +25,7 @@ personal-health-log/
 │   │   │   ├── entries/                 # POST, PUT and DELETE /entries: the patient's own entries
 │   │   │   ├── symptoms/                # GET /symptoms: the library and the patient's own names
 │   │   │   ├── sleep/                   # POST, PUT and DELETE /sleep: the patient's own sleep
-│   │   │   ├── medications/             # POST, PUT, DELETE /medications and POST .../stop
+│   │   │   ├── medications/             # GET, POST, PUT, DELETE /medications and POST .../stop
 │   │   │   ├── doses/                   # Record, correct and undo doses
 │   │   │   ├── diary/                   # GET /diary/days/:date, GET /diary/calendar, POST /diary/search
 │   │   │   ├── patients/                # GET /patients: a doctor's assigned patients

@@ -1,7 +1,10 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import type { MedicationResponse } from '@repo/contracts';
+import type {
+  MedicationListResponse,
+  MedicationResponse,
+} from '@repo/contracts';
 import { diaryToday, nextDay, previousDay } from '@repo/time';
 import { PrismaService } from './../src/database/prisma.service';
 import { clinicIds, cookieFor, startApp } from './helpers';
@@ -383,6 +386,56 @@ describe('Medications (integration)', () => {
       .send({ localDate: today(), timeZone: ZONE, ...fields })
       .expect(403);
   });
+
+  it('lists the current ones by name, then the stopped, with versions', async () => {
+    const started = previousDay(previousDay(today()));
+    const add = async (name: string) =>
+      (await create({ localDate: started, name }).expect(201))
+        .body as MedicationResponse;
+    const list = async (headers = rana) =>
+      (await http().get('/medications').set(headers).expect(200))
+        .body as MedicationListResponse;
+
+    const stopped = await add('Amoxicillin');
+    await stop(stopped.id).expect(204);
+    const old = await add('Propranolol');
+    await recordDose(old.id, started);
+    await change(old, { dose: '80 mg' }).expect(200);
+    await add('Magnesium');
+
+    const { medications } = await list();
+    expect(
+      medications.map(({ versions, canDelete }) => [
+        versions[0]!.name,
+        versions.map((version) => version.dose),
+        canDelete,
+      ]),
+    ).toEqual([
+      ['Magnesium', ['40 mg'], true],
+      ['Propranolol', ['80 mg', '40 mg'], false],
+      ['Amoxicillin', ['40 mg'], true],
+    ]);
+    expect(medications[2]!.versions[0]!.endedOn).toBe(today());
+
+    const maya = {
+      Cookie: await cookieFor(app, 'maya@example.test'),
+      'X-Clinic-Id': clinics.cedar!,
+    };
+    expect((await list(maya)).medications).toEqual([]);
+  });
+
+  it.each(['saab@clinics.test', 'haddad@cedar.test'])(
+    'refuses the list to %s, who is not a patient',
+    async (email) => {
+      await http()
+        .get('/medications')
+        .set({
+          Cookie: await cookieFor(app, email),
+          'X-Clinic-Id': clinics.cedar!,
+        })
+        .expect(403);
+    },
+  );
 
   it("answers 404 for another patient's medication", async () => {
     const maya = await prisma.membership.findFirstOrThrow({

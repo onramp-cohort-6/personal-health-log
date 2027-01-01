@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  Get,
   HttpCode,
   HttpStatus,
   Param,
@@ -10,12 +11,13 @@ import {
   Put,
   UseGuards,
 } from '@nestjs/common';
-import { ThrottlerGuard } from '@nestjs/throttler';
+import { SkipThrottle, ThrottlerGuard } from '@nestjs/throttler';
 import {
   medicationCreateRequestSchema,
   medicationStopRequestSchema,
   medicationUpdateRequestSchema,
   type MedicationCreateRequest,
+  type MedicationListResponse,
   type MedicationResponse,
   type MedicationStopRequest,
   type MedicationUpdateRequest,
@@ -34,6 +36,12 @@ const WRITES_PER_HOUR = 300;
 @ThrottlePerUser(WRITES_PER_HOUR)
 export class MedicationsController {
   constructor(private readonly medicationsService: MedicationsService) {}
+
+  @Get()
+  @SkipThrottle()
+  list(): Promise<MedicationListResponse> {
+    return this.medicationsService.list();
+  }
 
   @Post()
   create(
