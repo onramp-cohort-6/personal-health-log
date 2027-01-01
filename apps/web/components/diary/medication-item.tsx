@@ -3,18 +3,28 @@ import type {
   MedicationResponse,
 } from '@repo/contracts';
 import { formatShortDay } from '@/lib/format';
+import type { MedicationAction } from '@/components/diary/medication-actions';
+import { MedicationMenu } from '@/components/diary/medication-menu';
 import { medicationLabel } from '@/components/diary/dose-row';
 
 interface Props {
   today: string;
   medication: MedicationListResponse['medications'][number];
+  /** The doses of today are not known yet */
+  waiting: boolean;
+  onAction: (action: MedicationAction) => void;
 }
 
 const scheduleOf = ({ times }: MedicationResponse) =>
   times.length > 0 ? `Every day at ${times.join(', ')}` : 'When needed';
 
 /** One medication: its schedule, since when, and the doses before it. */
-export function MedicationItem({ today, medication: { versions } }: Props) {
+export function MedicationItem({
+  today,
+  medication: { versions, canDelete },
+  waiting,
+  onAction,
+}: Props) {
   const [newest, ...earlier] = versions;
   const oldest = versions.at(-1);
   if (!newest || !oldest) return null;
@@ -35,6 +45,19 @@ export function MedicationItem({ today, medication: { versions } }: Props) {
               : `Since ${day(oldest.startedOn)}`}
           </p>
         </div>
+        <MedicationMenu
+          row={{
+            medicationId: newest.id,
+            name: newest.name,
+            dose: newest.dose,
+            current: newest.endedOn ? null : newest,
+            canDelete,
+          }}
+          date={today}
+          today={today}
+          waiting={waiting}
+          onAction={onAction}
+        />
       </div>
       {earlier.length > 0 && (
         <details className="text-sm break-words text-gray-600">

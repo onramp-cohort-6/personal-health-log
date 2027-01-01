@@ -16,11 +16,19 @@ interface Props {
   row: ManagedMedication;
   date: string;
   today: string;
+  /** Closes Edit and Stop, which warn about the doses of today */
+  waiting?: boolean;
   onAction: (action: MedicationAction) => void;
 }
 
 /** The "⋯" menu. A past day or a stopped medication offers only Delete. */
-export function MedicationMenu({ row, date, today, onAction }: Props) {
+export function MedicationMenu({
+  row,
+  date,
+  today,
+  waiting = false,
+  onAction,
+}: Props) {
   const canManage = date === today && row.current !== null;
   const label = row.dose ? `${row.name} ${row.dose}` : row.name;
 
@@ -41,10 +49,16 @@ export function MedicationMenu({ row, date, today, onAction }: Props) {
       <DropdownMenuContent align="end" className="w-48">
         {canManage && (
           <>
-            <DropdownMenuItem onClick={() => onAction({ kind: 'edit', row })}>
+            <DropdownMenuItem
+              disabled={waiting}
+              onClick={() => onAction({ kind: 'edit', row })}
+            >
               Edit
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => onAction({ kind: 'stop', row })}>
+            <DropdownMenuItem
+              disabled={waiting}
+              onClick={() => onAction({ kind: 'stop', row })}
+            >
               Stop
             </DropdownMenuItem>
           </>
