@@ -10,6 +10,8 @@ import { medicationLabel } from '@/components/diary/dose-row';
 interface Props {
   today: string;
   medication: MedicationListResponse['medications'][number];
+  /** The doses of today are not known yet */
+  waiting: boolean;
   onAction: (action: MedicationAction) => void;
 }
 
@@ -20,6 +22,7 @@ const scheduleOf = ({ times }: MedicationResponse) =>
 export function MedicationItem({
   today,
   medication: { versions, canDelete },
+  waiting,
   onAction,
 }: Props) {
   const [newest, ...earlier] = versions;
@@ -52,6 +55,7 @@ export function MedicationItem({
           }}
           date={today}
           today={today}
+          waiting={waiting}
           onAction={onAction}
         />
       </div>

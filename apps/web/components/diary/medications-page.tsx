@@ -33,8 +33,12 @@ const isCurrent = ({ versions }: Medication) => versions[0]?.endedOn === null;
 export function MedicationsPage({ clinicId, clinicName }: Props) {
   const today = useToday();
   const { medications, error, isLoading, mutate } = useMedications(clinicId);
-  // Only to warn about doses that are not recorded: the list works without it
-  const { day, mutate: reloadDay } = useDiaryDay(clinicId, today);
+  // To warn about doses that are not recorded. Only Edit and Stop wait for it
+  const {
+    day,
+    error: dayError,
+    mutate: reloadDay,
+  } = useDiaryDay(clinicId, today);
   const [action, setAction] = useState<MedicationAction | null>(null);
 
   const section = (title: string, shown: Medication[]) => (
@@ -49,6 +53,7 @@ export function MedicationsPage({ clinicId, clinicName }: Props) {
             key={medication.versions.at(-1)!.id}
             today={today}
             medication={medication}
+            waiting={!day}
             onAction={setAction}
           />
         ))}
@@ -77,6 +82,22 @@ export function MedicationsPage({ clinicId, clinicName }: Props) {
         <p role="alert" className="text-sm text-error">
           {error.message}
         </p>
+      )}
+      {dayError && !day && current.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3">
+          <p role="alert" className="text-sm text-error">
+            Today&apos;s doses did not load. You need them to edit or stop a
+            medication.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void reloadDay()}
+          >
+            Try again
+          </Button>
+        </div>
       )}
       {isLoading && <Skeleton className="h-56 rounded-2xl" />}
       {medications && current.length === 0 && (
