@@ -250,7 +250,7 @@ describe('Medications on the day view', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(new Date('2026-12-22T12:00:00.000Z'));
     let fail = true;
-    const { user } = renderDiary({
+    const { user, requests } = renderDiary({
       date: '2026-12-20',
       day: diaryDay(
         '2026-12-20',
@@ -276,11 +276,13 @@ describe('Medications on the day view', () => {
 
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(/Something went wrong/)).toBeVisible();
+    expect(screen.getByRole('dialog')).toBeVisible();
     expect(time).toHaveValue('00:20');
 
     fail = false;
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(requests.filter(({ method }) => method === 'PUT')).toHaveLength(2);
   });
 
   it('asks when a dose is ticked more than 4 hours early', async () => {

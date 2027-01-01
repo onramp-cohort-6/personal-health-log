@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { EARLIEST_DATE } from '@repo/contracts';
 import { nextDay, previousDay } from '@repo/time';
 import { formatDiaryDay } from '@/lib/format';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -17,7 +18,7 @@ function dayHref(clinicId: string, date: string, today: string) {
   return date === today ? base : `${base}?date=${date}`;
 }
 
-/** Previous day, next day, and back to today. Next is closed on today. */
+/** Previous day, next day, and back to today. Closed at both ends of the diary. */
 export function DateNavigator({ clinicId, date, today }: Props) {
   const previous = previousDay(date);
   const next = nextDay(date);
@@ -25,13 +26,25 @@ export function DateNavigator({ clinicId, date, today }: Props) {
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Link
-        href={dayHref(clinicId, previous, today)}
-        aria-label="Previous day"
-        className={buttonVariants({ variant: 'outline', size: 'icon' })}
-      >
-        <ChevronLeft />
-      </Link>
+      {date <= EARLIEST_DATE ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          disabled
+          aria-label="Previous day"
+        >
+          <ChevronLeft />
+        </Button>
+      ) : (
+        <Link
+          href={dayHref(clinicId, previous, today)}
+          aria-label="Previous day"
+          className={buttonVariants({ variant: 'outline', size: 'icon' })}
+        >
+          <ChevronLeft />
+        </Link>
+      )}
       <p className="min-w-40 text-center text-lg font-semibold text-gray-900">
         {formatDiaryDay(date, today)}
       </p>

@@ -16,6 +16,10 @@ const isStillUsed = (error: unknown) =>
   error instanceof Prisma.PrismaClientKnownRequestError &&
   error.code === 'P2003';
 
+/** The same name, whatever the capitals and the spaces. */
+const nameKey = (name: string) =>
+  name.trim().replace(/\s+/g, ' ').toLowerCase();
+
 export interface ResolvedSymptom {
   id: string;
   name: string;
@@ -103,20 +107,25 @@ export class SymptomsService {
     name: string,
     severity: number,
   ): Promise<ResolvedSymptom> {
-    const match = { equals: escapeLike(name), mode: 'insensitive' as const };
     const library = await db.symptom.findFirst({
-      where: { clinicId: null, name: match },
+      where: {
+        clinicId: null,
+        name: { equals: escapeLike(name), mode: 'insensitive' },
+      },
       select: { id: true, name: true },
     });
     if (library) return { ...library, severity };
 
-    const own = await db.symptom.findFirst({
-      where: { name: match, patientId: requireScope().membershipId },
+    // Compared here, because a name saved earlier can have more spaces
+    const { clinicId, membershipId } = requireScope();
+    const rows = await db.symptom.findMany({
+      where: { patientId: membershipId },
       select: { id: true, name: true },
+      orderBy: { name: 'asc' },
     });
+    const own = rows.find((row) => nameKey(row.name) === nameKey(name));
     if (own) return { ...own, severity };
 
-    const { clinicId, membershipId } = requireScope();
     const created = await db.symptom.create({
       data: { name, clinicId, patientId: membershipId },
       select: { id: true, name: true },

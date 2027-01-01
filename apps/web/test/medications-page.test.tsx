@@ -111,6 +111,41 @@ describe('The Medications page', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  // Otherwise the warning about a dose that is not recorded would be missing
+  it('keeps Edit and Stop closed until the doses of today are known', async () => {
+    let down = true;
+    const { user } = open({
+      [`GET /diary/days/${TODAY}`]: () =>
+        down
+          ? apiError(500, 'Internal server error')
+          : diaryDay(TODAY, [], [], [dueDose()]),
+    });
+    const actions = { name: 'Actions for Propranolol 50 mg' };
+    await user.click(await screen.findByRole('button', actions));
+    for (const name of ['Edit', 'Stop']) {
+      expect(await screen.findByRole('menuitem', { name })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+    }
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      "Today's doses did not load",
+    );
+    expect(
+      screen.getByRole('button', { name: 'Add medication' }),
+    ).toBeEnabled();
+
+    down = false;
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    await user.click(screen.getByRole('button', actions));
+    await user.click(await screen.findByRole('menuitem', { name: 'Stop' }));
+    expect(
+      await screen.findByText(/Today's 08:00 dose isn't recorded/),
+    ).toBeVisible();
+  });
+
   it('offers only Delete for a stopped one', async () => {
     const { user } = open();
     await user.click(

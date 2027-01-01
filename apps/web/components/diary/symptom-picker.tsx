@@ -157,6 +157,9 @@ export function SymptomPicker({ library, value, onChange }: Props) {
           onKeyDown={(e) => {
             // Enter adds the symptom, and does not save the entry
             if (e.key !== 'Enter') return;
+            // This Enter only confirms a word, as when typing Japanese. Safari
+            // gives it the key code 229 instead of isComposing.
+            if (e.nativeEvent.isComposing || e.keyCode === 229) return;
             e.preventDefault();
             addTyped();
           }}

@@ -10,10 +10,13 @@ const isRealDay = (value: string) => {
   );
 };
 
+/** The first day the diary accepts. */
+export const EARLIEST_DATE = '1900-01-01';
+
 /** A calendar day, as `YYYY-MM-DD`. */
 export const localDateSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a date as year-month-day')
   .refine(isRealDay, 'Enter a real date')
-  .refine((value) => value >= '1900-01-01', 'Enter a date from 1900 on');
+  .refine((value) => value >= EARLIEST_DATE, 'Enter a date from 1900 on');
 export type LocalDate = z.infer<typeof localDateSchema>;
