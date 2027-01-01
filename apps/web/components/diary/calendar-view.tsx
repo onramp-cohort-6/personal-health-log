@@ -3,11 +3,12 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import type {
-  DiaryCalendarResponse,
-  DiaryDayResponse,
-  EntryResponse,
-  SymptomResponse,
+import {
+  EARLIEST_MONTH,
+  type DiaryCalendarResponse,
+  type DiaryDayResponse,
+  type EntryResponse,
+  type SymptomResponse,
 } from '@repo/contracts';
 import { deleteEntry } from '@/hooks/use-entries';
 import { formatDiaryDay } from '@/lib/format';
@@ -98,6 +99,7 @@ export function CalendarView({
           variant="outline"
           size="icon"
           aria-label="Previous month"
+          disabled={month <= EARLIEST_MONTH}
           onClick={() => onSelectMonth(previous)}
         >
           <ChevronLeft />

@@ -70,6 +70,17 @@ describe('ClinicDiaryPage', () => {
     expect(skeleton(container)).toBeInTheDocument();
   });
 
+  it('does not go back before the first day the diary accepts', async () => {
+    renderDiary(['PATIENT'], {
+      date: '1900-01-01',
+      day: diaryDay('1900-01-01'),
+    });
+    expect(
+      await screen.findByRole('button', { name: 'Previous day' }),
+    ).toBeDisabled();
+    expect(screen.getByRole('link', { name: 'Next day' })).toBeVisible();
+  });
+
   it('says so when the symptoms do not load, and still shows the day', async () => {
     renderDiary(['PATIENT'], {
       day: diaryDay(today(), [entry('Slept badly')]),

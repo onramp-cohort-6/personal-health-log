@@ -51,6 +51,8 @@ interface RenderedPage extends RenderResult {
   router: AppRouterInstance;
   /** Every request so far, oldest first */
   requests: ApiRequest[];
+  /** Shows the same page at another address, as the router would */
+  visit: (search: string) => void;
 }
 
 /** A reply that never comes, to look at a loading state */
@@ -120,11 +122,11 @@ export function renderPage(
     bfcacheId: '_b_0_', // the value outside any layout
   };
 
-  const view = render(
+  const at = (query?: string) => (
     <AppRouterContext value={router}>
       <PathnameContext value={pathname}>
         <PathParamsContext value={params}>
-          <SearchParamsContext value={new URLSearchParams(search)}>
+          <SearchParamsContext value={new URLSearchParams(query)}>
             <SWRProvider>
               {/* An empty cache, so no test sees another test's data */}
               <SWRConfig value={{ provider: () => new Map() }}>
@@ -135,8 +137,15 @@ export function renderPage(
           </SearchParamsContext>
         </PathParamsContext>
       </PathnameContext>
-    </AppRouterContext>,
+    </AppRouterContext>
   );
+  const view = render(at(search));
 
-  return { ...view, user: userEvent.setup(), router, requests };
+  return {
+    ...view,
+    user: userEvent.setup(),
+    router,
+    requests,
+    visit: (query) => view.rerender(at(query)),
+  };
 }

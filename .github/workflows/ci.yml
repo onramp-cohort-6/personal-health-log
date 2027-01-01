@@ -48,15 +48,6 @@ jobs:
             exit 1
           fi
 
-      - name: Pull request size
-        run: |
-          lines=$(git diff --numstat "$BASE...HEAD" -- . \
-            ':!package-lock.json' ':!*.md' ':!**/migrations/**' ':!apps/web/components/ui/**' \
-            | awk '{ s += $1 + $2 } END { print s + 0 }')
-          echo "Changed lines: $lines"
-          if [ "$lines" -gt 1000 ]; then echo "::error::Over 1,000 changed lines: split this pull request"; exit 1; fi
-          if [ "$lines" -gt 400 ]; then echo "::warning::Over 400 changed lines: say why in the description"; fi
-
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15

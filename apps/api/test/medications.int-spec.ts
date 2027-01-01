@@ -118,6 +118,28 @@ describe('Medications (integration)', () => {
     expect(old.dose).toBe('40 mg');
   });
 
+  it('corrects the name and the reason on every version along with a new dose', async () => {
+    const first = (
+      await create({ localDate: previousDay(today()) }).expect(201)
+    ).body as MedicationResponse;
+    const changed = (
+      await change(first, {
+        name: 'Inderal',
+        dose: '80 mg',
+        reason: 'Migraine',
+      }).expect(200)
+    ).body as MedicationResponse;
+    expect(changed.replacesId).toBe(first.id);
+    const old = await prisma.medication.findUniqueOrThrow({
+      where: { id: first.id },
+    });
+    expect(old).toMatchObject({
+      name: 'Inderal',
+      dose: '40 mg',
+      reason: 'Migraine',
+    });
+  });
+
   it('treats the same times in another order as no change', async () => {
     const first = (
       await create({ localDate: previousDay(today()) }).expect(201)
