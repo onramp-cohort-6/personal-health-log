@@ -29,6 +29,8 @@ interface Props {
   reloadDay: () => Promise<unknown>;
   onSaved: (savedDate: string) => void;
   highlightedId?: string | null;
+  /** Scrolls to the highlighted entry again when it changes */
+  reopened?: number;
   onBackToResults?: () => void;
 }
 
@@ -42,6 +44,7 @@ export function DayView({
   reloadDay,
   onSaved,
   highlightedId,
+  reopened,
   onBackToResults,
 }: Props) {
   const [editing, setEditing] = useState<EntryResponse | null>(null);
@@ -58,7 +61,7 @@ export function DayView({
     document
       .getElementById(`entry-${highlightedId}`)
       ?.scrollIntoView({ block: 'center' });
-  }, [highlightedId]);
+  }, [highlightedId, reopened]);
 
   const confirmDelete = async () => {
     if (removing || (!deleting && !deletingSleep)) return;
