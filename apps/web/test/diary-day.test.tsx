@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Role } from '@repo/contracts';
 import { diaryToday, previousDay } from '@repo/time';
@@ -240,6 +240,44 @@ describe('ClinicDiaryPage', () => {
       ),
     );
     expect(router.push).toHaveBeenCalledWith(`/clinics/${cedar.id}/diary`);
+  });
+
+  it('adds a typed symptom with Enter, once, without saving the entry', async () => {
+    const { user, requests } = renderDiary(['PATIENT'], {
+      day: diaryDay(today()),
+    });
+    const typed = await screen.findByLabelText('Add a symptom');
+    await user.type(typed, 'Back pain{Enter}');
+    await user.type(typed, 'back   pain{Enter}');
+    expect(screen.getAllByText(/^back pain severity$/i)).toHaveLength(1);
+    expect(requests.some(({ method }) => method === 'POST')).toBe(false);
+  });
+
+  // Safari sends this Enter after the word is done, with only the old key code
+  it.each([{ isComposing: true }, { keyCode: 229 }])(
+    'does not add a symptom while Enter confirms a word: %o',
+    async (typing) => {
+      const { user } = renderDiary(['PATIENT'], { day: diaryDay(today()) });
+      const typed = await screen.findByLabelText('Add a symptom');
+      await user.type(typed, '頭痛');
+      fireEvent.keyDown(typed, { key: 'Enter', ...typing });
+      expect(typed).toHaveValue('頭痛');
+      expect(screen.queryByText('頭痛 severity')).toBeNull();
+
+      await user.type(typed, '{Enter}');
+      expect(screen.getByText('頭痛 severity')).toBeVisible();
+    },
+  );
+
+  it('asks for the time on a past day, before sending', async () => {
+    const { user, requests } = renderDiary(['PATIENT'], {
+      date: '2026-01-10',
+      day: diaryDay('2026-01-10'),
+    });
+    await user.type(await screen.findByLabelText('Note'), 'Slept badly');
+    await user.click(screen.getByRole('button', { name: 'Save entry' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter a time');
+    expect(requests.some(({ method }) => method === 'POST')).toBe(false);
   });
 
   it('keeps the text when the save fails', async () => {

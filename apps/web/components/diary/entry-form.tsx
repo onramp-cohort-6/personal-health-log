@@ -1,20 +1,22 @@
 'use client';
 
-import { useState } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
 import { useRouter } from 'next/navigation';
 import {
   entryCreateRequestSchema,
+  type EntryCreateRequest,
   type SymptomResponse,
 } from '@repo/contracts';
 import { diaryToday, localFromMoment } from '@repo/time';
 import { createEntry } from '@/hooks/use-entries';
 import { browserTimeZone } from '@/hooks/use-today';
-import { toast } from 'sonner';
+import { firstError, requestResolver } from '@/lib/request-form';
 import { toastError } from '@/lib/toast-error';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   EntryFields,
+  entryRequestFields,
   hasEntryContent,
   type EntryFieldValues,
 } from '@/components/diary/entry-fields';
@@ -45,60 +47,42 @@ export function EntryForm({
   reloadDay,
 }: Props) {
   const router = useRouter();
-  const [values, setValues] = useState(empty);
-  const [saving, setSaving] = useState(false);
-  const [timeError, setTimeError] = useState<string | null>(null);
   const onToday = date === today;
+  const form = useForm<EntryFieldValues, unknown, EntryCreateRequest>({
+    defaultValues: empty(),
+    resolver: requestResolver(entryCreateRequestSchema, (values) => {
+      const timeZone = browserTimeZone();
+      const now = new Date();
+      const useNow = onToday && values.time === '';
+      return {
+        ...entryRequestFields(values),
+        localDate: useNow ? diaryToday(timeZone, now) : date,
+        timeZone,
+        time: useNow ? localFromMoment(now, timeZone).time : values.time,
+      };
+    }),
+  });
+  const filled = useWatch({ control: form.control, compute: hasEntryContent });
+  const { errors, isSubmitting: saving } = form.formState;
+  const problem = firstError(errors);
 
-  const submit = async () => {
-    if (!hasEntryContent(values) || saving) return;
-    const timeZone = browserTimeZone();
-    const now = new Date();
-    const useNow = onToday && values.time === '';
-    if (!useNow && values.time === '') {
-      setTimeError('Enter a time');
-      return;
-    }
-    setTimeError(null);
-
-    const localDate = useNow ? diaryToday(timeZone, now) : date;
-    const time = useNow ? localFromMoment(now, timeZone).time : values.time;
-    const parsed = entryCreateRequestSchema.safeParse({
-      localDate,
-      timeZone,
-      time,
-      mood: values.mood,
-      note: values.note.trim() ? values.note : null,
-      symptoms: values.symptoms.map((symptom) =>
-        symptom.symptomId
-          ? { symptomId: symptom.symptomId, severity: symptom.severity }
-          : { name: symptom.name, severity: symptom.severity },
-      ),
-    });
-    if (!parsed.success) {
-      toast.error(parsed.error.issues[0]?.message ?? 'Check the entry');
-      return;
-    }
-
-    setSaving(true);
+  const submit = form.handleSubmit(async (body) => {
     try {
-      await createEntry(clinicId, parsed.data, reloadDay);
-      setValues(empty());
-      onSaved(localDate);
-      if (localDate !== date) {
+      await createEntry(clinicId, body, reloadDay);
+      form.reset(empty());
+      onSaved(body.localDate);
+      if (body.localDate !== date) {
         const base = `/clinics/${clinicId}/diary`;
         router.push(
-          localDate === diaryToday(timeZone)
+          body.localDate === diaryToday(body.timeZone)
             ? base
-            : `${base}?date=${localDate}`,
+            : `${base}?date=${body.localDate}`,
         );
       }
     } catch (error) {
       toastError(error);
-    } finally {
-      setSaving(false);
     }
-  };
+  });
 
   return (
     <Card className="rounded-2xl border-gray-300 bg-white shadow-sm">
@@ -107,21 +91,22 @@ export function EntryForm({
           Add an entry
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-4">
-        <EntryFields
-          values={values}
-          onChange={setValues}
-          symptoms={symptoms}
-          timeOptional={onToday}
-        />
-        {timeError && <p className="text-sm text-error">{timeError}</p>}
-        <Button
-          type="button"
-          onClick={submit}
-          disabled={!hasEntryContent(values) || saving}
-        >
-          Save entry
-        </Button>
+      <CardContent>
+        <form className="space-y-4" noValidate onSubmit={submit}>
+          <EntryFields
+            control={form.control}
+            symptoms={symptoms}
+            timeOptional={onToday}
+          />
+          {problem && (
+            <p role="alert" className="text-sm text-error">
+              {problem}
+            </p>
+          )}
+          <Button type="submit" disabled={!filled || saving}>
+            Save entry
+          </Button>
+        </form>
       </CardContent>
     </Card>
   );
