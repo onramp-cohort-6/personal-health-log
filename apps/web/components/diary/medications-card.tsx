@@ -12,7 +12,6 @@ import {
   diaryToday,
   isMoreThanFourHoursEarly,
   localFromMoment,
-  momentFromDiaryTime,
   momentFromDoseTime,
   nextDay,
   previousDay,
@@ -23,7 +22,6 @@ import {
   recordWhenNeededDose,
   updateDose,
 } from '@/hooks/use-doses';
-import { deleteMedication, stopMedication } from '@/hooks/use-medications';
 import { browserTimeZone } from '@/hooks/use-today';
 import { toastError } from '@/lib/toast-error';
 import { Button } from '@/components/ui/button';
@@ -39,9 +37,10 @@ import {
   medicationLabel,
 } from '@/components/diary/dose-row';
 import { EarlyDoseDialog } from '@/components/diary/early-dose-dialog';
-import { MedicationDialog } from '@/components/diary/medication-dialog';
-
-type Row = DueDose | WhenNeededDose;
+import {
+  MedicationActions,
+  type MedicationAction,
+} from '@/components/diary/medication-actions';
 
 interface Props {
   clinicId: string;
@@ -98,31 +97,6 @@ function undoText(row: DueDose | WhenNeededDose) {
   return `You changed this medication that day, so this dose can't be recorded again. If you only need to correct it, use Edit instead.`;
 }
 
-function stopText(row: Row, due: DueDose[], today: string) {
-  const missed = due.filter(
-    (item) =>
-      item.current?.id === row.current?.id &&
-      item.record === null &&
-      momentFromDiaryTime(today, item.scheduledTime, browserTimeZone()) <
-        new Date(),
-  );
-  const removed =
-    row.canDelete &&
-    row.current?.startedOn === today &&
-    row.current.replacesId === null;
-  return [
-    "Nothing more will be due from now on. You can't undo this.",
-    missed[0]
-      ? `Today's ${missed[0].scheduledTime} dose isn't recorded. If you took it, record it first.`
-      : null,
-    removed
-      ? 'This medication started today, so without a recorded dose it will be removed from your diary.'
-      : null,
-  ]
-    .filter(Boolean)
-    .join(' ');
-}
-
 /** Due doses, when-needed doses, and adding a medication. */
 export function MedicationsCard({
   clinicId,
@@ -132,8 +106,7 @@ export function MedicationsCard({
   reloadDay,
 }: Props) {
   const [busy, setBusy] = useState(false);
-  const [medOpen, setMedOpen] = useState(false);
-  const [editingMed, setEditingMed] = useState<Row['current']>(null);
+  const [action, setAction] = useState<MedicationAction | null>(null);
   const [doseDialog, setDoseDialog] = useState<DoseDialogState | null>(null);
   const [doseSave, setDoseSave] = useState<
     | ((value: {
@@ -149,8 +122,6 @@ export function MedicationsCard({
     title: string;
     description: string;
   } | null>(null);
-  const [stopping, setStopping] = useState<Row | null>(null);
-  const [deleting, setDeleting] = useState<Row | null>(null);
 
   /** Answers whether it worked, so that a dialog can stay open if not */
   const run = async (work: () => Promise<void>) => {
@@ -294,13 +265,7 @@ export function MedicationsCard({
         <CardTitle className="text-lg font-semibold text-gray-900">
           Medications
         </CardTitle>
-        <Button
-          type="button"
-          onClick={() => {
-            setEditingMed(null);
-            setMedOpen(true);
-          }}
-        >
+        <Button type="button" onClick={() => setAction({ kind: 'add' })}>
           Add medication
         </Button>
       </CardHeader>
@@ -370,12 +335,7 @@ export function MedicationsCard({
                       `Undo this ${item.dose ?? item.name} dose?`,
                     )
                   }
-                  onEditMedication={(item) => {
-                    setEditingMed(item.current);
-                    setMedOpen(true);
-                  }}
-                  onStop={setStopping}
-                  onDelete={setDeleting}
+                  onMedicationAction={setAction}
                 />
               ))}
             </ul>
@@ -435,30 +395,21 @@ export function MedicationsCard({
                   onUndo={(item, recordId) =>
                     askUndo(item, recordId, 'Undo this dose?')
                   }
-                  onEditMedication={(item) => {
-                    setEditingMed(item.current);
-                    setMedOpen(true);
-                  }}
-                  onStop={setStopping}
-                  onDelete={setDeleting}
+                  onMedicationAction={setAction}
                 />
               ))}
             </ul>
           )}
         </section>
       </CardContent>
-      <MedicationDialog
+      <MedicationActions
         clinicId={clinicId}
         date={date}
         today={today}
-        open={medOpen}
-        current={editingMed}
         due={day.due}
-        reloadDay={reloadDay}
-        onOpenChange={(open) => {
-          setMedOpen(open);
-          if (!open) setEditingMed(null);
-        }}
+        action={action}
+        reload={reloadDay}
+        onClose={() => setAction(null)}
       />
       <DoseDialog
         state={doseDialog}
@@ -531,53 +482,6 @@ export function MedicationsCard({
         }}
         onOpenChange={(open) => {
           if (!open && !busy) setUndoing(null);
-        }}
-      />
-      <ConfirmDialog
-        open={stopping !== null}
-        title={
-          stopping
-            ? `Stop ${medicationLabel(stopping.name, stopping.dose)}?`
-            : 'Stop this medication?'
-        }
-        description={stopping ? stopText(stopping, day.due, today) : ''}
-        confirmLabel="Stop"
-        confirming={busy}
-        onConfirm={() => {
-          const row = stopping;
-          setStopping(null);
-          if (row?.current) {
-            void run(() =>
-              stopMedication(
-                clinicId,
-                row.current!.id,
-                { timeZone: browserTimeZone() },
-                reloadDay,
-              ),
-            );
-          }
-        }}
-        onOpenChange={(open) => {
-          if (!open && !busy) setStopping(null);
-        }}
-      />
-      <ConfirmDialog
-        open={deleting !== null}
-        title="Delete this medication?"
-        description="This removes every version. This cannot be undone."
-        confirmLabel="Delete"
-        confirming={busy}
-        onConfirm={() => {
-          const row = deleting;
-          setDeleting(null);
-          if (row) {
-            void run(() =>
-              deleteMedication(clinicId, row.medicationId, reloadDay),
-            );
-          }
-        }}
-        onOpenChange={(open) => {
-          if (!open && !busy) setDeleting(null);
         }}
       />
     </Card>

@@ -3,6 +3,7 @@
 import type { DateField, DueDose, WhenNeededDose } from '@repo/contracts';
 import { localFromMoment } from '@repo/time';
 import { Button } from '@/components/ui/button';
+import type { MedicationAction } from '@/components/diary/medication-actions';
 import { MedicationMenu } from '@/components/diary/medication-menu';
 
 export function medicationLabel(name: string, dose: string | null) {
@@ -33,9 +34,7 @@ interface DueProps {
   onSkipped: (row: DueDose) => void;
   onEdit: (row: DueDose) => void;
   onUndo: (row: DueDose) => void;
-  onEditMedication: (row: DueDose | WhenNeededDose) => void;
-  onStop: (row: DueDose | WhenNeededDose) => void;
-  onDelete: (row: DueDose | WhenNeededDose) => void;
+  onMedicationAction: (action: MedicationAction) => void;
 }
 
 /** One scheduled time: Not recorded, or the saved answer. */
@@ -48,9 +47,7 @@ export function DueDoseRow({
   onSkipped,
   onEdit,
   onUndo,
-  onEditMedication,
-  onStop,
-  onDelete,
+  onMedicationAction,
 }: DueProps) {
   const label = medicationLabel(row.name, row.dose);
   const status = row.record
@@ -118,9 +115,7 @@ export function DueDoseRow({
           row={row}
           date={date}
           today={today}
-          onEdit={onEditMedication}
-          onStop={onStop}
-          onDelete={onDelete}
+          onAction={onMedicationAction}
         />
       </div>
     </li>
@@ -135,9 +130,7 @@ interface NeededProps {
   onRecord: (row: WhenNeededDose) => void;
   onEdit: (row: WhenNeededDose, recordId: string) => void;
   onUndo: (row: WhenNeededDose, recordId: string) => void;
-  onEditMedication: (row: DueDose | WhenNeededDose) => void;
-  onStop: (row: DueDose | WhenNeededDose) => void;
-  onDelete: (row: DueDose | WhenNeededDose) => void;
+  onMedicationAction: (action: MedicationAction) => void;
 }
 
 /** One when-needed medication, with each recorded dose. */
@@ -149,9 +142,7 @@ export function WhenNeededRow({
   onRecord,
   onEdit,
   onUndo,
-  onEditMedication,
-  onStop,
-  onDelete,
+  onMedicationAction,
 }: NeededProps) {
   const label = medicationLabel(row.name, row.dose);
 
@@ -175,9 +166,7 @@ export function WhenNeededRow({
             row={row}
             date={date}
             today={today}
-            onEdit={onEditMedication}
-            onStop={onStop}
-            onDelete={onDelete}
+            onAction={onMedicationAction}
           />
         </div>
       </div>
