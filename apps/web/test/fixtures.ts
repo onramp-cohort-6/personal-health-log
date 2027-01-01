@@ -5,6 +5,7 @@ import type {
   EntryResponse,
   SleepResponse,
   InvitationResponse,
+  MedicationResponse,
   MemberResponse,
   MembershipResponse,
   Role,
@@ -82,6 +83,17 @@ export const medicationCurrent = (
   startedOn: '2026-12-10',
   replacesId: null,
   updatedAt: '2026-12-10T06:00:00.000Z',
+  ...over,
+});
+
+/** One version, as the Medications page lists it */
+export const medication = (
+  over: Partial<MedicationResponse> = {},
+): MedicationResponse => ({
+  ...medicationCurrent(),
+  patientId: membershipAt(cedar, 'PATIENT').id,
+  endedOn: null,
+  createdAt: '2026-12-10T06:00:00.000Z',
   ...over,
 });
 

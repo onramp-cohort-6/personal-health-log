@@ -44,6 +44,19 @@ export function formatEntryTime(
   return `${weekday} ${time}`;
 }
 
+const shortDay = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+});
+
+/** A diary day as "20 Dec", or "20 Dec 2025" in another year than today's */
+export function formatShortDay(date: string, today: string): string {
+  const day = shortDay.format(new Date(`${date}T12:00:00Z`));
+  const year = date.slice(0, 4);
+  return year === today.slice(0, 4) ? day : `${day} ${year}`;
+}
+
 /** "40 min", "8 h", or "7 h 30 min" */
 export function formatSleepLength(minutes: number): string {
   const hours = Math.floor(minutes / 60);

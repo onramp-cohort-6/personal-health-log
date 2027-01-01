@@ -1,10 +1,28 @@
+'use client';
+
+import useSWR from 'swr';
 import type {
   MedicationCreateRequest,
+  MedicationListResponse,
   MedicationStopRequest,
   MedicationUpdateRequest,
 } from '@repo/contracts';
 import { afterSave } from '@/lib/after-save';
-import { apiDelete, apiPost, apiPut } from '@/lib/api';
+import { apiDelete, apiPost, apiPut, clinicFetcher } from '@/lib/api';
+
+/** Every medication of the patient at one clinic, current and stopped */
+export function useMedications(clinicId: string) {
+  const { data, error, isLoading, mutate } = useSWR<
+    MedicationListResponse,
+    Error,
+    [string, string]
+  >(['/medications', clinicId], clinicFetcher, {
+    revalidateOnFocus: true,
+    // Always load on opening: a dose recorded a second ago changes the list
+    dedupingInterval: 0,
+  });
+  return { medications: data?.medications, error, isLoading, mutate };
+}
 
 /** Adds a medication, then reloads the day. */
 export async function createMedication(
