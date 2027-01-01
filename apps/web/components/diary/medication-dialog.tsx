@@ -6,10 +6,13 @@ import {
   medicationCreateRequestSchema,
   medicationUpdateRequestSchema,
   type DueDose,
+  type MedicationCreateRequest,
+  type MedicationUpdateRequest,
 } from '@repo/contracts';
 import { momentFromDiaryTime } from '@repo/time';
 import { createMedication, updateMedication } from '@/hooks/use-medications';
 import { browserTimeZone } from '@/hooks/use-today';
+import { firstError, requestResolver } from '@/lib/request-form';
 import { toastError } from '@/lib/toast-error';
 import { Button } from '@/components/ui/button';
 import {
@@ -60,6 +63,18 @@ function fromCurrent(current: Current | null): FormValues {
   };
 }
 
+type MedicationRequest = MedicationCreateRequest | MedicationUpdateRequest;
+
+function requestFields(values: FormValues) {
+  return {
+    timeZone: browserTimeZone(),
+    name: values.name,
+    dose: values.dose.trim() === '' ? null : values.dose,
+    times: values.times.map((item) => item.time).filter((time) => time !== ''),
+    reason: values.reason.trim() === '' ? null : values.reason,
+  };
+}
+
 function unrecordedPassed(due: DueDose[], currentId: string, today: string) {
   const now = new Date();
   return due.filter(
@@ -81,9 +96,19 @@ export function MedicationDialog({
   reloadDay,
   onOpenChange,
 }: Props) {
-  const form = useForm<FormValues>({
+  const form = useForm<FormValues, unknown, MedicationRequest>({
     defaultValues: emptyForm(),
+    resolver: current
+      ? requestResolver(medicationUpdateRequestSchema, (values) => ({
+          ...requestFields(values),
+          updatedAt: new Date(current.updatedAt).toISOString(),
+        }))
+      : requestResolver(medicationCreateRequestSchema, (values) => ({
+          ...requestFields(values),
+          localDate: date,
+        })),
   });
+  const problem = firstError(form.formState.errors);
   const times = useFieldArray({ control: form.control, name: 'times' });
   const saving = form.formState.isSubmitting;
   const missed =
@@ -93,41 +118,16 @@ export function MedicationDialog({
     if (open) form.reset(fromCurrent(current));
   }, [open, current, form]);
 
-  const submit = form.handleSubmit(async (values) => {
-    const parsedTimes = values.times
-      .map((item) => item.time)
-      .filter((time) => time !== '');
-    if (new Set(parsedTimes).size !== parsedTimes.length) {
+  const submit = form.handleSubmit(async (body) => {
+    if (new Set(body.times).size !== body.times.length) {
       form.setError('times', { message: 'The same time twice is refused.' });
       return;
     }
-    const fields = {
-      name: values.name,
-      dose: values.dose.trim() === '' ? null : values.dose,
-      times: parsedTimes,
-      reason: values.reason.trim() === '' ? null : values.reason,
-    };
-    const refuse = (error: { issues: { message: string }[] }) =>
-      form.setError('root', {
-        message: error.issues[0]?.message ?? 'Check the medication',
-      });
     try {
-      if (current) {
-        const body = medicationUpdateRequestSchema.safeParse({
-          timeZone: browserTimeZone(),
-          updatedAt: new Date(current.updatedAt).toISOString(),
-          ...fields,
-        });
-        if (!body.success) return refuse(body.error);
-        await updateMedication(clinicId, current.id, body.data, reloadDay);
+      if ('updatedAt' in body) {
+        await updateMedication(clinicId, current!.id, body, reloadDay);
       } else {
-        const body = medicationCreateRequestSchema.safeParse({
-          localDate: date,
-          timeZone: browserTimeZone(),
-          ...fields,
-        });
-        if (!body.success) return refuse(body.error);
-        await createMedication(clinicId, body.data, reloadDay);
+        await createMedication(clinicId, body, reloadDay);
       }
       onOpenChange(false);
     } catch (error) {
@@ -190,11 +190,6 @@ export function MedicationDialog({
             >
               Add time
             </Button>
-            {form.formState.errors.times && (
-              <p className="text-sm text-error">
-                {form.formState.errors.times.message}
-              </p>
-            )}
           </div>
           {missed.length > 0 && (
             <p className="text-sm text-gray-600">
@@ -203,9 +198,9 @@ export function MedicationDialog({
               will be saved as the new dose.
             </p>
           )}
-          {form.formState.errors.root && (
+          {problem && (
             <p role="alert" className="text-sm text-error">
-              {form.formState.errors.root.message}
+              {problem}
             </p>
           )}
           <DialogFooter>
