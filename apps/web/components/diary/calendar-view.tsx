@@ -13,6 +13,7 @@ import { deleteEntry } from '@/hooks/use-entries';
 import { formatDiaryDay } from '@/lib/format';
 import { toastError } from '@/lib/toast-error';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { ConfirmDialog } from '@/components/diary/confirm-dialog';
 import { DaySummary } from '@/components/diary/day-summary';
 import { EntryList } from '@/components/diary/entry-list';
@@ -24,7 +25,9 @@ interface Props {
   date: string;
   today: string;
   calendar: DiaryCalendarResponse;
-  day: DiaryDayResponse;
+  /** Missing while the chosen day loads, or when that failed */
+  day: DiaryDayResponse | undefined;
+  dayLoading: boolean;
   symptoms: SymptomResponse[];
   reloadDay: () => Promise<unknown>;
   reloadCounts: () => Promise<unknown>;
@@ -59,6 +62,7 @@ export function CalendarView({
   today,
   calendar,
   day,
+  dayLoading,
   symptoms,
   reloadDay,
   reloadCounts,
@@ -142,14 +146,19 @@ export function CalendarView({
             Open day
           </Link>
         </div>
-        <DaySummary date={date} today={today} day={day} />
-        <EntryList
-          entries={day.entries}
-          heading="Entries"
-          emptyDescription="Open the day to add one."
-          onEdit={setEditing}
-          onDelete={setDeleting}
-        />
+        {dayLoading && <Skeleton className="h-24 rounded-2xl" />}
+        {day && (
+          <>
+            <DaySummary date={date} today={today} day={day} />
+            <EntryList
+              entries={day.entries}
+              heading="Entries"
+              emptyDescription="Open the day to add one."
+              onEdit={setEditing}
+              onDelete={setDeleting}
+            />
+          </>
+        )}
       </div>
       <EntryPanel
         clinicId={clinicId}

@@ -70,6 +70,19 @@ describe('ClinicDiaryPage', () => {
     expect(skeleton(container)).toBeInTheDocument();
   });
 
+  it('says so when the symptoms do not load, and still shows the day', async () => {
+    renderDiary(['PATIENT'], {
+      day: diaryDay(today(), [entry('Slept badly')]),
+      symptoms: apiError(500, 'Broken'),
+    });
+    expect(
+      await screen.findByText(/The symptoms did not load/, undefined, {
+        timeout: 3000,
+      }),
+    ).toBeVisible();
+    expect(screen.getByText('Slept badly')).toBeVisible();
+  });
+
   it("shows the patient's entries for the day", async () => {
     const { requests } = renderDiary(['PATIENT'], {
       day: diaryDay(today(), [

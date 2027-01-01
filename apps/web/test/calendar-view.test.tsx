@@ -176,6 +176,31 @@ describe('Calendar view', () => {
     );
   });
 
+  it('keeps the month while the chosen day loads', async () => {
+    const { container } = renderCalendar({ day: pending });
+
+    expect(
+      await screen.findByRole('button', { name: 'Previous month' }),
+    ).toBeVisible();
+    expect(container.querySelector('[data-slot="skeleton"]')).toBeVisible();
+  });
+
+  it('keeps the month when the chosen day does not load', async () => {
+    const { container } = renderCalendar({
+      day: apiError(500, 'Internal server error'),
+    });
+
+    expect(
+      await screen.findByText('Something went wrong. Please try again.'),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Previous month' }),
+    ).toBeVisible();
+    expect(
+      container.querySelector('[data-slot="skeleton"]'),
+    ).not.toBeInTheDocument();
+  });
+
   it('edits an entry on the chosen day', async () => {
     const saved = utcEntry('Headache after lunch', today());
     const { user } = renderCalendar({

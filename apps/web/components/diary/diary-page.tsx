@@ -63,6 +63,8 @@ export function DiaryPage({ clinicId, clinicName }: Props) {
   const month = date.slice(0, 7);
   const [query, setQuery] = useState('');
   const [showingResults, setShowingResults] = useState(false);
+  // Counts up when the entry in the address is opened again from the results
+  const [reopened, setReopened] = useState(0);
   const words = useDebouncedValue(query.trim(), 300);
   const searching = showingResults && words.length > 0;
 
@@ -85,41 +87,36 @@ export function DiaryPage({ clinicId, clinicName }: Props) {
     setShowingResults(query.trim().length > 0);
   }, [query]);
 
-  const { day, isLoading, error, mutate } = useDiaryDay(
-    clinicId,
-    searching ? null : date,
-  );
+  const { day, isLoading, error, mutate } = useDiaryDay(clinicId, date);
   const {
     calendar,
     isLoading: calendarLoading,
     error: calendarError,
     mutate: reloadCounts,
-  } = useDiaryCalendar(
-    clinicId,
-    !searching && view === 'calendar' ? month : null,
-  );
+  } = useDiaryCalendar(clinicId, view === 'calendar' ? month : null);
   const {
     symptoms,
     isLoading: symptomsLoading,
+    error: symptomsError,
     mutate: reloadSymptoms,
   } = useSymptoms(clinicId);
   const {
     entries,
     nextCursor,
     isLoading: searchLoading,
+    isLoadingMore,
     error: searchError,
     loadMore,
   } = useDiarySearch(clinicId, searching ? words : '');
 
-  const loading = searching
-    ? searchLoading || symptomsLoading
-    : isLoading || symptomsLoading || (view === 'calendar' && calendarLoading);
-  const loadError = searching
-    ? searchError
-    : (error ?? (view === 'calendar' ? calendarError : undefined));
+  // The calendar stays on the page while the chosen day loads
+  const loading =
+    symptomsLoading || (view === 'calendar' ? calendarLoading : isLoading);
+  const loadError = error ?? (view === 'calendar' ? calendarError : undefined);
 
   const openEntry = (entry: EntryResponse) => {
     setShowingResults(false);
+    if (entry.id === highlightedId) setReopened((count) => count + 1);
     router.push(diaryHref(clinicId, entry.localDate, today, 'day', entry.id));
   };
 
@@ -160,62 +157,78 @@ export function DiaryPage({ clinicId, clinicName }: Props) {
           placeholder="A word, a symptom or a mood"
         />
       </div>
-      {loading ? (
+      {!searching ? null : searchLoading ? (
         <Skeleton className="h-56 rounded-2xl" />
-      ) : loadError ? (
-        <p className="text-sm text-error">{loadError.message}</p>
-      ) : searching ? (
+      ) : searchError ? (
+        <p className="text-sm text-error">{searchError.message}</p>
+      ) : (
         <SearchResults
           today={today}
           entries={entries}
           hasMore={nextCursor !== null}
+          loadingMore={isLoadingMore}
           onOpen={openEntry}
           onMore={() => void loadMore()}
         />
-      ) : view === 'calendar' && calendar && day ? (
-        <CalendarView
-          clinicId={clinicId}
-          date={date}
-          today={today}
-          calendar={calendar}
-          day={day}
-          symptoms={symptoms ?? []}
-          reloadDay={() => Promise.all([mutate(), reloadSymptoms()])}
-          reloadCounts={() => reloadCounts()}
-          onSelectDate={(next) =>
-            router.push(diaryHref(clinicId, next, today, 'calendar'))
-          }
-          onSelectMonth={(nextMonth) =>
-            router.push(
-              diaryHref(
-                clinicId,
-                clampDate(nextMonth, date.slice(8), today),
-                today,
-                'calendar',
-              ),
-            )
-          }
-        />
-      ) : day ? (
-        <DayView
-          clinicId={clinicId}
-          date={date}
-          today={today}
-          day={day}
-          symptoms={symptoms ?? []}
-          reloadDay={() => Promise.all([mutate(), reloadSymptoms()])}
-          onSaved={() => undefined}
-          highlightedId={highlightedId}
-          onBackToResults={
-            query.trim()
-              ? () => {
-                  setShowingResults(true);
-                  router.push(diaryHref(clinicId, date, today, view));
-                }
-              : undefined
-          }
-        />
-      ) : null}
+      )}
+      {/* Hidden, not removed, so a half-written entry is still there after */}
+      <div hidden={searching} className="space-y-6">
+        {loadError && <p className="text-sm text-error">{loadError.message}</p>}
+        {symptomsError && !symptoms && !loadError && (
+          <p className="text-sm text-error">
+            The symptoms did not load. Reload the page to choose from them.
+          </p>
+        )}
+        {loading ? (
+          <Skeleton className="h-56 rounded-2xl" />
+        ) : view === 'calendar' && calendar ? (
+          <CalendarView
+            clinicId={clinicId}
+            date={date}
+            today={today}
+            calendar={calendar}
+            day={day}
+            dayLoading={isLoading}
+            symptoms={symptoms ?? []}
+            reloadDay={() => Promise.all([mutate(), reloadSymptoms()])}
+            reloadCounts={() => reloadCounts()}
+            onSelectDate={(next) =>
+              router.push(diaryHref(clinicId, next, today, 'calendar'))
+            }
+            onSelectMonth={(nextMonth) =>
+              router.push(
+                diaryHref(
+                  clinicId,
+                  clampDate(nextMonth, date.slice(8), today),
+                  today,
+                  'calendar',
+                ),
+              )
+            }
+          />
+        ) : view === 'day' && day ? (
+          <DayView
+            key={date} // so a half-written entry is never saved on another day
+            clinicId={clinicId}
+            date={date}
+            today={today}
+            day={day}
+            symptoms={symptoms ?? []}
+            reloadDay={() => Promise.all([mutate(), reloadSymptoms()])}
+            onSaved={() => undefined}
+            highlightedId={highlightedId}
+            reopened={reopened}
+            onBackToResults={
+              query.trim()
+                ? () => {
+                    setShowingResults(true);
+                    router.push(diaryHref(clinicId, date, today, view));
+                  }
+                : undefined
+            }
+          />
+        ) : null}
+      </div>
     </div>
   );
 }
